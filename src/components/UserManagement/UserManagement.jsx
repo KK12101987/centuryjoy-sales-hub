@@ -7,7 +7,8 @@ import {
   toggleUserStatus, 
   ROLE_DEFINITIONS, 
   ROLES,
-  getAllowedUploadTabs
+  getAllowedUploadTabs,
+  getRoleStandardModules
 } from '../../utils/auth';
 import { 
   Users, 
@@ -46,8 +47,67 @@ import {
   Copy,
   Check,
   Eye,
-  EyeOff
+  EyeOff,
+  X
 } from 'lucide-react';
+
+const OPERATIONAL_MODULES = [
+  {
+    key: 'consolidated',
+    name: 'Consolidated Command Center',
+    shortName: 'Consolidated',
+    icon: LayoutDashboard,
+    iconColor: 'text-indigo-500',
+    bgLight: 'bg-indigo-50 dark:bg-indigo-950/40',
+    borderLight: 'border-indigo-200 dark:border-indigo-800',
+    badge: 'Executive Synthesis',
+    description: 'Cross-functional synthesis reconciling disbursements, dials, and QA compliance.'
+  },
+  {
+    key: 'divisions',
+    name: 'Divisions & Pods Operations Hub',
+    shortName: 'Divisions & Pods',
+    icon: Layers,
+    iconColor: 'text-blue-500',
+    bgLight: 'bg-blue-50 dark:bg-blue-950/40',
+    borderLight: 'border-blue-200 dark:border-blue-800',
+    badge: '4 Managers • 11 Pods',
+    description: 'Divisional governance hierarchies for Senior Managers and Pod Captains.'
+  },
+  {
+    key: 'l2',
+    name: 'L2 Financial Reconciliation & Velocity',
+    shortName: 'L2 Approvals',
+    icon: CreditCard,
+    iconColor: 'text-emerald-500',
+    bgLight: 'bg-emerald-50 dark:bg-emerald-950/40',
+    borderLight: 'border-emerald-200 dark:border-emerald-800',
+    badge: 'Financial Velocity',
+    description: 'Disbursement velocity timeline, monetary bifurcation, and RM disbursements.'
+  },
+  {
+    key: 'productivity',
+    name: 'RM Calling Productivity & Telephony',
+    shortName: 'RM Telephony',
+    icon: PhoneCall,
+    iconColor: 'text-purple-500',
+    bgLight: 'bg-purple-50 dark:bg-purple-950/40',
+    borderLight: 'border-purple-200 dark:border-purple-800',
+    badge: '80K+ Dials',
+    description: 'Dialer logs, connection %, talk time, agent rankings, and coaching tags.'
+  },
+  {
+    key: 'qa',
+    name: 'Quality Assurance & 7 QC Analytics Suite',
+    shortName: 'QA & QC Tools',
+    icon: CheckCircle2,
+    iconColor: 'text-amber-500',
+    bgLight: 'bg-amber-50 dark:bg-amber-950/40',
+    borderLight: 'border-amber-200 dark:border-amber-800',
+    badge: '41 Parameters • 7 QC',
+    description: '41-parameter evaluation scorecard and 7 QC statistical process control tools.'
+  }
+];
 
 export default function UserManagement() {
   const { 
@@ -154,7 +214,9 @@ export default function UserManagement() {
     teamName: '',
     qaScope: 'self',
     canUploadQA: false,
+    canUploadTelephony: false,
     canUploadL2: false,
+    permittedModules: ['consolidated'],
     designation: '',
     initialPassword: 'Century@2026',
     isPhysicalOnly: false,
@@ -634,6 +696,7 @@ export default function UserManagement() {
   };
 
   const handleOpenCreate = () => {
+    const defaultModules = getRoleStandardModules({ role: ROLES.VIEWER });
     setFormData({
       name: '',
       email: '',
@@ -643,7 +706,9 @@ export default function UserManagement() {
       teamName: '',
       qaScope: 'self',
       canUploadQA: false,
+      canUploadTelephony: false,
       canUploadL2: false,
+      permittedModules: defaultModules,
       designation: '',
       initialPassword: 'Century@2026',
       isPhysicalOnly: false,
@@ -657,6 +722,10 @@ export default function UserManagement() {
     const uEmail = (user.email || '').toLowerCase();
     const isDesignatedQa = uEmail === 'arindam.centuryply@gmail.com' || uEmail === 'nabonita.roy@centuryply.com' || Boolean(user.canUploadQA);
     const isDesignatedL2 = uEmail.includes('tanmoy') || Boolean(user.canUploadL2);
+    const isDesignatedTelephony = uEmail === 'arindam.centuryply@gmail.com' || Boolean(user.canUploadTelephony);
+    const activePermitted = Array.isArray(user.permittedModules) && user.permittedModules.length > 0
+      ? user.permittedModules
+      : getRoleStandardModules(user);
 
     setFormData({
       name: user.name || '',
@@ -667,13 +736,41 @@ export default function UserManagement() {
       teamName: user.teamName || '',
       qaScope: user.qaScope || (user.role === ROLES.AUDITOR ? 'self' : 'all'),
       canUploadQA: isDesignatedQa,
+      canUploadTelephony: isDesignatedTelephony,
       canUploadL2: isDesignatedL2,
+      permittedModules: activePermitted,
       designation: user.designation || '',
       initialPassword: user.initialPassword || '',
       isPhysicalOnly: Boolean(user.isPhysicalOnly),
     });
     setAlertMsg({ type: '', text: '' });
     setModalMode('edit');
+  };
+
+  const togglePermittedModule = (moduleKey) => {
+    setFormData((prev) => {
+      const current = Array.isArray(prev.permittedModules) ? prev.permittedModules : [];
+      const updated = current.includes(moduleKey)
+        ? current.filter((k) => k !== moduleKey)
+        : [...current, moduleKey];
+      return { ...prev, permittedModules: updated };
+    });
+  };
+
+  const handleApplyRoleDefaultModules = () => {
+    const standardMods = getRoleStandardModules({ role: formData.role, email: formData.email });
+    setFormData((prev) => ({ ...prev, permittedModules: standardMods }));
+  };
+
+  const handleApplyAllModules = () => {
+    setFormData((prev) => ({ 
+      ...prev, 
+      permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] 
+    }));
+  };
+
+  const handleClearAllModules = () => {
+    setFormData((prev) => ({ ...prev, permittedModules: [] }));
   };
 
   const handleSaveUser = (e) => {
@@ -2383,53 +2480,73 @@ export default function UserManagement() {
         </div>
       )}
       {modalMode !== 'none' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                {modalMode === 'create' ? 'Create New User Account' : `Edit Account: ${formData.name}`}
-              </h3>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-fade-in">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800/80">
+                  {modalMode === 'create' ? <UserPlus className="w-4 h-4" /> : <Edit3 className="w-4 h-4" />}
+                </span>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-white leading-tight">
+                    {modalMode === 'create' ? 'Create New User Account' : `Edit Account: ${formData.name}`}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {modalMode === 'create' 
+                      ? 'Define identity, supervisory scope, and operational module permissions' 
+                      : `${formData.email} • ${formData.designation || 'Staff Member'}`}
+                  </p>
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => setModalMode('none')}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs font-semibold"
+                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                title="Cancel and close"
               >
-                Cancel
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveUser} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                  required
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                />
+            <form onSubmit={handleSaveUser} className="space-y-4 overflow-y-auto pr-1 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    value={formData.name}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                    required
+                    placeholder="e.g. Arindam Mitra"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email</label>
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+                    required
+                    disabled={modalMode === 'edit'}
+                    placeholder="name.centuryply@gmail.com"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-60"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email</label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                  required
-                  disabled={modalMode === 'edit'}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-60"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Role Assignment</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Base Role Assignment</label>
                 <select
                   value={formData.role}
                   onChange={(e) => {
                     const newRole = e.target.value;
+                    const standardMods = getRoleStandardModules({ role: newRole, email: formData.email });
                     setFormData((prev) => ({ 
                       ...prev, 
                       role: newRole,
+                      permittedModules: standardMods,
                       managerKey: newRole === ROLES.MANAGER ? (prev.name || managersList[0]) : prev.managerKey,
                       captainKey: newRole === ROLES.CAPTAIN ? (prev.name || '') : prev.captainKey,
                       teamName: newRole === ROLES.CAPTAIN ? (prev.teamName || teamsList[0] || 'Unity-II') : prev.teamName,
@@ -2443,6 +2560,132 @@ export default function UserManagement() {
                   <option value={ROLES.MANAGER}>Senior Manager</option>
                   <option value={ROLES.ADMIN}>Super Admin</option>
                 </select>
+              </div>
+
+              {/* OPERATIONAL MODULE ACCESS CONTROLLER */}
+              <div className="border border-indigo-200 dark:border-indigo-500/30 rounded-2xl bg-gradient-to-b from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-slate-950/60 overflow-hidden shadow-xs">
+                
+                {/* Section Ribbon Header */}
+                <div className="px-3.5 py-2.5 bg-indigo-50/90 dark:bg-indigo-950/40 border-b border-indigo-200 dark:border-indigo-500/20 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400">
+                      <Sliders className="w-3.5 h-3.5" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                          Operational Module Access Controller
+                        </h4>
+                        <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-white dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60">
+                          {(formData.permittedModules || []).length} of {OPERATIONAL_MODULES.length} Permitted
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Toggle modules ON/OFF individually just like the Public Module Release Controller
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Quick Preset Buttons */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handleApplyRoleDefaultModules}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Reset toggles to default standard for this role"
+                    >
+                      <RotateCcw className="w-2.5 h-2.5 text-amber-500" />
+                      <span>Role Default</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleApplyAllModules}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Turn all 5 modules ON for this user"
+                    >
+                      <Unlock className="w-2.5 h-2.5" />
+                      <span>All ON</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearAllModules}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition-colors flex items-center gap-1 cursor-pointer"
+                      title="Lock all modules for this user"
+                    >
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>All OFF</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 5 Modules List with Switch Toggles */}
+                <div className="p-3 space-y-1.5 divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {OPERATIONAL_MODULES.map((mod) => {
+                    const isPermitted = Array.isArray(formData.permittedModules) && formData.permittedModules.includes(mod.key);
+                    const Icon = mod.icon;
+
+                    return (
+                      <div
+                        key={mod.key}
+                        className={`pt-1.5 first:pt-0 flex items-center justify-between gap-3 transition-colors rounded-xl px-2 py-1.5 ${
+                          isPermitted 
+                            ? 'bg-slate-50/80 dark:bg-slate-900/40' 
+                            : 'opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                          <span className={`p-1.5 rounded-xl ${mod.bgLight} ${mod.borderLight} border shrink-0 mt-0.5`}>
+                            <Icon className={`w-3.5 h-3.5 ${mod.iconColor}`} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {mod.name}
+                              </span>
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                {mod.badge}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              {mod.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Status Badge & Interactive Toggle Switch */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1 transition-all ${
+                              isPermitted
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${isPermitted ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                            <span>{isPermitted ? 'Permitted' : 'Locked'}</span>
+                          </span>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isPermitted}
+                            onClick={() => togglePermittedModule(mod.key)}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                              isPermitted ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
+                            }`}
+                            title={`Toggle ${mod.shortName} access`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out ${
+                                isPermitted ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* DYNAMIC SCOPE CONFIGURATION ACCORDING TO ROLE */}
@@ -2540,10 +2783,28 @@ export default function UserManagement() {
                     </span>
                   </label>
                   <p className="text-[10px] text-amber-700 dark:text-amber-300 leading-tight">
-                    • <strong>Module Scope:</strong> Dedicated to QA Scorecard and 7 QC Tools only. Consolidated, L2 Approvals, and Telephony modules are hidden.
+                    • <strong>Ingestion Rights:</strong> Authorizes uploading dialer call recordings, telephony dumps, and QA evaluations into the system.
                   </p>
                 </div>
               )}
+
+              {/* TELEPHONY UPLOAD RIGHT CHECKBOX */}
+              <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.canUploadTelephony)}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, canUploadTelephony: e.target.checked }))}
+                    className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Grant Telephony Calling APR / Dials Upload Rights
+                  </span>
+                </label>
+                <p className="text-[10px] text-slate-500 pl-5.5">
+                  Allows ingesting RM Calling Productivity spreadsheets and agent performance reports.
+                </p>
+              </div>
 
               {/* L2 FINANCIAL UPLOAD RIGHT CHECKBOX (AVAILABLE FOR BACKEND / LEADERSHIP / FINANCE) */}
               <div className="p-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
@@ -2552,7 +2813,7 @@ export default function UserManagement() {
                     type="checkbox"
                     checked={Boolean(formData.canUploadL2)}
                     onChange={(e) => setFormData((prev) => ({ ...prev, canUploadL2: e.target.checked }))}
-                    className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 dark:border-slate-700"
+                    className="w-3.5 h-3.5 text-emerald-600 rounded border-slate-300 dark:border-slate-700"
                   />
                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     Grant L2 Financial Approvals Upload Rights
@@ -2589,15 +2850,16 @@ export default function UserManagement() {
                 <button
                   type="button"
                   onClick={() => setModalMode('none')}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400"
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20"
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 cursor-pointer flex items-center gap-1.5"
                 >
-                  Save Account
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{modalMode === 'create' ? 'Create User & Assign Modules' : 'Save Account & Permissions'}</span>
                 </button>
               </div>
             </form>

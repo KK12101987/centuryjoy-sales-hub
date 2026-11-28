@@ -809,6 +809,7 @@ export function createUser(userData) {
     teamName: userData.teamName || null,
     qaScope: userData.qaScope || (userData.role === ROLES.AUDITOR ? 'self' : 'all'),
     canUploadQA: Boolean(userData.canUploadQA),
+    canUploadTelephony: Boolean(userData.canUploadTelephony),
     canUploadL2: Boolean(userData.canUploadL2),
     permittedModules: userData.permittedModules || null,
     designation: userData.designation?.trim() || ROLE_DEFINITIONS[userData.role]?.label || 'Staff Member',

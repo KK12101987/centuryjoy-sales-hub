@@ -872,3 +872,30 @@ The application will automatically detect Vite and the serverless functions unde
   5. *Scope Clean-Up:* In `QaDashboard.jsx`, removed `|| currentUser.role === ROLES.AUDITOR` from line 88 so global auditors are not restricted to self-audits.
   6. *Rule 21b & Rule 22 Compliance:* 0 unused imports, 0 console.log statements, clean build (`33.78s`).
 
+
+---
+
+## 55. Granular Operational Module Access Controller in Account Creation & Edit Modals
+- **Developer Request:**
+  - *"just as Public Module Release Controller give me options in Edit Account and Create New User Account to control the Role Assignment. Give me a pictorial mockup first for the same"*
+  - Mockup approved: `role_module_controller_pictorial_mockup.png`.
+- **Implementation:**
+  1. *Embedded Module Controller in Account Modals (`UserManagement.jsx`):*
+     - Expanded modal dialog to `max-w-xl` with scrollable container.
+     - Added the **Operational Module Access Controller** section with top ribbon header, live counter badge (`X of 5 Permitted`), and 3 quick action presets (`Role Default`, `All ON`, `All OFF`).
+     - Added 5 interactive switch toggles for:
+       1. `Consolidated Command Center`
+       2. `Divisions & Pods Hub`
+       3. `L2 Financial Reconciliation`
+       4. `RM Calling Productivity & Telephony`
+       5. `Quality Assurance & 7 QC Analytics Suite`
+  2. *Ingestion Entitlements:*
+     - Added `Grant Telephony Calling APR / Dials Upload Rights` checkbox alongside QA and L2 upload checkboxes.
+  3. *Backend & Registry Integration (`auth.js`):*
+     - Updated `createUser` and `updateUser` to persist `permittedModules` and `canUploadTelephony`.
+  4. *Rule 21b Anti-Slop Audit & Rule 22 Integrity:*
+     - 0 unused imports, 0 console.log statements.
+     - Verified clean production build (`npm run build` in 48.95s with 0 errors).
+     - Author Watermark intact and centered in executive footer at 10% opacity.
+
+

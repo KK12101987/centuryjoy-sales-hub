@@ -1102,3 +1102,36 @@ eplace mode preserving tickets from other months.
   6. *Rule 21b Anti-Slop Audit & Rule 22 Compliance:*
      - 0 unused imports, 0 console.log statements in affected files.
      - Production build verified: `npm run build` succeeded in 33.78s with 0 errors.
+
+
+---
+
+### Decision 068: Granular Operational Module Access Controller in Account Creation & Edit Modals
+* **Date:** 2026-11-28
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented & Verified Build
+* **Context:**
+  - Developer requested: *"just as Public Module Release Controller give me options in Edit Account and Create New User Account to control the Role Assignment. Give me a pictorial mockup first for the same"*.
+  - User approved the pictorial mockup (`role_module_controller_pictorial_mockup.png`).
+* **Decision & Implementation:**
+  1. *Operational Modules Specification:*
+     - Defined `OPERATIONAL_MODULES` with rich metadata, icons, badges, and descriptors:
+       - `consolidated`: Consolidated Command Center (Executive Synthesis)
+       - `divisions`: Divisions & Pods Operations Hub (4 Managers • 11 Pods)
+       - `l2`: L2 Financial Reconciliation & Velocity (Financial Velocity)
+       - `productivity`: RM Calling Productivity & Telephony (80K+ Dials)
+       - `qa`: Quality Assurance & 7 QC Analytics Suite (41 Parameters • 7 QC Tools)
+  2. *Integrated Controller in `UserManagement.jsx`:*
+     - Replaced implicit role module assignments with the interactive **Operational Module Access Controller** matching the visual and operational mechanics of the Public Module Release Controller.
+     - Top ribbon featuring real-time permitted counter (e.g. `X of 5 Permitted`) and quick action presets:
+       - `Role Default`: Re-applies the baseline standard module package for the chosen role.
+       - `All ON`: Enables all 5 operational modules for this account.
+       - `All OFF`: Disables all operational modules for this account.
+     - Animated interactive toggle switches (`h-5 w-9 rounded-full`, emerald-500 when permitted, slate-300/700 when locked) with live status badges (`Permitted` with pulse vs `Locked`).
+  3. *Ingestion Rights Synchronization:*
+     - Added dedicated checkbox for `canUploadTelephony` alongside `canUploadQA` and `canUploadL2`.
+  4. *Rule 21b Anti-Slop Audit & Rule 22 Compliance:*
+     - 0 unused imports, 0 console.log statements in client code.
+     - Production build verified: `npm run build` compiled in 48.95s with 0 errors.
+     - Rule 22 Author Watermark remains centered in the executive footer at 10% opacity, coupled to financial calculations, and intact.
+
