@@ -602,81 +602,81 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         </div>
 
         {/* Tab Navigation Ribbon */}
-        {allowedTabs.length > 0 ? (
-          <div className="flex items-center gap-1 px-6 pt-3 pb-2 border-b border-slate-800/80 bg-slate-950/40 overflow-x-auto">
-            {allowedTabs.includes('l2') && (
-              <button
-                onClick={() => handleTabSwitch('l2')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  activeTab === 'l2'
-                    ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <CreditCard className="w-4 h-4" />
-                <span>L2 Approvals Financials</span>
-              </button>
-            )}
-
-            {allowedTabs.includes('telephony') && (
-              <button
-                onClick={() => handleTabSwitch('telephony')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  activeTab === 'telephony'
-                    ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <PhoneCall className="w-4 h-4" />
-                <span>RM Telephony Performance</span>
-              </button>
-            )}
-
-            {allowedTabs.includes('qa') && (
-              <button
-                onClick={() => handleTabSwitch('qa')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  activeTab === 'qa'
-                    ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Historical QA Audits</span>
-              </button>
-            )}
-
-            {allowedTabs.includes('dialer') && (
-              <button
-                onClick={() => handleTabSwitch('dialer')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  activeTab === 'dialer'
-                    ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <Headphones className="w-4 h-4" />
-                <span>Dialer Call Recordings Log</span>
-              </button>
-            )}
-
+        <div className="flex items-center gap-1 px-6 pt-3 pb-2 border-b border-slate-800/80 bg-slate-950/40 overflow-x-auto">
+          {allowedTabs.includes('l2') && (
             <button
-              onClick={() => handleTabSwitch('history')}
+              onClick={() => handleTabSwitch('l2')}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === 'history'
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30'
+                activeTab === 'l2'
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-              <span>Upload Records &amp; History Log</span>
+              <CreditCard className="w-4 h-4" />
+              <span>L2 Approvals Financials</span>
             </button>
-          </div>
-        ) : (
+          )}
+
+          {allowedTabs.includes('telephony') && (
+            <button
+              onClick={() => handleTabSwitch('telephony')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'telephony'
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <PhoneCall className="w-4 h-4" />
+              <span>RM Telephony Performance</span>
+            </button>
+          )}
+
+          {allowedTabs.includes('qa') && (
+            <button
+              onClick={() => handleTabSwitch('qa')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'qa'
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Historical QA Audits</span>
+            </button>
+          )}
+
+          {allowedTabs.includes('dialer') && (
+            <button
+              onClick={() => handleTabSwitch('dialer')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'dialer'
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Headphones className="w-4 h-4" />
+              <span>Dialer Call Recordings Log</span>
+            </button>
+          )}
+
+          <button
+            onClick={() => handleTabSwitch('history')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'history'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <span>Upload Records &amp; History Log</span>
+          </button>
+        </div>
+
+        {allowedTabs.length === 0 && activeTab !== 'history' && (
           <div className="p-8 text-center bg-slate-950/40 border-b border-slate-800 text-slate-400 text-xs">
             <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-2" />
             <p className="font-bold text-white text-sm">Upload Ingestion Restricted</p>
-            <p className="mt-1 max-w-md mx-auto">Your current user role ({currentUser?.designation || currentUser?.role}) operates in read-only review mode without data upload privileges.</p>
+            <p className="mt-1 max-w-md mx-auto">Your current user role ({currentUser?.designation || currentUser?.role}) operates in read-only review mode without data upload privileges. You can view the central upload records in the history tab.</p>
           </div>
         )}
 

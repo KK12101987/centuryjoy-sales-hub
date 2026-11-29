@@ -92,10 +92,15 @@ export default function L2DashboardMain() {
                 <span>Updated till : {latestUploadDateFormatted}</span>
               </span>
             )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <User className="w-3 h-3 text-slate-400" />
-              <span>Uploaded by : {latestUploaders?.l2 || 'Surajit Laha'}</span>
-            </span>
+            <button
+              type="button"
+              onClick={() => openUploadModal('history')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/90 dark:hover:bg-slate-750 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer transition-all group"
+              title="Click to view Central Upload Records & Ingestion Ledger"
+            >
+              <User className="w-3 h-3 text-slate-400 group-hover:text-emerald-400 transition-colors" />
+              <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || 'Surajit Laha'}</strong></span>
+            </button>
           </div>
         </div>
 

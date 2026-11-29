@@ -1038,3 +1038,25 @@ pm run build in 29.23s with 0 errors).
        - `live_telephony_uploader_verified.png`
        - `live_checksheet_auditors_verified.png`
        - `live_upload_records_populated.png`
+
+---
+
+## 61. Direct Upload Log Access Across Top Navbar, L2 & Telephony Interactive Badges (Implemented & Live Verified)
+- **Developer Request:**
+  - rom where can I see the upload log
+- **Implementation & Structure:**
+  1. *Top Navbar Direct Button (src/components/Common/Navbar.jsx):*
+     - Dedicated Upload Log button right next to Upload with emerald table icon (FileSpreadsheet, 	ext-emerald-500).
+     - Directly triggers openUploadModal('history').
+  2. *Interactive L2 Header Badge (src/components/L2Dashboard/L2DashboardMain.jsx):*
+     - Uploaded by : Surajit Laha is an interactive clickable button that opens the Central Ingestion Ledger directly.
+  3. *Interactive Telephony Badges (src/components/RMProductivity/RMProductivity.jsx):*
+     - Both Uploaded by : Nasima Banu badges (top ribbon and table toolbar) are interactive clickable buttons that open the Central Ingestion Ledger directly.
+  4. *Unrestricted Modal Access (src/components/Common/UploadCenterModal.jsx):*
+     - Upload Records & History Log tab is globally available across all authenticated roles.
+  5. *Live Verification & Evidence Captured:*
+     - upload_log_navbar_button.png
+     - upload_log_modal_view.png
+     - upload_log_l2_click.png
+     - upload_log_telephony_ribbon.png
+     - upload_log_telephony_click.png

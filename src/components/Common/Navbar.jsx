@@ -16,6 +16,7 @@ import {
   Calendar, 
   Check, 
   UploadCloud, 
+  FileSpreadsheet,
   RefreshCw,
   Layers,
   Monitor,
@@ -332,6 +333,16 @@ export default function Navbar() {
                 <span className="hidden xl:inline">Upload</span>
               </button>
             )}
+
+            {/* Central Upload History & Ingestion Ledger Button */}
+            <button
+              onClick={() => openUploadModal('history')}
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 group"
+              title="View Central Ingestion Ledger & Upload Records History"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform shrink-0" />
+              <span className="hidden xl:inline">Upload Log</span>
+            </button>
 
             {/* Hard Refresh App Button */}
             <button

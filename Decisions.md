@@ -1255,3 +1255,30 @@ pm run build completed cleanly in 29.23s with 0 errors.
      - 0 `console.log` statements, 0 unused imports.
      - Production build succeeded cleanly in 29.42s with 0 errors.
      - Verified live in browser with photographic evidence across all modules.
+
+### Decision 074: Direct Upload Log Access Across Top Navbar, L2 & Telephony Interactive Badges
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Live Verified
+* **Context:**
+  - Developer asked: rom where can I see the upload log
+  - The Central Ingestion Ledger was previously only reachable inside the 5th tab of the Ingestion Modal.
+  - To maximize accessibility, transparency, and audit ease, 4 direct access points were established across the app.
+* **Architecture & Implementation:**
+  1. *Dedicated Top Navbar Access Button (src/components/Common/Navbar.jsx):*
+     - Added an explicit Upload Log button right next to Upload in the top right action bar with an emerald spreadsheet icon (FileSpreadsheet, 	ext-emerald-500).
+     - Accessible to all users regardless of write/upload permissions (viewing logs is an audit function).
+     - Clicking immediately triggers openUploadModal('history').
+  2. *Interactive Uploader Badge in L2 Approvals (src/components/L2Dashboard/L2DashboardMain.jsx):*
+     - Converted Uploaded by : Surajit Laha into an interactive clickable button.
+     - Hover effect and tooltip: Click to view Central Upload Records & Ingestion Ledger.
+     - Clicking immediately opens the Central Ingestion Ledger table.
+  3. *Interactive Uploader Badges in RM Telephony (src/components/RMProductivity/RMProductivity.jsx):*
+     - Converted both Uploaded by : Nasima Banu badges (in top ribbon and above hierarchical table) into interactive clickable buttons with hover states.
+     - Clicking immediately triggers openUploadModal('history').
+  4. *Unrestricted History Tab in Modal (src/components/Common/UploadCenterModal.jsx):*
+     - Modified tab navigation ribbon so that Upload Records & History Log is always rendered and accessible to all roles.
+  5. *Anti-Slop & Live Browser Verification:*
+     - 
+pm run build completed in 22.11s with 0 errors.
+     - Live browser subagent verified all 5 paths with screenshots captured.
