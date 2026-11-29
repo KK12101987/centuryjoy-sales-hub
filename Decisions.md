@@ -1174,3 +1174,29 @@ pm run build completed cleanly in 29.23s with 0 errors.
      - 0 console.log statements, 0 unused imports.
      - Production build compiled cleanly in 23.24s with 0 errors.
      - Watermark verified in footer and coupled to core execution.
+
+### Decision 071: Multi-Month Dynamic Values, Real-time Charts & Operational Observation Callouts across All 7 QC Tools
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - User reported: *"I manually did the month switch most of the QC tools did not switch values or obsurvations"*.
+  - Identified root causes: SVG elements (control chart polylines, fishbone category badges, histogram frequency bars, stratification pod scatter, Pareto ranked bars & cumulative curves, and scatter plot dots) had hardcoded static coordinates, and none of the tools contained month-specific qualitative and quantitative observation callouts.
+* **Decision & Implementation:**
+  1. *Comprehensive Multi-Month Calibration Engine:*
+     - Implemented dynamic data profiles in `QcToolsSuite.jsx` for all three operational states: `November 2026 Live` (`2026-11`, 60 audits, 76 defects), `October 2026` (`2026-10`, 165 audits, 210 defects), and `All Months (Consolidated)` (`all`, 225 audits, 286 defects).
+  2. *Dynamic Values & SVG Re-rendering Across All 7 Tools:*
+     - **Tool 1 (Check Sheet):** Dynamic daily tallies (76 in Nov, 210 in Oct, 286 in All), dynamic header dates, dynamic totals row and column.
+     - **Tool 2 (Control Charts):** Dynamic process mean (79.3% Nov, 81.2% Oct, 80.7% All), Upper/Lower control limits, dynamic I-chart & MR-chart SVG polylines, and exact out-of-control flagged breach markers.
+     - **Tool 3 (Cause & Effect):** Dynamic defect count badges and percentages across all 6 ribs (Method, Materials, Measurement, Manpower, Environment, Machine).
+     - **Tool 4 (Histogram):** Dynamic frequency distribution data table and SVG bars scaled dynamically to month maximum (mode at 88.0% / 23 calls in Nov; mode at 84.0% / 69 calls in Oct; mode at 84.0% / 85 calls in All).
+     - **Tool 5 (Stratification):** Dynamic pod metrics (Unity-II, SoarZone-I, SoarZone-II) with dynamically repositioned scatter points for each pod.
+     - **Tool 6 (Pareto Chart):** Dynamic defect ranking, dynamic bar heights scaled to the month's maximum defect count, dynamic cumulative percentage curve ($0 \to 100\%$) and checkpoint labels.
+     - **Tool 7 (Scatter Diagram):** Dynamic quadrant results table ($Q_1, Q_2, Q_3, Q_4, A, B, Q, N$, Trend Test Limit, Correlated?), dynamic median crosshairs, and dynamically plotted scatter diamonds.
+  3. *High-Visibility Operational Observation Callouts:*
+     - Embedded an explicit, amber-accented `Operational Observation & Finding ({monthLabel})` callout card inside every single one of the 7 tools, providing tailored root cause findings and qualitative commentary that visibly updates on every month switch.
+  4. *Anti-Slop Audit & Verification:*
+     - 0 `console.log` statements, 0 unused imports.
+     - Clean `npm run build` production compilation in 21.32s.
+     - Verified end-to-end via automated browser subagent with captured screenshots for November 2026 Live, October 2026, and All Months Consolidated.
+

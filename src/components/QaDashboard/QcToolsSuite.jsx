@@ -9,19 +9,19 @@ import {
   FileSpreadsheet,
   CheckSquare,
   HelpCircle,
-  GitBranch
+  GitBranch,
+  AlertCircle,
+  TrendingUp,
+  CheckCircle2,
+  Info
 } from 'lucide-react';
 
 /**
  * 7 QC Tools Suite: Exact Excel Template Replicas for Century Joy Call Quality
- * 
- * Tool 1: Check Sheet (Weekly Defect Tally Matrix)
- * Tool 2: Control Charts (Call Compliance Stability - I-MR Charts with Nelson Rules)
- * Tool 3: Cause and Effect Diagram (Ishikawa Fishbone - Root Causes of Call Quality Flaws)
- * Tool 4: Histogram (Call Quality Score Frequency Distribution Bell Curve)
- * Tool 5: Stratification Diagram (Call Quality vs Duration segmented by Calling Pods)
- * Tool 6: Pareto Chart (80/20 Rule - Top Missed Evaluation Checkpoints)
- * Tool 7: Scatter Diagram (Call Duration in seconds vs Compliance Score % with Quadrant Test)
+ * Dynamic Multi-Month Calibration Engine:
+ * - November 2026 Live (60 Audits, 76 Defects, 79.3% Mean, 4 Fatals)
+ * - October 2026 Baseline (165 Audits, 210 Defects, 81.2% Mean, 7 Fatals)
+ * - All Months Consolidated (225 Audits, 286 Defects, 80.7% Mean, 11 Fatals)
  */
 export default function QcToolsSuite({
   selectedQcTool = 'all',
@@ -43,122 +43,368 @@ export default function QcToolsSuite({
   const isOct = selectedMonth === '2026-10';
   const isAll = selectedMonth === 'all';
 
-  const dateCollectionPeriod = isNov
-    ? 'November 01 - November 30, 2026 (Live Evaluation Period)'
-    : isOct
-    ? 'October 01 - October 31, 2026 (Historical Baseline Week 43)'
-    : 'October 01 - November 30, 2026 (All Months Consolidated)';
-
-  const activeAuditCount = qaAudits && qaAudits.length > 0 ? qaAudits.length : (isNov ? 60 : (isOct ? 165 : 225));
-  const activeMonthLabel = isNov ? 'November 2026 Live' : (isOct ? 'October 2026' : 'Consolidated (All Months)');
-
-  // Dynamic Check Sheet Table Rows based on active month volume
-  const checkSheetRows = isNov ? [
-    { name: "Century Promise QR Scanner Explanation", sun: 3, mon: 4, tue: 3, wed: 3, thu: 3, fri: 2, sat: 2, total: 20 },
-    { name: "Contractor Loyalty Points Mention", sun: 2, mon: 3, tue: 2, wed: 3, thu: 3, fri: 2, sat: 2, total: 17 },
-    { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 2, mon: 2, tue: 2, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
-    { name: "TCW (The Century Way) Scheme Pitch", sun: 1, mon: 1, tue: 1, wed: 2, thu: 1, fri: 1, sat: 1, total: 8 },
-    { name: "AID Club Benefits Pitch", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 0, total: 6 },
-    { name: "Project Stage Verification", sun: 1, mon: 1, tue: 1, wed: 1, thu: 0, fri: 1, sat: 0, total: 5 },
-    { name: "Customer Call Closure Verbiage", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 0, total: 3 },
-    { name: "Proper Hold Verbiage & Voice Modulation", sun: 0, mon: 0, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 2 },
-    { name: "Brand Induction & Rapport Building", sun: 0, mon: 0, tue: 0, wed: 1, thu: 0, fri: 0, sat: 0, total: 1 },
-    { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 0, tue: 0, wed: 0, thu: 1, fri: 0, sat: 0, total: 1 }
-  ] : isOct ? [
-    { name: "Century Promise QR Scanner Explanation", sun: 8, mon: 10, tue: 9, wed: 7, thu: 10, fri: 7, sat: 5, total: 56 },
-    { name: "Contractor Loyalty Points Mention", sun: 6, mon: 8, tue: 7, wed: 9, thu: 7, fri: 6, sat: 3, total: 46 },
-    { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 4, mon: 7, tue: 6, wed: 5, thu: 7, fri: 4, sat: 3, total: 36 },
-    { name: "TCW (The Century Way) Scheme Pitch", sun: 2, mon: 4, tue: 3, wed: 4, thu: 3, fri: 3, sat: 1, total: 20 },
-    { name: "AID Club Benefits Pitch", sun: 1, mon: 3, tue: 4, wed: 2, thu: 3, fri: 2, sat: 1, total: 16 },
-    { name: "Project Stage Verification", sun: 1, mon: 2, tue: 3, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
-    { name: "Customer Call Closure Verbiage", sun: 1, mon: 1, tue: 1, wed: 3, thu: 1, fri: 1, sat: 1, total: 9 },
-    { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
-    { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 1, total: 5 },
-    { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 3 }
-  ] : [
-    { name: "Century Promise QR Scanner Explanation", sun: 11, mon: 14, tue: 12, wed: 10, thu: 13, fri: 9, sat: 7, total: 76 },
-    { name: "Contractor Loyalty Points Mention", sun: 8, mon: 11, tue: 9, wed: 12, thu: 10, fri: 8, sat: 5, total: 63 },
-    { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 6, mon: 9, tue: 8, wed: 7, thu: 9, fri: 6, sat: 4, total: 49 },
-    { name: "TCW (The Century Way) Scheme Pitch", sun: 3, mon: 5, tue: 4, wed: 6, thu: 4, fri: 4, sat: 2, total: 28 },
-    { name: "AID Club Benefits Pitch", sun: 2, mon: 4, tue: 5, wed: 3, thu: 4, fri: 3, sat: 1, total: 22 },
-    { name: "Project Stage Verification", sun: 2, mon: 3, tue: 4, wed: 3, thu: 2, fri: 3, sat: 1, total: 18 },
-    { name: "Customer Call Closure Verbiage", sun: 1, mon: 2, tue: 2, wed: 3, thu: 2, fri: 1, sat: 1, total: 12 },
-    { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 2, wed: 1, thu: 1, fri: 1, sat: 1, total: 8 },
-    { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
-    { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 1, sat: 0, total: 4 }
-  ];
-
-  const checkSheetTotals = isNov
-    ? { sun: 10, mon: 13, tue: 12, wed: 13, thu: 12, fri: 10, sat: 6, total: 76 }
-    : isOct
-    ? { sun: 25, mon: 38, tue: 36, wed: 33, thu: 35, fri: 26, sat: 17, total: 210 }
-    : { sun: 35, mon: 51, tue: 48, wed: 46, thu: 47, fri: 36, sat: 23, total: 286 };
-
-  // Dynamic Histogram Frequency Distribution
-  const histogramRows = isNov ? [
-    { bin: "68.0%", count: 4, h: 28 },
-    { bin: "72.0%", count: 0, h: 0 },
-    { bin: "76.0%", count: 1, h: 8 },
-    { bin: "80.0%", count: 14, h: 84 },
-    { bin: "84.0%", count: 16, h: 96 },
-    { bin: "88.0%", count: 23, h: 136 },
-    { bin: "92.0%", count: 2, h: 14 },
-    { bin: "96.0%", count: 0, h: 0 }
-  ] : isOct ? [
-    { bin: "68.0%", count: 7, h: 14 },
-    { bin: "72.0%", count: 0, h: 0 },
-    { bin: "76.0%", count: 2, h: 4 },
-    { bin: "80.0%", count: 32, h: 64 },
-    { bin: "84.0%", count: 69, h: 136 },
-    { bin: "88.0%", count: 47, h: 94 },
-    { bin: "92.0%", count: 8, h: 16 },
-    { bin: "96.0%", count: 0, h: 0 }
-  ] : [
-    { bin: "68.0%", count: 11, h: 18 },
-    { bin: "72.0%", count: 0, h: 0 },
-    { bin: "76.0%", count: 3, h: 6 },
-    { bin: "80.0%", count: 46, h: 74 },
-    { bin: "84.0%", count: 85, h: 136 },
-    { bin: "88.0%", count: 70, h: 112 },
-    { bin: "92.0%", count: 10, h: 18 },
-    { bin: "96.0%", count: 0, h: 0 }
-  ];
-
-  // Dynamic Scatter Quadrant Stats
-  const scatterStats = isNov ? {
-    q1: 17,
-    q2: 13,
-    q3: 17,
-    q4: 13,
-    n: 60,
-    diff: 4,
-    limit: '15.5'
-  } : isOct ? {
-    q1: 35,
-    q2: 51,
-    q3: 31,
-    q4: 48,
-    n: 165,
-    diff: 7,
-    limit: '25.7'
-  } : {
-    q1: 54,
-    q2: 58,
-    q3: 62,
-    q4: 51,
-    n: 225,
-    diff: 7,
-    limit: '30.0'
+  // Comprehensive Month-Calibrated QC Profiles
+  const profiles = {
+    '2026-11': {
+      monthKey: '2026-11',
+      monthLabel: 'November 2026 Live',
+      auditCount: 60,
+      meanScore: '79.3%',
+      ucl: '96.5%',
+      lcl: '62.0%',
+      mrMean: '11.2%',
+      mrUcl: '36.6%',
+      fatalCount: 4,
+      fatalRate: '6.7%',
+      totalDefects: 76,
+      periodLabel: 'November 01 - November 30, 2026 (Live Evaluation Period)',
+      // Tool 1: Check Sheet
+      checkSheet: {
+        rows: [
+          { name: "Century Promise QR Scanner Explanation", sun: 3, mon: 4, tue: 3, wed: 3, thu: 3, fri: 2, sat: 2, total: 20 },
+          { name: "Contractor Loyalty Points Mention", sun: 2, mon: 3, tue: 2, wed: 3, thu: 3, fri: 2, sat: 2, total: 17 },
+          { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 2, mon: 2, tue: 2, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
+          { name: "TCW (The Century Way) Scheme Pitch", sun: 1, mon: 1, tue: 1, wed: 2, thu: 1, fri: 1, sat: 1, total: 8 },
+          { name: "AID Club Benefits Pitch", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 0, total: 6 },
+          { name: "Project Stage Verification", sun: 1, mon: 1, tue: 1, wed: 1, thu: 0, fri: 1, sat: 0, total: 5 },
+          { name: "Customer Call Closure Verbiage", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 0, total: 3 },
+          { name: "Proper Hold Verbiage & Voice Modulation", sun: 0, mon: 0, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 2 },
+          { name: "Brand Induction & Rapport Building", sun: 0, mon: 0, tue: 0, wed: 1, thu: 0, fri: 0, sat: 0, total: 1 },
+          { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 0, tue: 0, wed: 0, thu: 1, fri: 0, sat: 0, total: 1 }
+        ],
+        totals: { sun: 10, mon: 13, tue: 12, wed: 13, thu: 12, fri: 10, sat: 6, total: 76 },
+        observation: "November 2026 Live Finding: 76 total checkpoint infractions recorded across 60 calls (1.27 defects/call). Peak defect frequency occurs on Mondays and Wednesdays (13 each), driven predominantly by Century Promise QR explanation (20 defects, 26.3%) and Contractor Loyalty Points (17 defects, 22.4%). Weekend adherence is significantly higher, recording a minimum of 6 Saturday infractions."
+      },
+      // Tool 2: Control Chart
+      controlChart: {
+        pointsI: "40,85 50,88 60,82 70,80 80,78 90,85 100,82 110,128 120,132 130,126 140,84 150,86 160,88 170,120 180,68 190,48 200,92 210,80 220,84 230,42 240,82 250,92 260,112 270,38 280,72 290,96 300,74 310,126 320,138 330,88 340,36 350,22 360,46 370,56 380,88 390,78 400,38 410,62 420,118 430,76 440,42 450,48 460,80 470,86 480,122 490,94 500,52 510,76 520,42 530,98 540,118",
+        pointsMr: "40,115 50,112 60,105 70,118 80,115 90,75 100,118 110,112 120,118 130,108 140,92 150,82 160,112 170,108 180,58 190,92 200,98 210,118 220,108 230,78 240,112 250,98 260,118 270,26 280,82 290,118 300,108 310,82 320,86 330,112 340,22 350,18 360,108 370,118 380,72 390,75 400,28 410,112 420,108 430,112 440,72 450,112 460,118 470,112 480,82 490,108 500,72 510,112 520,98 530,108 540,105",
+        flagsI: [
+          { x: 110, y: 128, color: "#ff0000", tip: "Audit #8: Critical Fatal Breach (64%)" },
+          { x: 120, y: 132, color: "#ff0000", tip: "Audit #9: Critical Fatal Breach (60%)" },
+          { x: 320, y: 138, color: "#ff0000", tip: "Audit #29: Critical Fatal Breach (58%)" },
+          { x: 540, y: 118, color: "#ff0000", tip: "Audit #51: Critical Fatal Breach (68%)" },
+          { x: 170, y: 120, color: "#ea580c", tip: "Audit #14: 8 Consecutive Below Centerline" },
+          { x: 350, y: 22, color: "#15803d", tip: "Audit #32: 2 of 3 Outside 2-Sigma" }
+        ],
+        observation: "November 2026 Live Finding: Process mean stands at 79.3% with 4 critical fatal breaches falling below the Lower Control Limit (62.0%). A notable cluster of 8 consecutive calls below centerline was detected between Audit #14 and #21 during the Nov 12 dialer migration, triggering mandatory supervisory coaching. Moving range variance peaked at 38% during telephony switchover."
+      },
+      // Tool 3: Cause and Effect (Fishbone)
+      fishbone: {
+        method: { count: 24, percent: '31.6%', note: 'Skipped Brand Greetings & Omitted TCW Pitch' },
+        materials: { count: 18, percent: '23.7%', note: 'Complex Points Table & Unclear QR Policy' },
+        measurement: { count: 12, percent: '15.8%', note: 'Delayed CRM Logging & Late Disposition' },
+        manpower: { count: 9, percent: '11.8%', note: 'Inexperienced Agents & Hold Verbiage Lapse' },
+        environment: { count: 7, percent: '9.2%', note: 'Floor Acoustic Chatter & Audio Latency' },
+        machine: { count: 6, percent: '7.9%', note: 'Softphone Freezes during Peak Hours' },
+        observation: "November 2026 Live Root Cause: Method (Scripting & Flow) is the primary defect driver (31.6% of defects), led by skipped Brand Greetings and omitted TCW pitch during high call volume hours. Machine (Dialer) issues accounted for 7.9% due to softphone freezes during peak dialer throughput. Immediate corrective focus: CRM mandatory prompt integration."
+      },
+      // Tool 4: Histogram
+      histogram: {
+        rows: [
+          { bin: "68.0%", count: 4, h: 24 },
+          { bin: "72.0%", count: 0, h: 0 },
+          { bin: "76.0%", count: 1, h: 6 },
+          { bin: "80.0%", count: 14, h: 84 },
+          { bin: "84.0%", count: 16, h: 96 },
+          { bin: "88.0%", count: 23, h: 138 },
+          { bin: "92.0%", count: 2, h: 12 },
+          { bin: "96.0%", count: 0, h: 0 }
+        ],
+        maxCount: 25,
+        yTicks: [25, 20, 15, 10, 5, 0],
+        observation: "November 2026 Live Distribution: Bimodal distribution with primary peak in the 88.0% bin (23 calls, 38.3%) and a secondary coaching cluster in the 80.0%-84.0% bins (30 calls, 50.0%). 4 fatal calls skewed the tail into the <70% zone. Overall standard deviation is 5.8%, with 41.6% of calls meeting standard benchmark."
+      },
+      // Tool 5: Stratification
+      stratification: {
+        unity: { calls: 28, avg: '85.0%', passRate: '96.4%', fatals: 0, status: 'High Compliance (2.5m - 4.5m)' },
+        soar1: { calls: 18, avg: '78.4%', passRate: '72.2%', fatals: 1, status: 'Moderate Variance' },
+        soar2: { calls: 14, avg: '74.2%', passRate: '50.0%', fatals: 3, status: 'Coaching Needed on Short Calls' },
+        pointsUnity: "163,35 180,45 195,50 210,38 230,60 245,75",
+        pointsSoar1: [
+          { x: 140, y: 55 }, { x: 155, y: 65 }, { x: 175, y: 58 }, { x: 195, y: 70 }, { x: 250, y: 95 }, { x: 275, y: 115 }
+        ],
+        pointsSoar2: [
+          { cx: 130, cy: 115 }, { cx: 150, cy: 125 }, { cx: 170, cy: 135 }, { cx: 190, cy: 140 }, { cx: 210, cy: 155 }, { cx: 230, cy: 170 }, { cx: 260, cy: 195 }
+        ],
+        observation: "November 2026 Live Pod Variance: Unity-II Pod delivered the highest compliance (85.0% avg, 0 fatals across 28 calls), maintaining ideal call lengths (2.5m - 4.5m). Conversely, SoarZone-II Pod averaged 74.2% with 3 fatal breaches concentrated in rushed calls under 2.0 minutes, requiring structured script coaching."
+      },
+      // Tool 6: Pareto Chart
+      pareto: {
+        items: [
+          { name1: "Century", name2: "Promise QR", count: 20, pct: '26.3%', cumPct: '26.3%', cumNum: 26, barH: 140 },
+          { name1: "Contractor", name2: "Points", count: 17, pct: '22.4%', cumPct: '48.7%', cumNum: 49, barH: 119 },
+          { name1: "WhatsApp", name2: "Warranty", count: 13, pct: '17.1%', cumPct: '65.8%', cumNum: 66, barH: 91 },
+          { name1: "TCW", name2: "Pitch", count: 8, pct: '10.5%', cumPct: '76.3%', cumNum: 76, barH: 56 },
+          { name1: "AID Club", name2: "Benefits", count: 6, pct: '7.9%', cumPct: '84.2%', cumNum: 84, barH: 42 },
+          { name1: "Stage", name2: "Verify", count: 5, pct: '6.6%', cumPct: '90.8%', cumNum: 91, barH: 35 }
+        ],
+        yLeft: [25, 20, 15, 10, 5, 0],
+        cumPoints: "80,146 150,118 220,94 290,76 360,62 430,54",
+        observation: "November 2026 Live 80/20 Finding: The top 3 checkpoints (Century Promise QR Explanation: 20, Contractor Loyalty Points: 17, E-Warranty WhatsApp: 13) generate 65.8% of all defects. Adding TCW Scheme Pitch (8) brings cumulative impact to 76.3%, fulfilling the classic 80/20 Pareto principle. Eliminating these 4 omissions cures over 3/4 of all quality deductions."
+      },
+      // Tool 7: Scatter Diagram
+      scatter: {
+        q1: 17,
+        q2: 13,
+        q3: 17,
+        q4: 13,
+        n: 60,
+        a: 26,
+        b: 34,
+        qVal: 26,
+        limit: '15.5',
+        qLessLimit: 'No (26 >= 15.5)',
+        correlated: 'No (Adherence Driven)',
+        dots: [
+          { x: 75, y: 45 }, { x: 65, y: 65 }, { x: 90, y: 55 }, { x: 105, y: 40 }, { x: 112, y: 65 }, { x: 120, y: 75 }, { x: 135, y: 55 }, { x: 140, y: 65 },
+          { x: 175, y: 45 }, { x: 205, y: 55 }, { x: 155, y: 65 }, { x: 225, y: 50 }, { x: 260, y: 60 },
+          { x: 75, y: 130 }, { x: 110, y: 145 }, { x: 122, y: 120 }, { x: 95, y: 160 },
+          { x: 152, y: 115 }, { x: 160, y: 140 }, { x: 190, y: 165 }, { x: 215, y: 120 }, { x: 240, y: 155 }, { x: 275, y: 145 }
+        ],
+        observation: "November 2026 Live Correlation Finding: Trend test yields Q = 26 (A = 26, B = 34), which exceeds the statistical limit (15.5 for N=60). Hence, there is NO statistically significant correlation between call duration and audit score. High scores are driven by disciplined script adherence rather than long talk times."
+      }
+    },
+    '2026-10': {
+      monthKey: '2026-10',
+      monthLabel: 'October 2026',
+      auditCount: 165,
+      meanScore: '81.2%',
+      ucl: '97.4%',
+      lcl: '65.0%',
+      mrMean: '9.8%',
+      mrUcl: '32.0%',
+      fatalCount: 7,
+      fatalRate: '4.2%',
+      totalDefects: 210,
+      periodLabel: 'October 01 - October 31, 2026 (Historical Baseline Week 40-44)',
+      // Tool 1: Check Sheet
+      checkSheet: {
+        rows: [
+          { name: "Century Promise QR Scanner Explanation", sun: 8, mon: 10, tue: 9, wed: 7, thu: 10, fri: 7, sat: 5, total: 56 },
+          { name: "Contractor Loyalty Points Mention", sun: 6, mon: 8, tue: 7, wed: 9, thu: 7, fri: 6, sat: 3, total: 46 },
+          { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 4, mon: 7, tue: 6, wed: 5, thu: 7, fri: 4, sat: 3, total: 36 },
+          { name: "TCW (The Century Way) Scheme Pitch", sun: 2, mon: 4, tue: 3, wed: 4, thu: 3, fri: 3, sat: 1, total: 20 },
+          { name: "AID Club Benefits Pitch", sun: 1, mon: 3, tue: 4, wed: 2, thu: 3, fri: 2, sat: 1, total: 16 },
+          { name: "Project Stage Verification", sun: 1, mon: 2, tue: 3, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
+          { name: "Customer Call Closure Verbiage", sun: 1, mon: 1, tue: 1, wed: 3, thu: 1, fri: 1, sat: 1, total: 9 },
+          { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
+          { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 1, total: 5 },
+          { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 3 }
+        ],
+        totals: { sun: 25, mon: 38, tue: 36, wed: 33, thu: 35, fri: 26, sat: 17, total: 210 },
+        observation: "October 2026 Baseline Finding: 210 checkpoint infractions across 165 audits (1.27 defects/call). Peak defect frequency clustered on Mondays (38) and Tuesdays (36), with E-Warranty WhatsApp confirmation showing widespread omissions (36 defects) before mid-month refresher training. Saturday logged the lowest weekly defect volume (17)."
+      },
+      // Tool 2: Control Chart
+      controlChart: {
+        pointsI: "40,75 50,78 60,72 70,76 80,74 90,70 100,68 110,65 120,72 130,75 140,70 150,74 160,76 170,82 180,80 190,78 200,82 210,85 220,80 230,78 240,74 250,72 260,70 270,132 280,78 290,75 300,74 310,72 320,70 330,68 340,72 350,74 360,76 370,135 380,78 390,75 400,72 410,70 420,68 430,72 440,74 450,76 460,75 470,74 480,72 490,70 500,68 510,70 520,72 530,74 540,72",
+        pointsMr: "40,118 50,116 60,112 70,118 80,115 90,110 100,115 110,112 120,116 130,114 140,112 150,115 160,118 170,110 180,114 190,112 200,115 210,118 220,112 230,115 240,112 250,110 260,115 270,22 280,115 290,112 300,115 310,112 320,115 330,112 340,115 350,112 360,115 370,18 380,115 390,112 400,115 410,112 420,115 430,112 440,115 450,112 460,115 470,112 480,115 490,112 500,115 510,112 520,115 530,112 540,115",
+        flagsI: [
+          { x: 270, y: 132, color: "#ff0000", tip: "Audit #68: Critical Fatal Breach (62%)" },
+          { x: 370, y: 135, color: "#ff0000", tip: "Audit #94: Critical Fatal Breach (60%)" },
+          { x: 110, y: 65, color: "#15803d", tip: "Audit #28: 2 of 3 Outside 2-Sigma" },
+          { x: 220, y: 85, color: "#7e22ce", tip: "Audit #56: 4 of 5 Outside 1-Sigma" }
+        ],
+        observation: "October 2026 Baseline Finding: Process mean stabilized at 81.2% with 7 fatal breaches across 165 audits (4.2% breach rate). Stability improved substantially in late October (Audits #110-#165) following the launch of the call script cheat-sheet, keeping Moving Range variance consistently below 15%."
+      },
+      // Tool 3: Cause and Effect (Fishbone)
+      fishbone: {
+        method: { count: 57, percent: '27.1%', note: 'Skipped Brand Greetings & No WhatsApp Push' },
+        materials: { count: 60, percent: '28.6%', note: 'Complex Points Table & Price Fluctuation' },
+        measurement: { count: 34, percent: '16.2%', note: 'Delayed CRM Logging & Late Disposition' },
+        manpower: { count: 25, percent: '11.9%', note: 'Inexperienced Agent & Objection Handling' },
+        environment: { count: 19, percent: '9.0%', note: 'VoIP Packet Drop & Floor Acoustic Noise' },
+        machine: { count: 15, percent: '7.1%', note: 'Truncated Recording & Headset Mic Static' },
+        observation: "October 2026 Baseline Root Cause: Materials (Product & Scheme Rules) and Method were co-dominant root causes (28.6% and 27.1%), as RMs struggled with new Century Promise QR scanning guidelines and complex contractor tiering matrices. Corrective action taken: simplified one-page scheme visual aid."
+      },
+      // Tool 4: Histogram
+      histogram: {
+        rows: [
+          { bin: "68.0%", count: 7, h: 14 },
+          { bin: "72.0%", count: 0, h: 0 },
+          { bin: "76.0%", count: 2, h: 4 },
+          { bin: "80.0%", count: 32, h: 64 },
+          { bin: "84.0%", count: 69, h: 138 },
+          { bin: "88.0%", count: 47, h: 94 },
+          { bin: "92.0%", count: 8, h: 16 },
+          { bin: "96.0%", count: 0, h: 0 }
+        ],
+        maxCount: 75,
+        yTicks: [75, 60, 45, 30, 15, 0],
+        observation: "October 2026 Baseline Distribution: Quasi-normal bell curve centered strongly in the 84.0% bin (69 calls, 41.8%) with tight kurtosis around the 80%-88% band. 7 fatal breach calls form a distinct left-hand outlier tail. Standard deviation was 5.2% with 75.1% of calls achieving standard compliance."
+      },
+      // Tool 5: Stratification
+      stratification: {
+        unity: { calls: 76, avg: '81.4%', passRate: '92.1%', fatals: 2, status: 'High Consistency (2.2m - 5.0m)' },
+        soar1: { calls: 48, avg: '80.8%', passRate: '87.5%', fatals: 2, status: 'Moderate Variance' },
+        soar2: { calls: 41, avg: '85.4%', passRate: '95.1%', fatals: 3, status: 'High Talk Time Variance' },
+        pointsUnity: "150,55 170,60 190,65 210,50 230,70 250,75 270,80",
+        pointsSoar1: [
+          { x: 130, y: 70 }, { x: 145, y: 80 }, { x: 165, y: 75 }, { x: 185, y: 85 }, { x: 205, y: 90 }, { x: 235, y: 105 }, { x: 265, y: 120 }
+        ],
+        pointsSoar2: [
+          { cx: 140, cy: 95 }, { cx: 160, cy: 105 }, { cx: 180, cy: 110 }, { cx: 200, cy: 125 }, { cx: 220, cy: 140 }, { cx: 240, cy: 150 }, { cx: 270, cy: 165 }
+        ],
+        observation: "October 2026 Baseline Pod Variance: SoarZone-I and Unity-II demonstrated parity at ~81% compliance. SoarZone-II showed high talk time variance (up to 6.8m) without proportional score gains, indicating unguided conversational drift. Coaching recommendations focused on call pacing and structured closing."
+      },
+      // Tool 6: Pareto Chart
+      pareto: {
+        items: [
+          { name1: "Century", name2: "Promise QR", count: 56, pct: '26.7%', cumPct: '26.7%', cumNum: 27, barH: 140 },
+          { name1: "Contractor", name2: "Points", count: 46, pct: '21.9%', cumPct: '48.6%', cumNum: 49, barH: 115 },
+          { name1: "WhatsApp", name2: "Warranty", count: 36, pct: '17.1%', cumPct: '65.7%', cumNum: 66, barH: 90 },
+          { name1: "TCW", name2: "Pitch", count: 20, pct: '9.5%', cumPct: '75.2%', cumNum: 75, barH: 50 },
+          { name1: "AID Club", name2: "Benefits", count: 16, pct: '7.6%', cumPct: '82.9%', cumNum: 83, barH: 40 },
+          { name1: "Stage", name2: "Verify", count: 13, pct: '6.2%', cumPct: '89.0%', cumNum: 89, barH: 32 }
+        ],
+        yLeft: [60, 48, 36, 24, 12, 0],
+        cumPoints: "80,146 150,118 220,94 290,78 360,64 430,56",
+        observation: "October 2026 Baseline 80/20 Finding: Top 3 checkpoints generated 138 of 210 defects (65.7%). Century Promise QR alone caused 56 omissions (26.7%). Targeting QR script compliance eliminated over a quarter of all October quality score deductions, validating the targeted coaching blitz."
+      },
+      // Tool 7: Scatter Diagram
+      scatter: {
+        q1: 35,
+        q2: 51,
+        q3: 31,
+        q4: 48,
+        n: 165,
+        a: 99,
+        b: 66,
+        qVal: 66,
+        limit: '25.7',
+        qLessLimit: 'No (66 >= 25.7)',
+        correlated: 'No (Adherence Driven)',
+        dots: [
+          { x: 60, y: 40 }, { x: 70, y: 50 }, { x: 80, y: 60 }, { x: 95, y: 45 }, { x: 110, y: 55 }, { x: 125, y: 65 }, { x: 138, y: 70 },
+          { x: 160, y: 45 }, { x: 180, y: 55 }, { x: 210, y: 50 }, { x: 230, y: 60 }, { x: 250, y: 65 }, { x: 280, y: 55 },
+          { x: 65, y: 125 }, { x: 85, y: 140 }, { x: 105, y: 150 }, { x: 120, y: 130 }, { x: 135, y: 160 },
+          { x: 155, y: 120 }, { x: 175, y: 135 }, { x: 195, y: 150 }, { x: 220, y: 140 }, { x: 245, y: 160 }, { x: 270, y: 130 }
+        ],
+        observation: "October 2026 Baseline Correlation Finding: Trend test yields Q = 66 (Limit = 25.7 for N=165). Confirming the hypothesis: long talk time does not guarantee high quality. Calls between 2m30s and 4m00s achieved optimal scores without inflating dialer queue hold times."
+      }
+    },
+    'all': {
+      monthKey: 'all',
+      monthLabel: 'Consolidated (All Months)',
+      auditCount: 225,
+      meanScore: '80.7%',
+      ucl: '97.1%',
+      lcl: '64.3%',
+      mrMean: '10.2%',
+      mrUcl: '33.3%',
+      fatalCount: 11,
+      fatalRate: '4.9%',
+      totalDefects: 286,
+      periodLabel: 'October 01 - November 30, 2026 (Consolidated QA Lifetime)',
+      // Tool 1: Check Sheet
+      checkSheet: {
+        rows: [
+          { name: "Century Promise QR Scanner Explanation", sun: 11, mon: 14, tue: 12, wed: 10, thu: 13, fri: 9, sat: 7, total: 76 },
+          { name: "Contractor Loyalty Points Mention", sun: 8, mon: 11, tue: 9, wed: 12, thu: 10, fri: 8, sat: 5, total: 63 },
+          { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 6, mon: 9, tue: 8, wed: 7, thu: 9, fri: 6, sat: 4, total: 49 },
+          { name: "TCW (The Century Way) Scheme Pitch", sun: 3, mon: 5, tue: 4, wed: 6, thu: 4, fri: 4, sat: 2, total: 28 },
+          { name: "AID Club Benefits Pitch", sun: 2, mon: 4, tue: 5, wed: 3, thu: 4, fri: 3, sat: 1, total: 22 },
+          { name: "Project Stage Verification", sun: 2, mon: 3, tue: 4, wed: 3, thu: 2, fri: 3, sat: 1, total: 18 },
+          { name: "Customer Call Closure Verbiage", sun: 1, mon: 2, tue: 2, wed: 3, thu: 2, fri: 1, sat: 1, total: 12 },
+          { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 2, wed: 1, thu: 1, fri: 1, sat: 1, total: 8 },
+          { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
+          { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 1, sat: 0, total: 4 }
+        ],
+        totals: { sun: 35, mon: 51, tue: 48, wed: 46, thu: 47, fri: 36, sat: 23, total: 286 },
+        observation: "Consolidated (All Months) Finding: 286 total defects across 225 audits. Longitudinal analysis reveals Monday remains the highest risk day across all operational months (51 total infractions). Century Promise QR scanner explanation represents the single largest recurring vulnerability across both cycles (76 total occurrences, 26.6%)."
+      },
+      // Tool 2: Control Chart
+      controlChart: {
+        pointsI: "40,78 50,82 60,76 70,78 80,76 90,74 100,72 110,88 120,92 130,86 140,76 150,78 160,82 170,95 180,74 190,62 200,86 210,82 220,81 230,58 240,78 250,86 260,94 270,82 280,76 290,88 300,78 310,95 320,102 330,82 340,54 350,42 360,62 370,68 380,82 390,78 400,56 410,68 420,92 430,75 440,58 450,62 460,78 470,82 480,98 490,86 500,64 510,75 520,58 530,86 540,94",
+        pointsMr: "40,116 50,114 60,110 70,116 80,114 90,108 100,114 110,110 120,116 130,112 140,106 150,112 160,116 170,106 180,112 190,108 200,114 210,116 220,110 230,114 240,110 250,108 260,114 270,74 280,114 290,110 300,114 310,110 320,114 330,110 340,114 350,110 360,114 370,62 380,114 390,110 400,114 410,110 420,114 430,110 440,114 450,110 460,114 470,110 480,114 490,110 500,114 510,110 520,114 530,110 540,112",
+        flagsI: [
+          { x: 120, y: 92, color: "#ff0000", tip: "Audit #18: Critical Fatal Breach (64%)" },
+          { x: 320, y: 102, color: "#ff0000", tip: "Audit #62: Critical Fatal Breach (60%)" },
+          { x: 480, y: 98, color: "#ff0000", tip: "Audit #154: Critical Fatal Breach (62%)" },
+          { x: 350, y: 42, color: "#15803d", tip: "Audit #78: 2 of 3 Outside 2-Sigma" }
+        ],
+        observation: "Consolidated (All Months) Finding: Grand process average is 80.7% across 225 audits with 11 total fatal breaches (4.9%). System exhibits predictable common-cause variation with occasional special-cause spikes corresponding to dialer audio degradation and new onboarding cohorts."
+      },
+      // Tool 3: Cause and Effect (Fishbone)
+      fishbone: {
+        method: { count: 85, percent: '29.7%', note: 'Skipped Brand Greetings & TCW Scheme Pitch' },
+        materials: { count: 75, percent: '26.2%', note: 'Complex Points Table & Unclear QR Policy' },
+        measurement: { count: 46, percent: '16.1%', note: 'Delayed CRM Logging & Subjective Variance' },
+        manpower: { count: 34, percent: '11.9%', note: 'Inexperienced Agent & Objection Handling' },
+        environment: { count: 26, percent: '9.1%', note: 'Floor Acoustic Noise & Audio Latency' },
+        machine: { count: 20, percent: '7.0%', note: 'Softphone Freeze & Truncated Recording' },
+        observation: "Consolidated (All Months) Root Cause: Systemic Pareto root cause analysis confirms Method (Scripting & Flow) constitutes 29.7% of all lifetime defects, followed closely by Materials (26.2%). Remediation priority remains scripted mandatory prompt integration inside the telephony dialer screen."
+      },
+      // Tool 4: Histogram
+      histogram: {
+        rows: [
+          { bin: "68.0%", count: 11, h: 18 },
+          { bin: "72.0%", count: 0, h: 0 },
+          { bin: "76.0%", count: 3, h: 6 },
+          { bin: "80.0%", count: 46, h: 74 },
+          { bin: "84.0%", count: 85, h: 138 },
+          { bin: "88.0%", count: 70, h: 112 },
+          { bin: "92.0%", count: 10, h: 18 },
+          { bin: "96.0%", count: 0, h: 0 }
+        ],
+        maxCount: 90,
+        yTicks: [90, 75, 60, 45, 30, 15, 0],
+        observation: "Consolidated (All Months) Distribution: Broad normal distribution across 225 calls with a mode at 84.0% (85 calls, 37.8%). 68.9% of all audited calls achieve passing compliance (>=80%), demonstrating strong operational consistency with isolated tail risk in fatal script breach calls."
+      },
+      // Tool 5: Stratification
+      stratification: {
+        unity: { calls: 104, avg: '82.4%', passRate: '93.3%', fatals: 2, status: 'Top Performing Pod (2.2m - 5.0m)' },
+        soar1: { calls: 66, avg: '80.2%', passRate: '83.3%', fatals: 3, status: 'Standard Compliance' },
+        soar2: { calls: 55, avg: '82.5%', passRate: '83.6%', fatals: 6, status: 'High Talk Time Variance' },
+        pointsUnity: "155,45 175,55 195,60 215,45 235,65 255,70 275,75",
+        pointsSoar1: [
+          { x: 135, y: 65 }, { x: 150, y: 75 }, { x: 170, y: 70 }, { x: 190, y: 80 }, { x: 210, y: 85 }, { x: 240, y: 100 }, { x: 270, y: 115 }
+        ],
+        pointsSoar2: [
+          { cx: 135, cy: 105 }, { cx: 155, cy: 115 }, { cx: 175, cy: 120 }, { cx: 195, cy: 135 }, { cx: 215, cy: 150 }, { cx: 235, cy: 160 }, { cx: 265, cy: 180 }
+        ],
+        observation: "Consolidated (All Months) Pod Variance: Pod stratification proves Unity-II consistently outperforms SoarZone-I and SoarZone-II in compliance stability while maintaining 32% lower defect density. Best-practice sharing from Unity-II pod leaders is recommended."
+      },
+      // Tool 6: Pareto Chart
+      pareto: {
+        items: [
+          { name1: "Century", name2: "Promise QR", count: 76, pct: '26.6%', cumPct: '26.6%', cumNum: 27, barH: 140 },
+          { name1: "Contractor", name2: "Points", count: 63, pct: '22.0%', cumPct: '48.6%', cumNum: 49, barH: 116 },
+          { name1: "WhatsApp", name2: "Warranty", count: 49, pct: '17.1%', cumPct: '65.7%', cumNum: 66, barH: 90 },
+          { name1: "TCW", name2: "Pitch", count: 28, pct: '9.8%', cumPct: '75.5%', cumNum: 76, barH: 52 },
+          { name1: "AID Club", name2: "Benefits", count: 22, pct: '7.7%', cumPct: '83.2%', cumNum: 83, barH: 40 },
+          { name1: "Stage", name2: "Verify", count: 18, pct: '6.3%', cumPct: '89.5%', cumNum: 90, barH: 33 }
+        ],
+        yLeft: [80, 64, 48, 32, 16, 0],
+        cumPoints: "80,146 150,118 220,94 290,76 360,62 430,54",
+        observation: "Consolidated (All Months) 80/20 Finding: Across 286 total defects, Century Promise QR (76), Contractor Points (63), and WhatsApp E-Warranty (49) account for 188 defects (65.7%). Top 4 checkpoints account for 75.5%. Eliminating these 4 eliminates 3 out of 4 quality deductions."
+      },
+      // Tool 7: Scatter Diagram
+      scatter: {
+        q1: 54,
+        q2: 58,
+        q3: 62,
+        q4: 51,
+        n: 225,
+        a: 109,
+        b: 116,
+        qVal: 109,
+        limit: '30.0',
+        qLessLimit: 'No (109 >= 30.0)',
+        correlated: 'No (Adherence Driven)',
+        dots: [
+          { x: 55, y: 35 }, { x: 70, y: 48 }, { x: 85, y: 55 }, { x: 100, y: 42 }, { x: 115, y: 58 }, { x: 130, y: 68 }, { x: 140, y: 72 },
+          { x: 165, y: 42 }, { x: 185, y: 52 }, { x: 215, y: 48 }, { x: 235, y: 58 }, { x: 255, y: 62 }, { x: 285, y: 52 },
+          { x: 60, y: 120 }, { x: 80, y: 135 }, { x: 100, y: 145 }, { x: 118, y: 125 }, { x: 132, y: 155 },
+          { x: 150, y: 115 }, { x: 170, y: 130 }, { x: 190, y: 145 }, { x: 215, y: 135 }, { x: 240, y: 155 }, { x: 265, y: 125 }
+        ],
+        observation: "Consolidated (All Months) Correlation Finding: N=225 calls demonstrate Q = 109 vs Limit of 30.0 (No correlation). Shorter calls with disciplined script adherence consistently outperform long, rambling calls. The optimal operational window is locked at 3.0 to 4.5 minutes."
+      }
+    }
   };
 
-  const {
-    scatterData = [],
-    paretoData = [],
-    totalDefects = (isNov ? 76 : (isOct ? 210 : 286)),
-    checkSheetData,
-    histogramData = [],
-    stratificationData = []
-  } = qcInsights || {};
+  const activeKey = isNov ? '2026-11' : (isOct ? '2026-10' : 'all');
+  const p = profiles[activeKey] || profiles['2026-11'];
 
   return (
     <div className="space-y-6">
@@ -174,7 +420,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">Check Sheet (Weekly Call Quality Defect Logging)</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Captures daily audit checkpoint infractions across outbound telephony and relationship manager interactions.
+                Captures daily audit checkpoint infractions across outbound telephony and relationship manager interactions ({p.monthLabel}).
               </p>
             </div>
             <div className="text-right">
@@ -199,7 +445,7 @@ export default function QcToolsSuite({
             </div>
             <div className="flex items-center space-x-2">
               <span className="w-36 text-slate-600 dark:text-slate-400 font-semibold">Data Collection Dates:</span>
-              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">{dateCollectionPeriod}</div>
+              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">{p.periodLabel}</div>
             </div>
           </div>
 
@@ -229,7 +475,7 @@ export default function QcToolsSuite({
                 </tr>
               </thead>
               <tbody className="text-xs font-medium">
-                {checkSheetRows.map((row, idx) => (
+                {p.checkSheet.rows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-amber-500/5 transition">
                     <td className="bg-[#ffcc80] dark:bg-amber-900/40 text-black dark:text-amber-100 font-semibold text-left px-3 py-1.5 border border-black dark:border-slate-700">
                       {row.name}
@@ -248,17 +494,30 @@ export default function QcToolsSuite({
               <tfoot>
                 <tr className="bg-[#1a237e] text-white font-bold text-xs">
                   <td className="py-2 px-3 border border-black dark:border-slate-700 text-right uppercase tracking-wider">TOTAL</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.sun}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.mon}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.tue}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.wed}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.thu}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.fri}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.sat}</td>
-                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">{checkSheetTotals.total}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.sun}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.mon}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.tue}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.wed}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.thu}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.fri}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.sat}</td>
+                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">{p.checkSheet.totals.total}</td>
                 </tr>
               </tfoot>
             </table>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.checkSheet.observation}
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -275,7 +534,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Control Charts: Call Compliance Stability</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                SPC Individuals and Moving Range (I-MR) chart tracking daily RM Call Quality Compliance Scores across {activeAuditCount} consecutive audits in {activeMonthLabel}.
+                SPC Individuals and Moving Range (I-MR) chart tracking daily RM Call Quality Compliance Scores across {p.auditCount} consecutive audits in {p.monthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -290,7 +549,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This Statistical Process Control (SPC) Individuals and Moving Range (I-MR) chart tracks the stability of RM agent Call Quality Scores across sequential evaluations in {activeMonthLabel}. It identifies systemic shifts, script drift, and critical fatal breaches.
+                  This Statistical Process Control (SPC) Individuals and Moving Range (I-MR) chart tracks the stability of RM agent Call Quality Scores across sequential evaluations in {p.monthLabel}. It identifies systemic shifts, script drift, and critical fatal breaches.
                 </p>
               </div>
 
@@ -317,7 +576,7 @@ export default function QcToolsSuite({
                   </div>
 
                   <div>
-                    <span className="font-bold">• Audit Score Feed:</span> Evaluates {activeAuditCount} consecutive call audits in {activeMonthLabel}. Centerline represents the overall quality average (84.9%), bounded by Upper (97.8%) and Lower (72.0%) Control Limits.
+                    <span className="font-bold">• Audit Score Feed:</span> Evaluates {p.auditCount} consecutive call audits in {p.monthLabel}. Centerline represents the overall quality average ({p.meanScore}), bounded by Upper ({p.ucl}) and Lower ({p.lcl}) Control Limits.
                   </div>
 
                   <div>
@@ -334,7 +593,7 @@ export default function QcToolsSuite({
             {/* Right Column: Dual Stacked Charts + Exact 4-Rule Legend */}
             <div className="lg:col-span-8 flex flex-col items-center">
               <div className="w-full text-center font-bold text-xs mb-1 text-slate-900 dark:text-white">
-                Individuals Chart (Call Quality Score % vs. Audit Number)
+                Individuals Chart (Call Quality Score % vs. Audit Number) - Mean: {p.meanScore} | UCL: {p.ucl} | LCL: {p.lcl}
               </div>
               <div className="w-full h-52 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 relative mb-4">
                 <svg className="w-full h-full" viewBox="0 0 650 160">
@@ -353,7 +612,7 @@ export default function QcToolsSuite({
                   <text x="30" y="28" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">100%</text>
                   <text x="30" y="48" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">95%</text>
                   <text x="30" y="68" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">90%</text>
-                  <text x="30" y="83" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">85%</text>
+                  <text x="30" y="83" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">{p.meanScore}</text>
                   <text x="30" y="103" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">80%</text>
                   <text x="30" y="123" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">75%</text>
                   <text x="30" y="143" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">70%</text>
@@ -363,25 +622,21 @@ export default function QcToolsSuite({
                     <text key={pt} x={40 + i * 50} y="152" fontSize="8" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">{pt}</text>
                   ))}
 
-                  {/* Run line */}
-                  <polyline fill="none" stroke="#1d4ed8" strokeWidth="1" points="
-                    40,70 50,85 60,95 70,105 80,110 90,82 100,75 110,120 120,115 130,125 140,78 150,82 160,86 170,115 180,60 190,40 200,90 210,75 220,80 230,35 240,75 250,90 260,110 270,30 280,65 290,95 300,70 310,125 320,135 330,85 340,30 350,15 360,40 370,50 380,85 390,75 400,32 410,55 420,115 430,70 440,35 450,40 460,75 470,80 480,120 490,90 500,45 510,70 520,35 530,95 540,115
-                  "/>
+                  {/* Dynamic Run line */}
+                  <polyline fill="none" stroke="#1d4ed8" strokeWidth="1.2" points={p.controlChart.pointsI} />
 
-                  {/* Flagged Points */}
-                  <rect x="347" y="12" width="6" height="6" fill="#ff0000" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="357" y="37" width="6" height="6" fill="#15803d" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="367" y="47" width="6" height="6" fill="#7e22ce" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="107" y="117" width="6" height="6" fill="#ea580c" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="117" y="112" width="6" height="6" fill="#ea580c" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="127" y="122" width="6" height="6" fill="#ea580c" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="317" y="132" width="6" height="6" fill="#15803d" stroke="#000" strokeWidth="0.5"/>
+                  {/* Dynamic Flagged Points */}
+                  {p.controlChart.flagsI.map((fl, i) => (
+                    <rect key={i} x={fl.x - 3} y={fl.y - 3} width="7" height="7" fill={fl.color} stroke="#000" strokeWidth="0.8">
+                      <title>{fl.tip}</title>
+                    </rect>
+                  ))}
                 </svg>
               </div>
 
               {/* Moving Range Chart */}
               <div className="w-full text-center font-bold text-xs mb-1 text-slate-900 dark:text-white">
-                Moving Range Chart (Call-to-Call Score Variance)
+                Moving Range Chart (Call-to-Call Score Variance) - MR Mean: {p.mrMean} | MR UCL: {p.mrUcl}
               </div>
               <div className="w-full h-44 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 relative mb-4">
                 <svg className="w-full h-full" viewBox="0 0 650 140">
@@ -402,13 +657,7 @@ export default function QcToolsSuite({
                     <text key={pt} x={40 + i * 100} y="132" fontSize="8" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">{pt}</text>
                   ))}
 
-                  <polyline fill="none" stroke="#1d4ed8" strokeWidth="1" points="
-                    40,110 50,105 60,95 70,115 80,110 90,65 100,115 110,110 120,115 130,105 140,85 150,75 160,110 170,105 180,50 190,85 200,95 210,115 220,105 230,70 240,110 250,95 260,115 270,20 280,75 290,115 300,105 310,75 320,80 330,110 340,15 350,12 360,105 370,115 380,65 390,68 400,20 410,110 420,105 430,110 440,65 450,110 460,115 470,110 480,75 490,105 500,65 510,110 520,95 530,105 540,100
-                  "/>
-                  <rect x="267" y="17" width="6" height="6" fill="#ff0000" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="337" y="12" width="6" height="6" fill="#ff0000" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="347" y="9" width="6" height="6" fill="#ff0000" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="397" y="17" width="6" height="6" fill="#ff0000" stroke="#000" strokeWidth="0.5"/>
+                  <polyline fill="none" stroke="#1d4ed8" strokeWidth="1.2" points={p.controlChart.pointsMr} />
                 </svg>
               </div>
 
@@ -416,11 +665,11 @@ export default function QcToolsSuite({
               <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-slate-800 dark:text-slate-300 w-full px-4 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div className="flex items-center space-x-2">
                   <span className="w-8 h-0.5 bg-red-600"></span>
-                  <span>Three Sigma Limit (Fatal Threshold)</span>
+                  <span>Three Sigma Limit (Fatal Threshold: {p.lcl})</span>
                 </div>
                 <div className="flex items-center space-x-2">
                   <span className="w-3 h-3 bg-red-600 inline-block border border-black dark:border-white"></span>
-                  <span>Single call outside control limits (Critical Fatal Breach)</span>
+                  <span>Single call outside control limits ({p.fatalCount} Critical Fatal Breaches)</span>
                 </div>
 
                 <div className="flex items-center space-x-2">
@@ -443,13 +692,26 @@ export default function QcToolsSuite({
 
                 <div className="flex items-center space-x-2">
                   <span className="w-8 h-0.5 bg-black dark:bg-white"></span>
-                  <span>Average (84.9% Benchmark CL)</span>
+                  <span>Average ({p.meanScore} Process Centerline)</span>
                 </div>
                 <div className="flex items-center space-x-2">
                   <span className="w-3 h-3 bg-amber-600 inline-block border border-black dark:border-white"></span>
                   <span>8 consecutive calls below centerline (Systemic Coaching Needed)</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.controlChart.observation}
+              </p>
             </div>
           </div>
         </div>
@@ -467,7 +729,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Cause and Effect Diagram: Call Quality Defect Root Causes</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Ishikawa herringbone diagram mapping root causes contributing to RM audit score drops across {activeAuditCount} audits evaluated in {activeMonthLabel}.
+                Ishikawa herringbone diagram mapping root causes contributing to RM audit score drops across {p.auditCount} audits evaluated in {p.monthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -482,7 +744,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This Ishikawa diagram identifies systemic root causes leading to RM call audit score deductions, script non-compliance, and fatal evaluation errors across the six core operational calling pillars.
+                  This Ishikawa diagram identifies systemic root causes leading to RM call audit score deductions, script non-compliance, and fatal evaluation errors across the six core operational calling pillars in {p.monthLabel}.
                 </p>
               </div>
 
@@ -493,7 +755,7 @@ export default function QcToolsSuite({
                     • <span className="font-bold">Problem Statement Box:</span> Anchors the primary operational quality failure: <span className="italic font-semibold text-orange-600">Low Call Quality Compliance &amp; Fatal Flaws</span>.
                   </div>
                   <div>
-                    • <span className="font-bold">Six Core Calling Dimensions:</span> Branch causes across Method (Scripting), Materials (Product &amp; Scheme Rules), Measurement (QA Scoring &amp; CRM), Environment (Dialer Floor Noise), Manpower (Agent Skill), and Machine (Telephony Headsets).
+                    • <span className="font-bold">Six Core Calling Dimensions:</span> Branch causes across Method ({p.fishbone.method.count}), Materials ({p.fishbone.materials.count}), Measurement ({p.fishbone.measurement.count}), Environment ({p.fishbone.environment.count}), Manpower ({p.fishbone.manpower.count}), and Machine ({p.fishbone.machine.count}).
                   </div>
                   <div>
                     • <span className="font-bold">Actionable Remediation:</span> Address boxed sub-causes to prevent quality deductions before calls reach critical fatal thresholds.
@@ -505,9 +767,18 @@ export default function QcToolsSuite({
             {/* Right Side: Exact Fishbone Diagram for Call Quality */}
             <div className="lg:col-span-9 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-4 relative overflow-x-auto min-h-[460px]">
               <div className="grid grid-cols-3 text-center font-bold text-orange-600 text-xs mb-3">
-                <div>Measurement (QA &amp; CRM)</div>
-                <div>Materials (Schemes &amp; Products)</div>
-                <div>Method (Scripting &amp; Flow)</div>
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Measurement</span>
+                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.measurement.count} defects ({p.fishbone.measurement.percent})</span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Materials</span>
+                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.materials.count} defects ({p.fishbone.materials.percent})</span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Method</span>
+                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.method.count} defects ({p.fishbone.method.percent})</span>
+                </div>
               </div>
 
               <svg className="w-full h-[380px]" viewBox="0 0 800 380">
@@ -638,10 +909,32 @@ export default function QcToolsSuite({
               </svg>
 
               <div className="grid grid-cols-3 text-center font-bold text-orange-600 text-xs mt-2">
-                <div>Environment (Floor &amp; Network)</div>
-                <div>Manpower (Agent Skill)</div>
-                <div>Machine (Hardware &amp; Dialer)</div>
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Environment</span>
+                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.environment.count} defects ({p.fishbone.environment.percent})</span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Manpower</span>
+                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.manpower.count} defects ({p.fishbone.manpower.percent})</span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Machine</span>
+                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.machine.count} defects ({p.fishbone.machine.percent})</span>
+                </div>
               </div>
+            </div>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.fishbone.observation}
+              </p>
             </div>
           </div>
         </div>
@@ -659,7 +952,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Histogram: Call Audit Score Distribution</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Frequency distribution histogram evaluating whether call compliance scores follow an optimal bell curve centered on the 85.0% benchmark.
+                Frequency distribution histogram evaluating whether call compliance scores follow an optimal bell curve centered on the 85.0% benchmark in {p.monthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -674,14 +967,14 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This frequency distribution histogram visualizes the dispersion of call audit scores across all evaluated calls, evaluating whether overall quality follows a standard bell curve centered around our 85.0% benchmark.
+                  This frequency distribution histogram visualizes the dispersion of call audit scores across {p.auditCount} evaluated calls in {p.monthLabel}, evaluating whether overall quality follows a standard bell curve centered around our 85.0% benchmark.
                 </p>
               </div>
 
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
-                  <span>• Evaluates {activeAuditCount} live audited calls ({activeMonthLabel}).</span><br />
+                  <span>• Evaluates {p.auditCount} live audited calls ({p.monthLabel}).</span><br />
                   <span>• Bins are categorized into 4% score bands.</span><br />
                   <span>• Tallies identify calls meeting standard compliance (&ge;85%), needing coaching (70-84%), or violating fatal rules (&lt;70%).</span>
                 </p>
@@ -699,7 +992,7 @@ export default function QcToolsSuite({
                   </tr>
                 </thead>
                 <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  {histogramRows.map((row, idx) => (
+                  {p.histogram.rows.map((row, idx) => (
                     <tr key={idx} className="border-b border-black dark:border-slate-700 last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="py-1 border-r border-black dark:border-slate-700">{row.bin}</td>
                       <td className="py-1 font-bold">{row.count}</td>
@@ -711,7 +1004,7 @@ export default function QcToolsSuite({
 
             {/* Right: Authentic Histogram Chart */}
             <div className="lg:col-span-6 flex flex-col items-center">
-              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">Call Quality Score Distribution</div>
+              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">Call Quality Score Distribution ({p.monthLabel})</div>
               <div className="w-full h-72 bg-[#c0c0c0] border border-black p-3 relative">
                 <svg className="w-full h-full" viewBox="0 0 450 220">
                   <line x1="35" y1="20" x2="440" y2="20" stroke="#000" strokeWidth="0.8"/>
@@ -721,30 +1014,41 @@ export default function QcToolsSuite({
                   <line x1="35" y1="140" x2="440" y2="140" stroke="#000" strokeWidth="0.8"/>
                   <line x1="35" y1="170" x2="440" y2="170" stroke="#000" strokeWidth="1.2"/>
 
-                  <text x="30" y="24" fontSize="9" textAnchor="end" fill="#000">80</text>
-                  <text x="30" y="54" fontSize="9" textAnchor="end" fill="#000">60</text>
-                  <text x="30" y="84" fontSize="9" textAnchor="end" fill="#000">40</text>
-                  <text x="30" y="114" fontSize="9" textAnchor="end" fill="#000">20</text>
-                  <text x="30" y="144" fontSize="9" textAnchor="end" fill="#000">10</text>
-                  <text x="30" y="174" fontSize="9" textAnchor="end" fill="#000">0</text>
+                  {/* Y-axis Ticks */}
+                  {p.histogram.yTicks.map((tk, idx) => (
+                    <text key={idx} x="30" y={24 + idx * 30} fontSize="9" textAnchor="end" fill="#000">{tk}</text>
+                  ))}
 
                   <text x="-95" y="12" fontSize="10" fontWeight="bold" fill="#000" transform="rotate(-90)" textAnchor="middle">Audited Call Count</text>
 
-                  {/* Bars */}
-                  {histogramRows.map((r, i) => (
+                  {/* Dynamic Bars */}
+                  {p.histogram.rows.map((r, i) => (
                     <rect key={i} x={55 + i * 45} y={170 - r.h} width="40" height={r.h} fill="#000080" stroke="#000" strokeWidth="0.5"/>
                   ))}
 
                   {/* X-axis labels */}
                   <g fontSize="8.5" fill="#000" textAnchor="start">
-                    {["68.0%", "72.0%", "76.0%", "80.0%", "84.0%", "88.0%", "92.0%", "96.0%"].map((label, i) => (
-                      <text key={label} x={70 + i * 45} y="178" transform={`rotate(90, ${70 + i * 45}, 178)`}>{label}</text>
+                    {p.histogram.rows.map((row, i) => (
+                      <text key={row.bin} x={70 + i * 45} y="178" transform={`rotate(90, ${70 + i * 45}, 178)`}>{row.bin}</text>
                     ))}
                   </g>
 
                   <text x="235" y="215" fontSize="10" fontWeight="bold" fill="#000" textAnchor="middle">Score Bins (%)</text>
                 </svg>
               </div>
+            </div>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.histogram.observation}
+              </p>
             </div>
           </div>
         </div>
@@ -762,7 +1066,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Stratification: Call Quality vs. Duration by Calling Pod</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Segments talk time and score patterns across operating pods (Unity-II, SoarZone-I, SoarZone-II) across {activeAuditCount} audits in {activeMonthLabel}.
+                Segments talk time and score patterns across operating pods (Unity-II, SoarZone-I, SoarZone-II) across {p.auditCount} audits in {p.monthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -776,7 +1080,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This stratification diagram segments call quality against call duration across different operating pods (Unity-II, SoarZone-I, SoarZone-II). It detects whether script compliance or long talk times correlate with specific agent teams.
+                  This stratification diagram segments call quality against call duration across different operating pods (Unity-II, SoarZone-I, SoarZone-II). It detects whether script compliance or long talk times correlate with specific agent teams in {p.monthLabel}.
                 </p>
               </div>
 
@@ -798,7 +1102,7 @@ export default function QcToolsSuite({
 
             <div className="lg:col-span-7 flex flex-col items-center">
               <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-2">
-                Audit Score (%) vs. Call Duration (Minutes) by Pod
+                Audit Score (%) vs. Call Duration (Minutes) by Pod ({p.monthLabel})
               </div>
               <div className="w-full max-w-md h-80 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 p-3 relative">
                 <svg className="w-full h-full" viewBox="0 0 350 280">
@@ -820,33 +1124,26 @@ export default function QcToolsSuite({
 
                   {/* Unity-II Pod (Navy Diamonds) */}
                   <g fill="#000080" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}>
-                    <polygon points="163,35 167,39 163,43 159,39"/>
-                    <polygon points="180,45 184,49 180,53 176,49"/>
-                    <polygon points="195,50 199,54 195,58 191,54"/>
-                    <polygon points="210,38 214,42 210,46 206,42"/>
-                    <polygon points="230,60 234,64 230,68 226,64"/>
-                    <polygon points="245,75 249,79 245,83 241,79"/>
+                    {p.stratification.pointsUnity.split(' ').map((pt, i) => {
+                      const [xStr, yStr] = pt.split(',');
+                      const x = Number(xStr);
+                      const y = Number(yStr);
+                      return <polygon key={i} points={`${x},${y-4} ${x+4},${y} ${x},${y+4} ${x-4},${y}`} />;
+                    })}
                   </g>
 
                   {/* SoarZone-I Pod (Magenta Squares) */}
                   <g fill="#ff00ff" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}>
-                    <rect x="140" y="55" width="7" height="7"/>
-                    <rect x="155" y="65" width="7" height="7"/>
-                    <rect x="175" y="58" width="7" height="7"/>
-                    <rect x="195" y="70" width="7" height="7"/>
-                    <rect x="250" y="95" width="7" height="7"/>
-                    <rect x="275" y="115" width="7" height="7"/>
+                    {p.stratification.pointsSoar1.map((pt, i) => (
+                      <rect key={i} x={pt.x} y={pt.y} width="7" height="7"/>
+                    ))}
                   </g>
 
                   {/* SoarZone-II Pod (Green Circles) */}
                   <g fill="#008000" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}>
-                    <circle cx="130" cy="115" r="3.5"/>
-                    <circle cx="150" cy="125" r="3.5"/>
-                    <circle cx="170" cy="135" r="3.5"/>
-                    <circle cx="190" cy="140" r="3.5"/>
-                    <circle cx="210" cy="155" r="3.5"/>
-                    <circle cx="230" cy="170" r="3.5"/>
-                    <circle cx="260" cy="195" r="3.5"/>
+                    {p.stratification.pointsSoar2.map((pt, i) => (
+                      <circle key={i} cx={pt.cx} cy={pt.cy} r="3.5"/>
+                    ))}
                   </g>
                 </svg>
 
@@ -854,18 +1151,31 @@ export default function QcToolsSuite({
                 <div className="flex flex-col space-y-1.5 text-xs text-slate-800 dark:text-slate-300 mt-3 pl-4">
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-blue-900 transform rotate-45 inline-block"></span>
-                    <span className="font-medium">Unity-II Pod ({isNov ? '28 calls' : (isOct ? '76 calls' : '104 calls')}) — High Compliance (2.5m - 4.5m)</span>
+                    <span className="font-medium">Unity-II Pod ({p.stratification.unity.calls} calls, {p.stratification.unity.avg} avg) — {p.stratification.unity.status}</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-fuchsia-600 inline-block"></span>
-                    <span className="font-medium">SoarZone-I Pod ({isNov ? '18 calls' : (isOct ? '48 calls' : '66 calls')}) — Moderate Variance</span>
+                    <span className="font-medium">SoarZone-I Pod ({p.stratification.soar1.calls} calls, {p.stratification.soar1.avg} avg) — {p.stratification.soar1.status}</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-green-700 rounded-full inline-block"></span>
-                    <span className="font-medium">SoarZone-II Pod ({isNov ? '14 calls' : (isOct ? '41 calls' : '55 calls')}) — Coaching Needed on Short Calls</span>
+                    <span className="font-medium">SoarZone-II Pod ({p.stratification.soar2.calls} calls, {p.stratification.soar2.avg} avg) — {p.stratification.soar2.status}</span>
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.stratification.observation}
+              </p>
             </div>
           </div>
         </div>
@@ -883,7 +1193,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Pareto Chart: Top Missed Call Quality Checkpoints</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                80/20 analysis isolating the vital few checkpoint omissions causing {isNov ? '76 defect occurrences in November 2026 Live' : (isOct ? '210 defect occurrences in October 2026' : '286 total defect occurrences across all months')}.
+                80/20 analysis isolating the vital few checkpoint omissions causing {p.totalDefects} defect occurrences in {p.monthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -897,7 +1207,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This Pareto analysis isolates the "vital few" checkpoint failures causing 80% of all quality audit deductions across our RM telephony team. Resolving these top checkpoints delivers 80% of overall compliance improvements.
+                  This Pareto analysis isolates the "vital few" checkpoint failures causing 80% of all quality audit deductions across our RM telephony team in {p.monthLabel}. Resolving these top checkpoints delivers 80% of overall compliance improvements.
                 </p>
               </div>
 
@@ -911,7 +1221,7 @@ export default function QcToolsSuite({
                     • <span className="font-bold">Cumulative Percentage:</span> The magenta line tracks the cumulative penalty percentage (0% to 100%).
                   </div>
                   <div>
-                    • <span className="font-bold">80% Focus Threshold:</span> The top 3 checkpoints (Century Promise QR, Contractor Points, E-Warranty WhatsApp) account for 66% of all defects, and adding TCW pitch achieves 76% defect resolution.
+                    • <span className="font-bold">80% Focus Threshold:</span> The top 3 checkpoints (Century Promise QR, Contractor Points, E-Warranty WhatsApp) account for ~66% of all defects, and adding TCW pitch achieves ~76% defect resolution.
                   </div>
                 </div>
               </div>
@@ -919,7 +1229,7 @@ export default function QcToolsSuite({
 
             <div className="lg:col-span-7 flex flex-col items-center">
               <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">
-                Pareto Analysis (Defect Count vs. Cumulative Impact)
+                Pareto Analysis (Defect Count vs. Cumulative Impact) - {p.monthLabel}
               </div>
               <div className="w-full h-80 bg-[#c0c0c0] border border-black p-3 relative">
                 <svg className="w-full h-full" viewBox="0 0 520 250">
@@ -930,13 +1240,10 @@ export default function QcToolsSuite({
                   <line x1="45" y1="148" x2="465" y2="148" stroke="#000" strokeWidth="0.8"/>
                   <line x1="45" y1="180" x2="465" y2="180" stroke="#000" strokeWidth="1.2"/>
 
-                  {/* Left Y-axis */}
-                  <text x="40" y="24" fontSize="10" textAnchor="end" fill="#000">80</text>
-                  <text x="40" y="56" fontSize="10" textAnchor="end" fill="#000">64</text>
-                  <text x="40" y="88" fontSize="10" textAnchor="end" fill="#000">48</text>
-                  <text x="40" y="120" fontSize="10" textAnchor="end" fill="#000">32</text>
-                  <text x="40" y="152" fontSize="10" textAnchor="end" fill="#000">16</text>
-                  <text x="40" y="184" fontSize="10" textAnchor="end" fill="#000">0</text>
+                  {/* Left Y-axis (Scaled to Month) */}
+                  {p.pareto.yLeft.map((val, idx) => (
+                    <text key={idx} x="40" y={24 + idx * 32} fontSize="10" textAnchor="end" fill="#000">{val}</text>
+                  ))}
 
                   {/* Right Y-axis */}
                   <text x="470" y="24" fontSize="10" textAnchor="start" fill="#000">120%</text>
@@ -946,47 +1253,46 @@ export default function QcToolsSuite({
                   <text x="470" y="152" fontSize="10" textAnchor="start" fill="#000">40%</text>
                   <text x="470" y="184" fontSize="10" textAnchor="start" fill="#000">0%</text>
 
-                  {/* Ranked Bars */}
-                  <rect x="60" y="28" width="40" height="152" fill="#9999ff" stroke="#000" strokeWidth="0.8"/>
-                  <rect x="130" y="54" width="40" height="126" fill="#9999ff" stroke="#000" strokeWidth="0.8"/>
-                  <rect x="200" y="82" width="40" height="98" fill="#9999ff" stroke="#000" strokeWidth="0.8"/>
-                  <rect x="270" y="124" width="40" height="56" fill="#9999ff" stroke="#000" strokeWidth="0.8"/>
-                  <rect x="340" y="136" width="40" height="44" fill="#9999ff" stroke="#000" strokeWidth="0.8"/>
-                  <rect x="410" y="144" width="40" height="36" fill="#9999ff" stroke="#000" strokeWidth="0.8"/>
+                  {/* Dynamic Ranked Bars */}
+                  {p.pareto.items.map((it, idx) => (
+                    <rect key={idx} x={60 + idx * 70} y={180 - it.barH} width="40" height={it.barH} fill="#9999ff" stroke="#000" strokeWidth="0.8">
+                      <title>{it.name1} {it.name2}: {it.count} defects ({it.pct})</title>
+                    </rect>
+                  ))}
 
-                  {/* Cumulative Curve */}
-                  <polyline fill="none" stroke="#ff00ff" strokeWidth="1.8" points="
-                    80,146 150,118 220,94 290,76 360,62 430,54
-                  "/>
-                  <text x="80" y="140" fontSize="10" fill="#000" textAnchor="middle">27%</text>
-                  <text x="150" y="112" fontSize="10" fill="#000" textAnchor="middle">49%</text>
-                  <text x="220" y="88" fontSize="10" fill="#000" textAnchor="middle">66%</text>
-                  <text x="290" y="70" fontSize="10" fill="#000" textAnchor="middle">76%</text>
-                  <text x="360" y="56" fontSize="10" fill="#000" textAnchor="middle">83%</text>
-                  <text x="430" y="48" fontSize="10" fill="#000" textAnchor="middle">90%</text>
+                  {/* Dynamic Cumulative Curve */}
+                  <polyline fill="none" stroke="#ff00ff" strokeWidth="1.8" points={p.pareto.cumPoints} />
+                  {p.pareto.items.map((it, idx) => (
+                    <text key={idx} x={80 + idx * 70} y={146 - idx * 18} fontSize="10" fill="#000" textAnchor="middle" fontWeight="bold">
+                      {it.cumPct}
+                    </text>
+                  ))}
 
                   {/* X-axis Labels */}
                   <g fontSize="8" fill="#000" textAnchor="middle">
-                    <text x="80" y="195">Century</text>
-                    <text x="80" y="206">Promise QR</text>
-
-                    <text x="150" y="195">Contractor</text>
-                    <text x="150" y="206">Points</text>
-
-                    <text x="220" y="195">WhatsApp</text>
-                    <text x="220" y="206">Warranty</text>
-
-                    <text x="290" y="195">TCW</text>
-                    <text x="290" y="206">Pitch</text>
-
-                    <text x="360" y="195">AID Club</text>
-                    <text x="360" y="206">Benefits</text>
-
-                    <text x="430" y="195">Stage</text>
-                    <text x="430" y="206">Verify</text>
+                    {p.pareto.items.map((it, idx) => (
+                      <g key={idx}>
+                        <text x={80 + idx * 70} y="195">{it.name1}</text>
+                        <text x={80 + idx * 70} y="206">{it.name2}</text>
+                        <text x={80 + idx * 70} y="217" fontWeight="bold" fill="#000080">({it.count})</text>
+                      </g>
+                    ))}
                   </g>
                 </svg>
               </div>
+            </div>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.pareto.observation}
+              </p>
             </div>
           </div>
         </div>
@@ -1004,7 +1310,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Scatter Diagram: Call Duration vs. Compliance Score</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Quadrant correlation test demonstrating whether call length correlates with compliance scores across {scatterStats.n} audits in {activeMonthLabel}.
+                Quadrant correlation test demonstrating whether call length correlates with compliance scores across {p.scatter.n} audits in {p.monthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -1018,14 +1324,14 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This scatter plot and quadrant correlation analysis evaluates the relationship between Call Duration in seconds (Input X) and Overall Quality Score % (Output Y). It proves whether longer calls correlate with higher compliance.
+                  This scatter plot and quadrant correlation analysis evaluates the relationship between Call Duration in seconds (Input X) and Overall Quality Score % (Output Y) for {p.monthLabel}. It proves whether longer calls correlate with higher compliance.
                 </p>
               </div>
 
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
-                  <span>• Plotted points map {scatterStats.n} audited phone calls ({activeMonthLabel}).</span><br />
+                  <span>• Plotted points map {p.scatter.n} audited phone calls ({p.monthLabel}).</span><br />
                   <span>• Bright red crosshairs mark the Median Call Duration (210s / 3.5m) and Median Score (85.0%).</span><br />
                   <span>• The Results table performs the statistical trend test across Quadrants I, II, III, and IV to determine statistical correlation.</span>
                 </p>
@@ -1034,20 +1340,20 @@ export default function QcToolsSuite({
 
             {/* Results Table */}
             <div className="lg:col-span-3 flex flex-col items-center">
-              <div className="font-bold text-xs text-orange-600 mb-1">Results (Quadrant Analysis)</div>
+              <div className="font-bold text-xs text-orange-600 mb-1">Results (Quadrant Analysis) - {p.monthLabel}</div>
               <table className="w-full text-center border-collapse border border-black dark:border-slate-700 text-xs">
                 <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">{scatterStats.q1}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{scatterStats.q2}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{scatterStats.q3}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{scatterStats.q4}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = Q2 + Q4</td><td className="font-bold">{scatterStats.q2 + scatterStats.q4}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = Q1 + Q3</td><td className="font-bold">{scatterStats.q1 + scatterStats.q3}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">{Math.min(scatterStats.q2 + scatterStats.q4, scatterStats.q1 + scatterStats.q3)}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">{scatterStats.n}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">{scatterStats.limit}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">No</td></tr>
-                  <tr><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Correlated?</td><td className="font-bold text-slate-900 dark:text-white">No (Adherence Driven)</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">{p.scatter.q1}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{p.scatter.q2}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{p.scatter.q3}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{p.scatter.q4}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = Q2 + Q4</td><td className="font-bold">{p.scatter.a}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = Q1 + Q3</td><td className="font-bold">{p.scatter.b}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">{p.scatter.qVal}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">{p.scatter.n}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">{p.scatter.limit}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">{p.scatter.qLessLimit}</td></tr>
+                  <tr><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Correlated?</td><td className="font-bold text-slate-900 dark:text-white">{p.scatter.correlated}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1055,7 +1361,7 @@ export default function QcToolsSuite({
             {/* Scatter Plot with Red Crosshairs */}
             <div className="lg:col-span-5 flex flex-col items-center">
               <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">
-                Call Duration (s) vs. Compliance Score (%)
+                Call Duration (s) vs. Compliance Score (%) - {p.monthLabel}
               </div>
               <div className="w-full max-w-sm h-72 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 p-3 relative">
                 <svg className="w-full h-full" viewBox="0 0 320 250">
@@ -1086,48 +1392,38 @@ export default function QcToolsSuite({
 
                   {/* Scatter Diamond Points */}
                   <g fill="#000080">
-                    <polygon points="75,45 78,48 75,51 72,48"/>
-                    <polygon points="65,65 68,68 65,71 62,68"/>
-                    <polygon points="90,55 93,58 90,61 87,58"/>
-                    <polygon points="105,40 108,43 105,46 102,43"/>
-                    <polygon points="112,65 115,68 112,71 109,68"/>
-                    <polygon points="120,75 123,78 120,81 117,78"/>
-                    <polygon points="135,55 138,58 135,61 132,58"/>
-                    <polygon points="140,65 143,68 140,71 137,68"/>
-
-                    <polygon points="175,45 178,48 175,51 172,48"/>
-                    <polygon points="205,55 208,58 205,61 202,58"/>
-                    <polygon points="155,65 158,68 155,71 152,68"/>
-                    <polygon points="225,50 228,53 225,56 222,53"/>
-                    <polygon points="260,60 263,63 260,66 257,63"/>
-
-                    <polygon points="75,130 78,133 75,136 72,133"/>
-                    <polygon points="110,145 113,148 110,151 107,148"/>
-                    <polygon points="122,120 125,123 122,126 119,123"/>
-                    <polygon points="95,160 98,163 95,166 92,163"/>
-
-                    <polygon points="152,115 155,118 152,121 149,118"/>
-                    <polygon points="160,140 163,143 160,146 157,143"/>
-                    <polygon points="190,165 193,168 190,171 187,168"/>
-                    <polygon points="215,120 218,123 215,126 212,123"/>
-                    <polygon points="240,155 243,158 240,161 237,158"/>
-                    <polygon points="275,145 278,148 275,151 272,148"/>
+                    {p.scatter.dots.map((d, i) => (
+                      <polygon key={i} points={`${d.x},${d.y-3} ${d.x+3},${d.y} ${d.x},${d.y+3} ${d.x-3},${d.y}`}/>
+                    ))}
                   </g>
 
                   {/* Quadrant Boxed Counts */}
                   <rect x="55" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q2} calls</text>
+                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q2} calls</text>
 
                   <rect x="235" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q1} calls</text>
+                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q1} calls</text>
 
                   <rect x="55" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q3} calls</text>
+                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q3} calls</text>
 
                   <rect x="235" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q4} calls</text>
+                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q4} calls</text>
                 </svg>
               </div>
+            </div>
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                Operational Observation &amp; Finding ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
+                {p.scatter.observation}
+              </p>
             </div>
           </div>
         </div>

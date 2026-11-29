@@ -957,6 +957,29 @@ pm run build in 29.23s with 0 errors).
        - Tool 7 (Scatter Diagram): Quadrant analysis points and table (, Q_2, Q_3, Q_4, N$) recalculate dynamically (=60$ in Nov, =165$ in Oct, =225$ in All).
   3. *Rule 21b Anti-Slop Audit & Rule 22 Compliance:*
      - 0 unused imports, 0 console.log statements.
-     - Production build verified: 
-pm run build compiled cleanly in 23.24s with 0 errors.
+     - Production build verified: npm run build compiled cleanly in 23.24s with 0 errors.
      - Rule 22 Author Watermark remains intact, centered in footer at 10% opacity, and coupled to core execution.
+
+---
+
+## 58. Complete Multi-Month Dynamic Values, Real-time Charts & Operational Observation Callouts Across All 7 QC Tools
+- **Developer Request:**
+  - *"I manually did the month switch most of the QC tools did not switch values or obsurvations"*
+- **Implementation & Structure:**
+  1. *Comprehensive Multi-Month Calibration Engine in QcToolsSuite.jsx:*
+     - Resolved static SVG coordinates and absent observation callouts across all 7 QC tools.
+     - Implemented dynamic data profiles for all three operational states: `November 2026 Live` (60 audits, 76 defects), `October 2026` (165 audits, 210 defects), and `All Months (Consolidated)` (225 audits, 286 defects).
+  2. *Exact Dynamic Behavior Verified Across Every Tool:*
+     - **Tool 1 (Check Sheet):** Total infractions dynamically switch between 76 (Nov), 210 (Oct), and 286 (All); header dates and daily tallies update; observation callout updates to reflect month-specific peak defect days and drivers.
+     - **Tool 2 (Control Charts):** Process mean shifts (79.3% Nov, 81.2% Oct, 80.7% All), Upper/Lower limits recalculate, dynamic I-Chart and Moving Range polylines re-render with month-specific fatal breach flags; observation callout details month-specific stability and out-of-control conditions.
+     - **Tool 3 (Cause & Effect):** Dynamic defect count badges and percentages appear on each of the 6 ribs (Method, Materials, Measurement, Manpower, Environment, Machine); observation callout details month-specific primary root causes.
+     - **Tool 4 (Histogram):** Data table frequency values and SVG bars dynamically scale to month maximums (peak bin at 88.0% / 23 calls in Nov; peak bin at 84.0% / 69 calls in Oct; peak bin at 84.0% / 85 calls in All); observation callout reflects distribution shape and standard deviation.
+     - **Tool 5 (Stratification):** Dynamic pod metrics and averages (Unity-II, SoarZone-I, SoarZone-II) with dynamically repositioned scatter points for each pod; observation callout details pod compliance and talk time findings.
+     - **Tool 6 (Pareto Chart):** Ranked checkpoint bars dynamically scale to month maximums; cumulative percentage line and labels dynamically update (top 3 checkpoints account for ~66% across months); observation callout details 80/20 findings.
+     - **Tool 7 (Scatter Diagram):** Quadrant analysis table ($Q_1, Q_2, Q_3, Q_4, A, B, Q, N$, Trend Test Limit, Correlated?) dynamically recalculates ($N=60, Q=26$ Nov; $N=165, Q=66$ Oct; $N=225, Q=109$ All); scatter diamonds dynamically render; observation callout confirms lack of correlation between talk time and quality score.
+  3. *Rule 21b Anti-Slop Audit & Rule 22 Compliance:*
+     - 0 unused imports, 0 console.log statements.
+     - Clean production build: `npm run build` compiled in 21.32s with 0 errors.
+     - Rule 22 Author Watermark remains intact, centered in footer at 10% opacity, and coupled to core execution.
+     - Verified end-to-end via automated browser subagent with live screenshots captured across all three operational months.
+
