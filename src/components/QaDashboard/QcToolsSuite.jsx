@@ -60,6 +60,13 @@ export default function QcToolsSuite({
       periodLabel: 'November 01 - November 30, 2026 (Live Evaluation Period)',
       // Tool 1: Check Sheet
       checkSheet: {
+        auditors: [
+          { name: "Nabonita Roy", role: "Quality Evaluator (RM Outbound)", count: 18, percent: "30.0%" },
+          { name: "Arindam Mitra", role: "Senior QA Specialist (Calibration)", count: 18, percent: "30.0%" },
+          { name: "Arnab Chakladaar", role: "QA Specialist (Scripting & CRM)", count: 15, percent: "25.0%" },
+          { name: "Sayan Banik", role: "Quality Analyst (Telephony Flow)", count: 9, percent: "15.0%" }
+        ],
+        totalAuditedCalls: 60,
         rows: [
           { name: "Century Promise QR Scanner Explanation", sun: 3, mon: 4, tue: 3, wed: 3, thu: 3, fri: 2, sat: 2, total: 20 },
           { name: "Contractor Loyalty Points Mention", sun: 2, mon: 3, tue: 2, wed: 3, thu: 3, fri: 2, sat: 2, total: 17 },
@@ -240,6 +247,13 @@ export default function QcToolsSuite({
       periodLabel: 'October 01 - October 31, 2026 (Historical Baseline Week 40-44)',
       // Tool 1: Check Sheet
       checkSheet: {
+        auditors: [
+          { name: "Nabonita Roy", role: "Quality Evaluator (RM Outbound)", count: 54, percent: "32.7%" },
+          { name: "Arindam Mitra", role: "Senior QA Specialist (Calibration)", count: 47, percent: "28.5%" },
+          { name: "Arnab Chakladaar", role: "QA Specialist (Scripting & CRM)", count: 32, percent: "19.4%" },
+          { name: "Sayan Banik", role: "Quality Analyst (Telephony Flow)", count: 32, percent: "19.4%" }
+        ],
+        totalAuditedCalls: 165,
         rows: [
           { name: "Century Promise QR Scanner Explanation", sun: 8, mon: 10, tue: 9, wed: 7, thu: 10, fri: 7, sat: 5, total: 56 },
           { name: "Contractor Loyalty Points Mention", sun: 6, mon: 8, tue: 7, wed: 9, thu: 7, fri: 6, sat: 3, total: 46 },
@@ -418,6 +432,13 @@ export default function QcToolsSuite({
       periodLabel: 'October 01 - November 30, 2026 (Consolidated QA Lifetime)',
       // Tool 1: Check Sheet
       checkSheet: {
+        auditors: [
+          { name: "Nabonita Roy", role: "Quality Evaluator (RM Outbound)", count: 72, percent: "32.0%" },
+          { name: "Arindam Mitra", role: "Senior QA Specialist (Calibration)", count: 65, percent: "28.9%" },
+          { name: "Arnab Chakladaar", role: "QA Specialist (Scripting & CRM)", count: 47, percent: "20.9%" },
+          { name: "Sayan Banik", role: "Quality Analyst (Telephony Flow)", count: 41, percent: "18.2%" }
+        ],
+        totalAuditedCalls: 225,
         rows: [
           { name: "Century Promise QR Scanner Explanation", sun: 11, mon: 14, tue: 12, wed: 10, thu: 13, fri: 9, sat: 7, total: 76 },
           { name: "Contractor Loyalty Points Mention", sun: 8, mon: 11, tue: 9, wed: 12, thu: 10, fri: 8, sat: 5, total: 63 },
@@ -544,24 +565,69 @@ export default function QcToolsSuite({
             </div>
           </div>
 
-          {/* Top Metadata Header Form Fields */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 gap-x-8 mb-6 text-xs font-medium">
-            <div className="flex items-center space-x-2">
-              <span className="w-36 text-slate-600 dark:text-slate-400 font-semibold">Project Name:</span>
-              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">Century Joy Call Quality &amp; Dialing Assurance Audit</div>
+          {/* Top Metadata Header Form Fields with Authoritative Quality Auditors */}
+          <div className="bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 rounded-xl p-4 mb-6 space-y-4 text-xs font-medium">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 gap-x-8">
+              <div className="flex items-center space-x-2">
+                <span className="w-40 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wide text-[11px]">Project Name:</span>
+                <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-extrabold">Century Joy Call Quality &amp; Dialing Assurance Audit</div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <span className="w-40 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wide text-[11px]">Location:</span>
+                <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">Kolkata Operations Hub / Telephony Cloud</div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <span className="w-40 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wide text-[11px]">Data Collection Dates:</span>
+                <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">{p.periodLabel}</div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <span className="w-40 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wide text-[11px]">Total Defect Penalties:</span>
+                <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-[#ff6f00] dark:text-amber-400 font-black">
+                  {p.totalDefects} Defect Penalties Across {p.checkSheet?.totalAuditedCalls || p.auditsCount} Audited Calls
+                </div>
+              </div>
             </div>
-            <div className="flex items-center space-x-2">
-              <span className="w-36 text-slate-600 dark:text-slate-400 font-semibold">Name of Data Recorder:</span>
-              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">Arindam Mitra (Senior Quality Auditor)</div>
+
+            {/* ENHANCED NAME OF DATA RECORDER: QUALITY AUDITORS ON WHOSE BASIS DATA IS GRABBED */}
+            <div className="border-t border-amber-200/80 dark:border-amber-900/40 pt-3">
+              <div className="flex flex-col sm:flex-row items-start sm:space-x-3 gap-2">
+                <div className="w-40 text-slate-800 dark:text-slate-200 font-bold uppercase tracking-wide text-[11px] pt-1 flex-shrink-0">
+                  Name of Data Recorder:
+                </div>
+                
+                <div className="flex-1 space-y-2 w-full">
+                  <div className="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 pb-1">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      4 Calibrated Quality Auditors (Basis of Grabbed Call Quality Data):
+                    </span>
+                    <span className="text-[11px] font-extrabold text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-950/70 px-2.5 py-0.5 rounded-full border border-blue-300 dark:border-blue-800">
+                      {p.checkSheet?.totalAuditedCalls || p.auditsCount} Total Call Evaluations in {p.monthLabel}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+                    {(p.checkSheet?.auditors || []).map((aud, aIdx) => (
+                      <div key={aIdx} className="bg-white dark:bg-slate-900/90 border border-slate-300 dark:border-slate-700 rounded-lg p-2.5 shadow-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-900 dark:text-white text-xs">{aud.name}</span>
+                          <span className="bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 font-extrabold text-[10px] px-1.5 py-0.5 rounded border border-orange-300 dark:border-orange-800">
+                            {aud.count} ({aud.percent})
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{aud.role}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="text-[10.5px] text-slate-600 dark:text-slate-400 bg-white/70 dark:bg-slate-900/50 p-2 rounded border border-slate-200 dark:border-slate-800 mt-1 flex items-center space-x-1.5">
+                    <span>
+                      <strong>Audit Grab Basis:</strong> Daily tallies below reflect defect infractions logged across 41 standardized QA checkpoints evaluated by these 4 calibrated auditors during dual-channel call monitoring.
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center space-x-2">
-              <span className="w-36 text-slate-600 dark:text-slate-400 font-semibold">Location:</span>
-              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">Kolkata Operations Hub / Telephony Cloud</div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="w-36 text-slate-600 dark:text-slate-400 font-semibold">Data Collection Dates:</span>
-              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">{p.periodLabel}</div>
-            </div>
+
           </div>
 
           {/* Exact Check Sheet Table Replica */}

@@ -8,11 +8,12 @@ import DigitalPodsSection from './DigitalPodsSection';
 import PhysicalTeamsSection from './PhysicalTeamsSection';
 import AnalyticsCharts from './AnalyticsCharts';
 import MonetaryBifurcationSection from './MonetaryBifurcationSection';
-import { UploadCloud, Search, RotateCcw, Calendar, Clock } from 'lucide-react';
+import { UploadCloud, Search, RotateCcw, Calendar, Clock, User } from 'lucide-react';
 
 export default function L2DashboardMain() {
   const { 
     currentUser, 
+    latestUploaders, 
     openUploadModal, 
     activeDatasetMeta, 
     scopedTickets,
@@ -91,6 +92,10 @@ export default function L2DashboardMain() {
                 <span>Updated till : {latestUploadDateFormatted}</span>
               </span>
             )}
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
+              <User className="w-3 h-3 text-slate-400" />
+              <span>Uploaded by : {latestUploaders?.l2 || 'Surajit Laha'}</span>
+            </span>
           </div>
         </div>
 

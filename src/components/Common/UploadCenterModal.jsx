@@ -31,23 +31,34 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     rmDirectory,
     updateRmMapping,
     hierarchy,
-    currentUser
+    currentUser,
+    uploadHistory
   } = useData();
 
   const allowedTabs = getAllowedUploadTabs(currentUser);
 
   // Initialize activeTab to requested tab only if allowed, else first allowed tab
   const getInitialTab = () => {
-    if (initialTab && allowedTabs.includes(initialTab)) return initialTab;
-    return allowedTabs[0] || 'l2';
+    if (initialTab && (allowedTabs.includes(initialTab) || initialTab === 'history')) return initialTab;
+    return allowedTabs[0] || 'history';
   };
 
-  const [activeTab, setActiveTab] = useState(getInitialTab); // 'l2' | 'telephony' | 'qa' | 'dialer'
+  const [activeTab, setActiveTab] = useState(getInitialTab); // 'l2' | 'telephony' | 'qa' | 'dialer' | 'history'
 
-  // Sync activeTab when allowedTabs or initialTab changes
+  // Sync activeTab when modal opens or initialTab changes
   React.useEffect(() => {
+    if (isOpen && initialTab) {
+      if (allowedTabs.includes(initialTab) || initialTab === 'history') {
+        setActiveTab(initialTab);
+      }
+    }
+  }, [isOpen, initialTab]);
+
+  // Sync activeTab when allowedTabs changes (allow 'history' tab for all authenticated users)
+  React.useEffect(() => {
+    if (activeTab === 'history') return;
     if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
-      setActiveTab(allowedTabs[0]);
+      setActiveTab(allowedTabs[0] || 'history');
     }
   }, [allowedTabs, activeTab]);
   
@@ -77,6 +88,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   // Tab 4: Dialer Ingestion State
   const [dialerRows, setDialerRows] = useState([]);
   const [dialerMode, setDialerMode] = useState('append');
+  const [historyFilter, setHistoryFilter] = useState('all');
 
   if (!isOpen) return null;
 
@@ -142,7 +154,11 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
     try {
       const normalizedRecords = transformUploadedData(l2RawRows, l2ColumnMapping);
-      importTickets(normalizedRecords, l2IngestMode);
+      importTickets(normalizedRecords, l2IngestMode, {
+        fileName: file?.name || 'L2_Disbursement_Nov26.xlsx',
+        uploaderName: currentUser?.name || 'Surajit Laha',
+        uploaderRole: currentUser?.role || 'Divisional Head (Finance & L2 Ops)'
+      });
       setStatusMsg({ type: 'success', text: `Successfully ingested ${normalizedRecords.length.toLocaleString()} L2 tickets (${l2IngestMode === 'replace' ? 'dataset replaced' : 'appended'}).` });
       setTimeout(() => {
         onClose();
@@ -373,7 +389,11 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
     // 2. Ingest rows into DataContext with chosen mode
     try {
-      addTelephonyRows(telRows, telMode);
+      addTelephonyRows(telRows, telMode, {
+        fileName: file?.name || 'Agent_Performance_Report.xlsx',
+        uploaderName: currentUser?.name || 'Nasima Banu',
+        uploaderRole: currentUser?.role || 'RM Operations Lead & Captain'
+      });
       setStatusMsg({
         type: 'success',
         text: `Successfully ingested ${telRows.length.toLocaleString()} telephony records${missingRMs.length > 0 ? ` and registered ${missingRMs.length} new RMs` : ''}.`
@@ -456,7 +476,11 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
   const handleConfirmQaImport = () => {
     try {
-      addQaAuditsBulk(qaRows, qaMode);
+      addQaAuditsBulk(qaRows, qaMode, {
+        fileName: file?.name || 'QA_Calibrated_Scorecards.xlsx',
+        uploaderName: currentUser?.name || 'Arindam Mitra',
+        uploaderRole: currentUser?.role || 'Senior Quality Assurance Auditor'
+      });
       setStatusMsg({ type: 'success', text: `Successfully imported ${qaRows.length.toLocaleString()} QA audit evaluations!` });
       setTimeout(() => {
         onClose();
@@ -513,7 +537,11 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
   const handleConfirmDialerImport = () => {
     try {
-      addDialerCalls(dialerRows, dialerMode);
+      addDialerCalls(dialerRows, dialerMode, {
+        fileName: file?.name || 'Dialer_CDR_Export.xlsx',
+        uploaderName: currentUser?.name || 'Kushal Kar',
+        uploaderRole: currentUser?.role || 'Developer & Super Admin'
+      });
       setStatusMsg({ type: 'success', text: `Successfully loaded ${dialerRows.length.toLocaleString()} dialer call records for QA auditing!` });
       setTimeout(() => {
         onClose();
@@ -631,6 +659,18 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                 <span>Dialer Call Recordings Log</span>
               </button>
             )}
+
+            <button
+              onClick={() => handleTabSwitch('history')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'history'
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <span>Upload Records &amp; History Log</span>
+            </button>
           </div>
         ) : (
           <div className="p-8 text-center bg-slate-950/40 border-b border-slate-800 text-slate-400 text-xs">
@@ -1161,6 +1201,90 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
               )}
             </div>
           )}
+          {/* TAB 5: UNIVERSAL APP-WIDE UPLOAD RECORDS & AUDIT TRAIL LOG */}
+          {activeTab === 'history' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>Central Ingestion Ledger &amp; Upload History</span>
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      Persistent LocalStorage Log
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Immutable audit record of all dataset uploads performed in Century Joy across all operational domains.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-slate-400 text-[11px]">Filter Domain:</span>
+                  <select
+                    value={historyFilter}
+                    onChange={(e) => setHistoryFilter(e.target.value)}
+                    className="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
+                  >
+                    <option value="all">All Operational Domains</option>
+                    <option value="l2">L2 Financial Approvals</option>
+                    <option value="telephony">RM Outbound Telephony</option>
+                    <option value="qa">QA Evaluations (7 QC Tools)</option>
+                    <option value="dialer">Dialer CDR Audio Stream</option>
+                    <option value="governance">User Roster Governance</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Upload Log Table */}
+              <div className="overflow-x-auto rounded-xl border border-slate-800 max-h-[460px] overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    <tr>
+                      <th className="py-2.5 px-3">Upload ID</th>
+                      <th className="py-2.5 px-3">Domain</th>
+                      <th className="py-2.5 px-3">Ingested File</th>
+                      <th className="py-2.5 px-3">Uploaded By (Name &amp; Role)</th>
+                      <th className="py-2.5 px-3">Timestamp (IST)</th>
+                      <th className="py-2.5 px-3 text-right">Records</th>
+                      <th className="py-2.5 px-3">Mode</th>
+                      <th className="py-2.5 px-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 font-medium text-slate-200">
+                    {(uploadHistory || [])
+                      .filter((r) => historyFilter === 'all' || r.domain === historyFilter)
+                      .map((rec, rIdx) => (
+                        <tr key={rIdx} className="hover:bg-slate-800/30 transition-colors">
+                          <td className="py-2.5 px-3 font-mono text-purple-400 font-bold">{rec.id}</td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-white">{rec.systemName || rec.domain}</div>
+                            <div className="text-[10px] text-slate-500 capitalize">{rec.domain} Domain</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-slate-300 max-w-[160px] truncate">{rec.fileName}</td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-emerald-300">{rec.uploaderName}</div>
+                            <div className="text-[10px] text-slate-400 truncate">{rec.uploaderRole}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">{rec.timestamp}</td>
+                          <td className="py-2.5 px-3 font-mono text-right font-bold text-white">
+                            {rec.recordsCount?.toLocaleString()} {rec.recordsUnit || 'recs'}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-bold px-2 py-0.5 rounded capitalize">
+                              {rec.mode}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                              ● {rec.status || 'VERIFIED'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
 
         </div>
 

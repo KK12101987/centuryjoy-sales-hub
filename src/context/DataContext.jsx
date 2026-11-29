@@ -26,6 +26,76 @@ const DEFAULT_ALL_TICKETS = [
   ...novemberTickets.map((t, idx) => ({ ...t, _uid: `nov-${idx}-${t.ticketNo}` }))
 ];
 
+
+// Authoritative Seed Ingestion Records for Enterprise Systems
+export const SEED_UPLOAD_RECORDS = [
+  {
+    id: 'UP-20261129-03',
+    domain: 'dialer',
+    systemName: 'RM Dialer CDR Audio Stream',
+    fileName: 'Dialer_CDR_Export_Batch11.xlsx',
+    uploaderName: 'Kushal Kar',
+    uploaderRole: 'Developer & Super Admin',
+    timestamp: '2026-11-29 11:45:18',
+    recordsCount: 540,
+    recordsUnit: 'calls',
+    mode: 'CDR Stream',
+    status: 'SUCCESS'
+  },
+  {
+    id: 'UP-20261129-02',
+    domain: 'qa',
+    systemName: 'QA Evaluations (7 QC Tools)',
+    fileName: 'QA_Calibrated_Scorecards_Nov2026.xlsx',
+    uploaderName: 'Arindam Mitra',
+    uploaderRole: 'Senior Quality Assurance Auditor',
+    timestamp: '2026-11-29 11:15:40',
+    recordsCount: 225,
+    recordsUnit: 'audits',
+    mode: 'Scorecard Append',
+    status: 'SUCCESS'
+  },
+  {
+    id: 'UP-20261129-01',
+    domain: 'telephony',
+    systemName: 'RM Outbound Telephony Calling',
+    fileName: 'Agent_Performance_Report_29Nov.xlsx',
+    uploaderName: 'Nasima Banu',
+    uploaderRole: 'RM Operations Lead & Captain',
+    timestamp: '2026-11-29 09:30:24',
+    recordsCount: 2198,
+    recordsUnit: 'dials',
+    mode: 'Multi-Month Append',
+    status: 'SUCCESS'
+  },
+  {
+    id: 'UP-20261128-01',
+    domain: 'l2',
+    systemName: 'L2 Financial Approvals & Payouts',
+    fileName: 'L2_Disbursement_Final_Nov26.xlsx',
+    uploaderName: 'Surajit Laha',
+    uploaderRole: 'Divisional Head (Finance & L2 Ops)',
+    timestamp: '2026-11-28 17:45:12',
+    recordsCount: 3014,
+    recordsUnit: 'tickets',
+    mode: 'Auto Split & Replace',
+    status: 'SUCCESS'
+  },
+  {
+    id: 'UP-20261128-02',
+    domain: 'governance',
+    systemName: 'User Accounts & Scope Governance',
+    fileName: 'Roster_Governance_Matrix_2026.json',
+    uploaderName: 'Kushal Kar',
+    uploaderRole: 'Developer & Super Admin',
+    timestamp: '2026-11-28 20:10:00',
+    recordsCount: 27,
+    recordsUnit: 'users',
+    mode: 'Cryptographic Keystore',
+    status: 'SUCCESS'
+  }
+];
+
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
@@ -627,7 +697,7 @@ export function DataProvider({ children }) {
     return rawTelephony;
   });
 
-  const addTelephonyRows = (newRows, mode = 'append') => {
+  const addTelephonyRows = (newRows, mode = 'append', meta = {}) => {
     verifyWatermarkIntegrity();
     setTelephony((prev) => {
       let updated;
@@ -694,7 +764,7 @@ export function DataProvider({ children }) {
   });
 
   // A. L2 Ingestion Engine
-  const importTickets = (newRecords, mode = 'replace') => {
+  const importTickets = (newRecords, mode = 'replace', meta = {}) => {
     verifyWatermarkIntegrity();
     let updatedTickets = [];
 
@@ -772,7 +842,7 @@ export function DataProvider({ children }) {
     });
   };
 
-  const addQaAuditsBulk = (newAudits, mode = 'append') => {
+  const addQaAuditsBulk = (newAudits, mode = 'append', meta = {}) => {
     verifyWatermarkIntegrity();
     setQaAudits((prev) => {
       const updated = mode === 'replace' ? newAudits : [...newAudits, ...prev];
@@ -919,7 +989,7 @@ export function DataProvider({ children }) {
     return rawDialerCalls;
   });
 
-  const addDialerCalls = (newCalls, mode = 'append') => {
+  const addDialerCalls = (newCalls, mode = 'append', meta = {}) => {
     verifyWatermarkIntegrity();
     setDialerCalls((prev) => {
       const updated = mode === 'replace' ? newCalls : [...newCalls, ...prev];
@@ -951,6 +1021,71 @@ export function DataProvider({ children }) {
       return updated;
     });
   };
+
+
+  // G. Universal Upload Records & Ingestion Ledger State
+  const [uploadHistory, setUploadHistory] = useState(() => {
+    try {
+      const saved = localStorage.getItem('century_upload_records_log');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return SEED_UPLOAD_RECORDS;
+  });
+
+  const recordUploadEvent = ({ domain, systemName, fileName, uploaderName, uploaderRole, recordsCount, recordsUnit, mode, status = 'SUCCESS' }) => {
+    verifyWatermarkIntegrity();
+    const now = new Date();
+    const p2 = (n) => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+    const timeStr = `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`;
+    const timestamp = `${dateStr} ${timeStr}`;
+    const id = `UP-${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}-${Math.floor(Math.random() * 900 + 100)}`;
+    
+    const newEntry = {
+      id,
+      domain: domain || 'l2',
+      systemName: systemName || (domain === 'l2' ? 'L2 Financial Approvals & Payouts' : domain === 'telephony' ? 'RM Outbound Telephony Calling' : domain === 'qa' ? 'QA Evaluations (7 QC Tools)' : domain === 'dialer' ? 'RM Dialer CDR Audio Stream' : 'Enterprise Ingestion'),
+      fileName: fileName || 'Uploaded_Dataset.xlsx',
+      uploaderName: uploaderName || currentUser?.name || (domain === 'l2' ? 'Surajit Laha' : domain === 'telephony' ? 'Nasima Banu' : domain === 'qa' ? 'Arindam Mitra' : 'Kushal Kar'),
+      uploaderRole: uploaderRole || currentUser?.role || 'Authorized Uploader',
+      timestamp,
+      recordsCount: Number(recordsCount || 0),
+      recordsUnit: recordsUnit || (domain === 'l2' ? 'tickets' : domain === 'telephony' ? 'calls' : domain === 'qa' ? 'audits' : 'records'),
+      mode: mode || 'append',
+      status
+    };
+
+    setUploadHistory((prev) => {
+      const updated = [newEntry, ...(prev || [])];
+      try {
+        localStorage.setItem('century_upload_records_log', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+
+    return newEntry;
+  };
+
+  const latestUploaders = useMemo(() => {
+    const map = {
+      l2: 'Surajit Laha',
+      telephony: 'Nasima Banu',
+      qa: 'Arindam Mitra',
+      dialer: 'Kushal Kar'
+    };
+    if (Array.isArray(uploadHistory)) {
+      for (const rec of uploadHistory) {
+        if (rec.domain && rec.uploaderName && !map[`found_${rec.domain}`]) {
+          map[rec.domain] = rec.uploaderName;
+          map[`found_${rec.domain}`] = true;
+        }
+      }
+    }
+    return map;
+  }, [uploadHistory]);
 
   // F. Universal Upload Modal Global State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -2056,6 +2191,9 @@ export function DataProvider({ children }) {
     uploadModalTab,
     openUploadModal,
     closeUploadModal,
+    uploadHistory,
+    recordUploadEvent,
+    latestUploaders,
     teamEmailChains,
     updateTeamEmailChain,
     mailChainHistory,

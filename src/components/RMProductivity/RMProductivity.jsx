@@ -8,7 +8,9 @@ import {
   ChevronDown, 
   Download, 
   Upload, 
-  Calendar as CalendarIcon
+  Calendar as CalendarIcon,
+  User,
+  Clock
 } from 'lucide-react';
 
 const nf = new Intl.NumberFormat('en-IN');
@@ -173,7 +175,8 @@ export default function RMProductivity() {
     selectMonth,
     openUploadModal,
     currentUser,
-    scopeFilter
+    scopeFilter,
+    latestUploaders
   } = useData();
 
   // Rule 22 Watermark Integrity Verification
@@ -587,6 +590,38 @@ export default function RMProductivity() {
   return (
     <div className="space-y-4 text-slate-900 dark:text-slate-100 font-sans">
       
+      {/* Top Title & Ingestion Status Ribbon */}
+      <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="font-extrabold text-sm text-slate-900 dark:text-white tracking-tight">
+            RM Telephony Productivity
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-900/80 shadow-sm">
+            <CalendarIcon className="w-3.5 h-3.5" />
+            <span>{currentMonthTitle}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span>Updated till : 29/11/2026</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/50 shadow-sm">
+            <User className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+          </span>
+        </div>
+
+        {canUploadTelephony && (
+          <button
+            type="button"
+            onClick={() => openUploadModal('telephony')}
+            className="h-8 px-3 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition-all"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Upload APR</span>
+          </button>
+        )}
+      </div>
+
       {/* 1. TOP FILTER CONTROLS BAR */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-sm flex flex-wrap items-end gap-3 sm:gap-4">
         
@@ -860,13 +895,19 @@ export default function RMProductivity() {
         
         {/* Table Toolbar Header */}
         <div className="p-3.5 sm:px-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              {titleBreadcrumbs[viewBy] || 'Manager › Captain › RM'} · Selected Dates
-            </h2>
-            <p className="text-[11px] text-slate-400">
-              Click a row to expand/focus. Click column headers to sort.
-            </p>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {titleBreadcrumbs[viewBy] || 'Manager › Captain › RM'} · Selected Dates
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Click a row to expand/focus. Click column headers to sort.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
+              <User className="w-3 h-3 text-slate-400" />
+              <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
