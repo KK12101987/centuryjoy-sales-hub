@@ -1009,3 +1009,26 @@ pm run build in 29.23s with 0 errors).
      - Zero console.log statements, zero unused imports.
      - Clean `npm run build` in 10.42s with 0 errors.
      - Watermark verified intact.
+
+
+---
+
+## 60. Uploader Name Placement in L2 & Telephony Ribbons & App-Wide Upload History Registry (Mockups Ready)
+- **Developer Request:**
+  - *"I want the names of the uploader to appear here just the names for L2 approvals and RM Telephony."*
+  - *"And Keep a record of all uploads done in the app."*
+  - *"Now give the pictorial mockup"*
+- **Implementation & Structure:**
+  1. *L2 Financial Header Uploader Pill:*
+     - Pill placed in `L2DashboardMain.jsx` adjacent to `Updated till : 16/11/2026`: `Uploaded by : Surajit Laha`.
+  2. *RM Telephony Header & Table Ribbon:*
+     - Pill placed in `RMProductivity.jsx` top action bar: `Uploaded by : Nasima Banu`.
+     - Additional source annotation in table header above `Manager > Captain > RM - Selected Dates`.
+  3. *App-Wide Upload Records & Ingestion Ledger:*
+     - Central persistent log in `DataContext.jsx` (`century_upload_records_log`) storing all upload events with Timestamp, System, File Name, Uploader, Ingested Count, Mode, and Status.
+  4. *Visual Verification:*
+     - Created `scratch/uploader_and_records_mockup.html`.
+     - Verified via automated browser subagent and captured screenshots:
+       - `l2_uploader_pill_mockup.png`
+       - `telephony_uploader_pill_mockup.png`
+       - `app_wide_upload_records_ledger.png`

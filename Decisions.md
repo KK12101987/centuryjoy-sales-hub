@@ -1227,3 +1227,28 @@ pm run build completed cleanly in 29.23s with 0 errors.
      - 0 `console.log` statements, 0 unused imports.
      - Production build verified (`npm run build` completed cleanly in 10.42s).
      - Verified in live browser across all 3 operational months with photographic evidence.
+
+
+### Decision 073: Uploader Name Placement in L2 & Telephony Ribbons & App-Wide Upload History Registry
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Mockup Designed & Verified (Awaiting User Implementation Approval)
+* **Context:**
+  - Developer requested:
+    1. *"I want the names of the uploader to appear here just the names for L2 approvals and RM Telephony."* (referencing screenshots of L2 Financial Reconciliation header and RM Telephony KPI ribbon/table).
+    2. *"And Keep a record of all uploads done in the app."*
+    3. *"Now give the pictorial mockup"*
+* **Decision & Implementation Blueprint:**
+  1. *L2 Financial Header Uploader Pill:*
+     - Placed adjacent to `Updated till : 16/11/2026` in `src/components/L2Dashboard/L2DashboardMain.jsx`:
+       `Uploaded by : Surajit Laha` (styled with a sleek dark slate background, emerald user icon, and 11px font).
+  2. *RM Telephony Header & Table Uploader Pill:*
+     - Placed in the top action toolbar in `src/components/RMProductivity/RMProductivity.jsx` alongside the month badge and date selector:
+       `Uploaded by : Nasima Banu`.
+     - Also annotated on the table header directly above `Manager > Captain > RM - Selected Dates` (`Source Uploader : Nasima Banu`).
+  3. *App-Wide Upload Records & Ingestion Ledger:*
+     - Maintained in `DataContext.jsx` under `century_upload_records_log` (in `localStorage`).
+     - Tracks every upload batch: Upload ID, System Domain (L2, Telephony, QA, Dialer), File Name, Uploader Name & Role, Timestamp (IST), Ingested Count, Mode, and Verification Status.
+  4. *Visual Verification:*
+     - Designed standalone responsive HTML mockup (`scratch/uploader_and_records_mockup.html`) and verified via automated browser subagent.
+     - Captured high-resolution screenshots: `l2_uploader_pill_mockup.png`, `telephony_uploader_pill_mockup.png`, and `app_wide_upload_records_ledger.png`.
