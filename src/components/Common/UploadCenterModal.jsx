@@ -185,6 +185,17 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         uploaderName: currentUser?.name || 'Surajit Laha',
         uploaderRole: currentUser?.role || 'Divisional Head (Finance & L2 Ops)'
       });
+      addUploadRecord({
+        domain: 'l2',
+        systemName: 'L2 Financial Approvals & Payouts',
+        fileName: file?.name || 'L2_Disbursement_Nov26.xlsx',
+        uploaderName: currentUser?.name || 'Surajit Laha',
+        uploaderRole: currentUser?.role || 'Divisional Head (Finance & L2 Ops)',
+        recordsCount: normalizedRecords.length,
+        recordsUnit: 'tickets',
+        mode: l2IngestMode,
+        status: 'SUCCESS'
+      });
       setStatusMsg({ type: 'success', text: `Successfully ingested ${normalizedRecords.length.toLocaleString()} L2 tickets (${l2IngestMode === 'replace' ? 'dataset replaced' : 'appended'}).` });
       setTimeout(() => {
         onClose();
@@ -420,6 +431,17 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         uploaderName: currentUser?.name || 'Nasima Banu',
         uploaderRole: currentUser?.role || 'RM Operations Lead & Captain'
       });
+      addUploadRecord({
+        domain: 'telephony',
+        systemName: 'RM Outbound Telephony Calling',
+        fileName: file?.name || 'Agent_Performance_Report.xlsx',
+        uploaderName: currentUser?.name || 'Nasima Banu',
+        uploaderRole: currentUser?.role || 'RM Operations Lead & Captain',
+        recordsCount: telRows.length,
+        recordsUnit: 'calls',
+        mode: telMode,
+        status: 'SUCCESS'
+      });
       setStatusMsg({
         type: 'success',
         text: `Successfully ingested ${telRows.length.toLocaleString()} telephony records${missingRMs.length > 0 ? ` and registered ${missingRMs.length} new RMs` : ''}.`
@@ -507,6 +529,17 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         uploaderName: currentUser?.name || 'Arindam Mitra',
         uploaderRole: currentUser?.role || 'Senior Quality Assurance Auditor'
       });
+      addUploadRecord({
+        domain: 'qa',
+        systemName: 'QA Evaluations (7 QC Tools)',
+        fileName: file?.name || 'QA_Calibrated_Scorecards.xlsx',
+        uploaderName: currentUser?.name || 'Arindam Mitra',
+        uploaderRole: currentUser?.role || 'Senior Quality Assurance Auditor',
+        recordsCount: qaRows.length,
+        recordsUnit: 'audits',
+        mode: qaMode,
+        status: 'SUCCESS'
+      });
       setStatusMsg({ type: 'success', text: `Successfully imported ${qaRows.length.toLocaleString()} QA audit evaluations!` });
       setTimeout(() => {
         onClose();
@@ -567,6 +600,17 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         fileName: file?.name || 'Dialer_CDR_Export.xlsx',
         uploaderName: currentUser?.name || 'Kushal Kar',
         uploaderRole: currentUser?.role || 'Developer & Super Admin'
+      });
+      addUploadRecord({
+        domain: 'dialer',
+        systemName: 'RM Dialer CDR Audio Stream',
+        fileName: file?.name || 'Dialer_CDR_Export.xlsx',
+        uploaderName: currentUser?.name || 'Kushal Kar',
+        uploaderRole: currentUser?.role || 'Lead Technical Architect & Developer',
+        recordsCount: dialerRows.length,
+        recordsUnit: 'recordings',
+        mode: dialerMode,
+        status: 'SUCCESS'
       });
       setStatusMsg({ type: 'success', text: `Successfully loaded ${dialerRows.length.toLocaleString()} dialer call records for QA auditing!` });
       setTimeout(() => {
