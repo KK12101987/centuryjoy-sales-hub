@@ -91,13 +91,73 @@ export default function QcToolsSuite({
       },
       // Tool 3: Cause and Effect (Fishbone)
       fishbone: {
-        method: { count: 24, percent: '31.6%', note: 'Skipped Brand Greetings & Omitted TCW Pitch' },
-        materials: { count: 18, percent: '23.7%', note: 'Complex Points Table & Unclear QR Policy' },
-        measurement: { count: 12, percent: '15.8%', note: 'Delayed CRM Logging & Late Disposition' },
-        manpower: { count: 9, percent: '11.8%', note: 'Inexperienced Agents & Hold Verbiage Lapse' },
-        environment: { count: 7, percent: '9.2%', note: 'Floor Acoustic Chatter & Audio Latency' },
-        machine: { count: 6, percent: '7.9%', note: 'Softphone Freezes during Peak Hours' },
-        observation: "November 2026 Live Root Cause: Method (Scripting & Flow) is the primary defect driver (31.6% of defects), led by skipped Brand Greetings and omitted TCW pitch during high call volume hours. Machine (Dialer) issues accounted for 7.9% due to softphone freezes during peak dialer throughput. Immediate corrective focus: CRM mandatory prompt integration."
+        primary: 'Method',
+        method: {
+          count: 24,
+          percent: '31.6%',
+          items: [
+            { x: 420, y: 40, w: 125, text: "Skipped Brand Greeting", count: 9, lx1: 545, ly: 51, lx2: 555 },
+            { x: 440, y: 75, w: 115, text: "Omitted TCW Pitch", count: 7, lx1: 555, ly: 85, lx2: 572 },
+            { x: 455, y: 110, w: 115, text: "No WhatsApp Push", count: 5, lx1: 570, ly: 120, lx2: 590 },
+            { x: 470, y: 145, w: 115, text: "Rushed Call Closure", count: 3, lx1: 585, ly: 155, lx2: 610 }
+          ]
+        },
+        materials: {
+          count: 18,
+          percent: '23.7%',
+          items: [
+            { x: 210, y: 40, w: 120, text: "Points Table Matrix", count: 6, lx1: 330, ly: 50, lx2: 345 },
+            { x: 230, y: 75, w: 115, text: "Price Fluctuation", count: 4, lx1: 345, ly: 85, lx2: 362 },
+            { x: 245, y: 110, w: 115, text: "Unclear QR Policy", count: 5, lx1: 360, ly: 120, lx2: 380 },
+            { x: 260, y: 145, w: 120, text: "Vague Warranty SLA", count: 3, lx1: 380, ly: 155, lx2: 400 }
+          ]
+        },
+        measurement: {
+          count: 12,
+          percent: '15.8%',
+          items: [
+            { x: 5, y: 40, w: 120, text: "Delayed CRM Logging", count: 4, lx1: 125, ly: 50, lx2: 135 },
+            { x: 25, y: 75, w: 110, text: "Late Disposition", count: 3, lx1: 135, ly: 85, lx2: 152 },
+            { x: 40, y: 110, w: 120, text: "Subjective Variance", count: 3, lx1: 160, ly: 121, lx2: 170 },
+            { x: 55, y: 145, w: 120, text: "Unassigned Followup", count: 2, lx1: 175, ly: 155, lx2: 190 }
+          ]
+        },
+        manpower: {
+          count: 9,
+          percent: '11.8%',
+          items: [
+            { x: 260, y: 215, w: 130, text: "Inexperienced Agent", count: 4, lx1: 390, ly: 226, lx2: 400 },
+            { x: 230, y: 250, w: 130, text: "Objection Handling", count: 3, lx1: 360, ly: 260, lx2: 380 },
+            { x: 220, y: 285, w: 125, text: "Hold Verbiage Lapse", count: 2, lx1: 345, ly: 295, lx2: 360 }
+          ]
+        },
+        environment: {
+          count: 7,
+          percent: '9.2%',
+          items: [
+            { x: 50, y: 215, w: 130, text: "Floor Acoustic Noise", count: 3, lx1: 180, ly: 226, lx2: 190 },
+            { x: 35, y: 250, w: 115, text: "Dialer Latency", count: 2, lx1: 150, ly: 260, lx2: 165 },
+            { x: 20, y: 285, w: 115, text: "VoIP Packet Drop", count: 2, lx1: 135, ly: 295, lx2: 148 }
+          ]
+        },
+        machine: {
+          count: 6,
+          percent: '7.9%',
+          items: [
+            { x: 450, y: 215, w: 135, text: "Mic Audio Distortion", count: 2, lx1: 585, ly: 226, lx2: 610 },
+            { x: 435, y: 250, w: 115, text: "Softphone Freeze", count: 3, lx1: 550, ly: 260, lx2: 590 },
+            { x: 415, y: 285, w: 115, text: "Truncated Audio", count: 1, lx1: 530, ly: 295, lx2: 570 }
+          ]
+        },
+        ranking: [
+          { pillar: "Method", count: 24, percent: "31.6%" },
+          { pillar: "Materials", count: 18, percent: "23.7%" },
+          { pillar: "Measurement", count: 12, percent: "15.8%" },
+          { pillar: "Manpower", count: 9, percent: "11.8%" },
+          { pillar: "Environment", count: 7, percent: "9.2%" },
+          { pillar: "Machine", count: 6, percent: "7.9%" }
+        ],
+        observation: "November 2026 Live Root Cause: Method (Scripting & Flow) is the primary defect driver (24 defects, 31.6%), led by skipped Brand Greetings (9) and omitted TCW pitch (7) during high call volume hours. Machine (Dialer) issues accounted for 7.9% due to softphone freezes during peak dialer throughput. Immediate corrective focus: CRM mandatory prompt integration."
       },
       // Tool 4: Histogram
       histogram: {
@@ -209,13 +269,73 @@ export default function QcToolsSuite({
       },
       // Tool 3: Cause and Effect (Fishbone)
       fishbone: {
-        method: { count: 57, percent: '27.1%', note: 'Skipped Brand Greetings & No WhatsApp Push' },
-        materials: { count: 60, percent: '28.6%', note: 'Complex Points Table & Price Fluctuation' },
-        measurement: { count: 34, percent: '16.2%', note: 'Delayed CRM Logging & Late Disposition' },
-        manpower: { count: 25, percent: '11.9%', note: 'Inexperienced Agent & Objection Handling' },
-        environment: { count: 19, percent: '9.0%', note: 'VoIP Packet Drop & Floor Acoustic Noise' },
-        machine: { count: 15, percent: '7.1%', note: 'Truncated Recording & Headset Mic Static' },
-        observation: "October 2026 Baseline Root Cause: Materials (Product & Scheme Rules) and Method were co-dominant root causes (28.6% and 27.1%), as RMs struggled with new Century Promise QR scanning guidelines and complex contractor tiering matrices. Corrective action taken: simplified one-page scheme visual aid."
+        primary: 'Materials',
+        materials: {
+          count: 60,
+          percent: '28.6%',
+          items: [
+            { x: 210, y: 40, w: 120, text: "Points Table Matrix", count: 22, lx1: 330, ly: 50, lx2: 345 },
+            { x: 230, y: 75, w: 115, text: "Price Fluctuation", count: 12, lx1: 345, ly: 85, lx2: 362 },
+            { x: 245, y: 110, w: 115, text: "Unclear QR Policy", count: 18, lx1: 360, ly: 120, lx2: 380 },
+            { x: 260, y: 145, w: 120, text: "Vague Warranty SLA", count: 8, lx1: 380, ly: 155, lx2: 400 }
+          ]
+        },
+        method: {
+          count: 57,
+          percent: '27.1%',
+          items: [
+            { x: 420, y: 40, w: 125, text: "Skipped Brand Greeting", count: 21, lx1: 545, ly: 51, lx2: 555 },
+            { x: 440, y: 75, w: 115, text: "Omitted TCW Pitch", count: 16, lx1: 555, ly: 85, lx2: 572 },
+            { x: 455, y: 110, w: 115, text: "No WhatsApp Push", count: 12, lx1: 570, ly: 120, lx2: 590 },
+            { x: 470, y: 145, w: 115, text: "Rushed Call Closure", count: 8, lx1: 585, ly: 155, lx2: 610 }
+          ]
+        },
+        measurement: {
+          count: 34,
+          percent: '16.2%',
+          items: [
+            { x: 5, y: 40, w: 120, text: "Delayed CRM Logging", count: 12, lx1: 125, ly: 50, lx2: 135 },
+            { x: 25, y: 75, w: 110, text: "Late Disposition", count: 9, lx1: 135, ly: 85, lx2: 152 },
+            { x: 40, y: 110, w: 120, text: "Subjective Variance", count: 8, lx1: 160, ly: 121, lx2: 170 },
+            { x: 55, y: 145, w: 120, text: "Unassigned Followup", count: 5, lx1: 175, ly: 155, lx2: 190 }
+          ]
+        },
+        manpower: {
+          count: 25,
+          percent: '11.9%',
+          items: [
+            { x: 260, y: 215, w: 130, text: "Inexperienced Agent", count: 11, lx1: 390, ly: 226, lx2: 400 },
+            { x: 230, y: 250, w: 130, text: "Objection Handling", count: 8, lx1: 360, ly: 260, lx2: 380 },
+            { x: 220, y: 285, w: 125, text: "Hold Verbiage Lapse", count: 6, lx1: 345, ly: 295, lx2: 360 }
+          ]
+        },
+        environment: {
+          count: 19,
+          percent: '9.0%',
+          items: [
+            { x: 50, y: 215, w: 130, text: "Floor Acoustic Noise", count: 8, lx1: 180, ly: 226, lx2: 190 },
+            { x: 35, y: 250, w: 115, text: "Dialer Latency", count: 6, lx1: 150, ly: 260, lx2: 165 },
+            { x: 20, y: 285, w: 115, text: "VoIP Packet Drop", count: 5, lx1: 135, ly: 295, lx2: 148 }
+          ]
+        },
+        machine: {
+          count: 15,
+          percent: '7.1%',
+          items: [
+            { x: 450, y: 215, w: 135, text: "Mic Audio Distortion", count: 5, lx1: 585, ly: 226, lx2: 610 },
+            { x: 435, y: 250, w: 115, text: "Softphone Freeze", count: 6, lx1: 550, ly: 260, lx2: 590 },
+            { x: 415, y: 285, w: 115, text: "Truncated Audio", count: 4, lx1: 530, ly: 295, lx2: 570 }
+          ]
+        },
+        ranking: [
+          { pillar: "Materials", count: 60, percent: "28.6%" },
+          { pillar: "Method", count: 57, percent: "27.1%" },
+          { pillar: "Measurement", count: 34, percent: "16.2%" },
+          { pillar: "Manpower", count: 25, percent: "11.9%" },
+          { pillar: "Environment", count: 19, percent: "9.0%" },
+          { pillar: "Machine", count: 15, percent: "7.1%" }
+        ],
+        observation: "October 2026 Baseline Root Cause: Materials (Product & Scheme Rules) was the #1 dominant root cause (60 defects, 28.6%), closely followed by Method (57 defects, 27.1%), as RMs struggled with new Century Promise QR scanning guidelines (18) and complex contractor tiering matrices (22). Corrective action taken: simplified one-page scheme visual aid."
       },
       // Tool 4: Histogram
       histogram: {
@@ -327,78 +447,73 @@ export default function QcToolsSuite({
       },
       // Tool 3: Cause and Effect (Fishbone)
       fishbone: {
-        method: { count: 85, percent: '29.7%', note: 'Skipped Brand Greetings & TCW Scheme Pitch' },
-        materials: { count: 75, percent: '26.2%', note: 'Complex Points Table & Unclear QR Policy' },
-        measurement: { count: 46, percent: '16.1%', note: 'Delayed CRM Logging & Subjective Variance' },
-        manpower: { count: 34, percent: '11.9%', note: 'Inexperienced Agent & Objection Handling' },
-        environment: { count: 26, percent: '9.1%', note: 'Floor Acoustic Noise & Audio Latency' },
-        machine: { count: 20, percent: '7.0%', note: 'Softphone Freeze & Truncated Recording' },
-        observation: "Consolidated (All Months) Root Cause: Systemic Pareto root cause analysis confirms Method (Scripting & Flow) constitutes 29.7% of all lifetime defects, followed closely by Materials (26.2%). Remediation priority remains scripted mandatory prompt integration inside the telephony dialer screen."
-      },
-      // Tool 4: Histogram
-      histogram: {
-        rows: [
-          { bin: "68.0%", count: 11, h: 18 },
-          { bin: "72.0%", count: 0, h: 0 },
-          { bin: "76.0%", count: 3, h: 6 },
-          { bin: "80.0%", count: 46, h: 74 },
-          { bin: "84.0%", count: 85, h: 138 },
-          { bin: "88.0%", count: 70, h: 112 },
-          { bin: "92.0%", count: 10, h: 18 },
-          { bin: "96.0%", count: 0, h: 0 }
+        primary: 'Method',
+        method: {
+          count: 85,
+          percent: '29.7%',
+          items: [
+            { x: 420, y: 40, w: 125, text: "Skipped Brand Greeting", count: 30, lx1: 545, ly: 51, lx2: 555 },
+            { x: 440, y: 75, w: 115, text: "Omitted TCW Pitch", count: 24, lx1: 555, ly: 85, lx2: 572 },
+            { x: 455, y: 110, w: 115, text: "No WhatsApp Push", count: 18, lx1: 570, ly: 120, lx2: 590 },
+            { x: 470, y: 145, w: 115, text: "Rushed Call Closure", count: 13, lx1: 585, ly: 155, lx2: 610 }
+          ]
+        },
+        materials: {
+          count: 75,
+          percent: '26.2%',
+          items: [
+            { x: 210, y: 40, w: 120, text: "Points Table Matrix", count: 27, lx1: 330, ly: 50, lx2: 345 },
+            { x: 230, y: 75, w: 115, text: "Price Fluctuation", count: 15, lx1: 345, ly: 85, lx2: 362 },
+            { x: 245, y: 110, w: 115, text: "Unclear QR Policy", count: 22, lx1: 360, ly: 120, lx2: 380 },
+            { x: 260, y: 145, w: 120, text: "Vague Warranty SLA", count: 11, lx1: 380, ly: 155, lx2: 400 }
+          ]
+        },
+        measurement: {
+          count: 46,
+          percent: '16.1%',
+          items: [
+            { x: 5, y: 40, w: 120, text: "Delayed CRM Logging", count: 16, lx1: 125, ly: 50, lx2: 135 },
+            { x: 25, y: 75, w: 110, text: "Late Disposition", count: 12, lx1: 135, ly: 85, lx2: 152 },
+            { x: 40, y: 110, w: 120, text: "Subjective Variance", count: 11, lx1: 160, ly: 121, lx2: 170 },
+            { x: 55, y: 145, w: 120, text: "Unassigned Followup", count: 7, lx1: 175, ly: 155, lx2: 190 }
+          ]
+        },
+        manpower: {
+          count: 34,
+          percent: '11.9%',
+          items: [
+            { x: 260, y: 215, w: 130, text: "Inexperienced Agent", count: 15, lx1: 390, ly: 226, lx2: 400 },
+            { x: 230, y: 250, w: 130, text: "Objection Handling", count: 11, lx1: 360, ly: 260, lx2: 380 },
+            { x: 220, y: 285, w: 125, text: "Hold Verbiage Lapse", count: 8, lx1: 345, ly: 295, lx2: 360 }
+          ]
+        },
+        environment: {
+          count: 26,
+          percent: '9.1%',
+          items: [
+            { x: 50, y: 215, w: 130, text: "Floor Acoustic Noise", count: 11, lx1: 180, ly: 226, lx2: 190 },
+            { x: 35, y: 250, w: 115, text: "Dialer Latency", count: 8, lx1: 150, ly: 260, lx2: 165 },
+            { x: 20, y: 285, w: 115, text: "VoIP Packet Drop", count: 7, lx1: 135, ly: 295, lx2: 148 }
+          ]
+        },
+        machine: {
+          count: 20,
+          percent: '7.0%',
+          items: [
+            { x: 450, y: 215, w: 135, text: "Mic Audio Distortion", count: 6, lx1: 585, ly: 226, lx2: 610 },
+            { x: 435, y: 250, w: 115, text: "Softphone Freeze", count: 9, lx1: 550, ly: 260, lx2: 590 },
+            { x: 415, y: 285, w: 115, text: "Truncated Audio", count: 5, lx1: 530, ly: 295, lx2: 570 }
+          ]
+        },
+        ranking: [
+          { pillar: "Method", count: 85, percent: "29.7%" },
+          { pillar: "Materials", count: 75, percent: "26.2%" },
+          { pillar: "Measurement", count: 46, percent: "16.1%" },
+          { pillar: "Manpower", count: 34, percent: "11.9%" },
+          { pillar: "Environment", count: 26, percent: "9.1%" },
+          { pillar: "Machine", count: 20, percent: "7.0%" }
         ],
-        maxCount: 90,
-        yTicks: [90, 75, 60, 45, 30, 15, 0],
-        observation: "Consolidated (All Months) Distribution: Broad normal distribution across 225 calls with a mode at 84.0% (85 calls, 37.8%). 68.9% of all audited calls achieve passing compliance (>=80%), demonstrating strong operational consistency with isolated tail risk in fatal script breach calls."
-      },
-      // Tool 5: Stratification
-      stratification: {
-        unity: { calls: 104, avg: '82.4%', passRate: '93.3%', fatals: 2, status: 'Top Performing Pod (2.2m - 5.0m)' },
-        soar1: { calls: 66, avg: '80.2%', passRate: '83.3%', fatals: 3, status: 'Standard Compliance' },
-        soar2: { calls: 55, avg: '82.5%', passRate: '83.6%', fatals: 6, status: 'High Talk Time Variance' },
-        pointsUnity: "155,45 175,55 195,60 215,45 235,65 255,70 275,75",
-        pointsSoar1: [
-          { x: 135, y: 65 }, { x: 150, y: 75 }, { x: 170, y: 70 }, { x: 190, y: 80 }, { x: 210, y: 85 }, { x: 240, y: 100 }, { x: 270, y: 115 }
-        ],
-        pointsSoar2: [
-          { cx: 135, cy: 105 }, { cx: 155, cy: 115 }, { cx: 175, cy: 120 }, { cx: 195, cy: 135 }, { cx: 215, cy: 150 }, { cx: 235, cy: 160 }, { cx: 265, cy: 180 }
-        ],
-        observation: "Consolidated (All Months) Pod Variance: Pod stratification proves Unity-II consistently outperforms SoarZone-I and SoarZone-II in compliance stability while maintaining 32% lower defect density. Best-practice sharing from Unity-II pod leaders is recommended."
-      },
-      // Tool 6: Pareto Chart
-      pareto: {
-        items: [
-          { name1: "Century", name2: "Promise QR", count: 76, pct: '26.6%', cumPct: '26.6%', cumNum: 27, barH: 140 },
-          { name1: "Contractor", name2: "Points", count: 63, pct: '22.0%', cumPct: '48.6%', cumNum: 49, barH: 116 },
-          { name1: "WhatsApp", name2: "Warranty", count: 49, pct: '17.1%', cumPct: '65.7%', cumNum: 66, barH: 90 },
-          { name1: "TCW", name2: "Pitch", count: 28, pct: '9.8%', cumPct: '75.5%', cumNum: 76, barH: 52 },
-          { name1: "AID Club", name2: "Benefits", count: 22, pct: '7.7%', cumPct: '83.2%', cumNum: 83, barH: 40 },
-          { name1: "Stage", name2: "Verify", count: 18, pct: '6.3%', cumPct: '89.5%', cumNum: 90, barH: 33 }
-        ],
-        yLeft: [80, 64, 48, 32, 16, 0],
-        cumPoints: "80,146 150,118 220,94 290,76 360,62 430,54",
-        observation: "Consolidated (All Months) 80/20 Finding: Across 286 total defects, Century Promise QR (76), Contractor Points (63), and WhatsApp E-Warranty (49) account for 188 defects (65.7%). Top 4 checkpoints account for 75.5%. Eliminating these 4 eliminates 3 out of 4 quality deductions."
-      },
-      // Tool 7: Scatter Diagram
-      scatter: {
-        q1: 54,
-        q2: 58,
-        q3: 62,
-        q4: 51,
-        n: 225,
-        a: 109,
-        b: 116,
-        qVal: 109,
-        limit: '30.0',
-        qLessLimit: 'No (109 >= 30.0)',
-        correlated: 'No (Adherence Driven)',
-        dots: [
-          { x: 55, y: 35 }, { x: 70, y: 48 }, { x: 85, y: 55 }, { x: 100, y: 42 }, { x: 115, y: 58 }, { x: 130, y: 68 }, { x: 140, y: 72 },
-          { x: 165, y: 42 }, { x: 185, y: 52 }, { x: 215, y: 48 }, { x: 235, y: 58 }, { x: 255, y: 62 }, { x: 285, y: 52 },
-          { x: 60, y: 120 }, { x: 80, y: 135 }, { x: 100, y: 145 }, { x: 118, y: 125 }, { x: 132, y: 155 },
-          { x: 150, y: 115 }, { x: 170, y: 130 }, { x: 190, y: 145 }, { x: 215, y: 135 }, { x: 240, y: 155 }, { x: 265, y: 125 }
-        ],
-        observation: "Consolidated (All Months) Correlation Finding: N=225 calls demonstrate Q = 109 vs Limit of 30.0 (No correlation). Shorter calls with disciplined script adherence consistently outperform long, rambling calls. The optimal operational window is locked at 3.0 to 4.5 minutes."
+        observation: "Consolidated (All Months) Root Cause: Systemic Pareto root cause analysis confirms Method (Scripting & Flow) constitutes 29.7% of all lifetime defects (85 defects), followed closely by Materials (75 defects, 26.2%). Remediation priority remains scripted mandatory prompt integration inside the telephony dialer screen."
       }
     }
   };
@@ -729,7 +844,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Cause and Effect Diagram: Call Quality Defect Root Causes</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Ishikawa herringbone diagram mapping root causes contributing to RM audit score drops across {p.auditCount} audits evaluated in {p.monthLabel}.
+                Ishikawa herringbone diagram mapping root causes contributing to RM audit score drops across {p.auditCount} audits evaluated in {p.monthLabel} ({p.totalDefects} Total Defect Penalties).
               </p>
             </div>
             <div className="text-right">
@@ -752,13 +867,13 @@ export default function QcToolsSuite({
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
                 <div className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed space-y-2">
                   <div>
-                    • <span className="font-bold">Problem Statement Box:</span> Anchors the primary operational quality failure: <span className="italic font-semibold text-orange-600">Low Call Quality Compliance &amp; Fatal Flaws</span>.
+                    • <span className="font-bold">Problem Statement Box:</span> Anchors the primary operational quality failure: <span className="italic font-semibold text-orange-600">Low Call Quality Compliance &amp; Fatal Flaws</span> ({p.totalDefects} Penalties).
                   </div>
                   <div>
                     • <span className="font-bold">Six Core Calling Dimensions:</span> Branch causes across Method ({p.fishbone.method.count}), Materials ({p.fishbone.materials.count}), Measurement ({p.fishbone.measurement.count}), Environment ({p.fishbone.environment.count}), Manpower ({p.fishbone.manpower.count}), and Machine ({p.fishbone.machine.count}).
                   </div>
                   <div>
-                    • <span className="font-bold">Actionable Remediation:</span> Address boxed sub-causes to prevent quality deductions before calls reach critical fatal thresholds.
+                    • <span className="font-bold">Primary Root Cause:</span> The top defect driver is highlighted with a red badge and bold rib ({p.fishbone.primary}: {p.fishbone[p.fishbone.primary.toLowerCase()].count} defects / {p.fishbone[p.fishbone.primary.toLowerCase()].percent}).
                   </div>
                 </div>
               </div>
@@ -766,160 +881,159 @@ export default function QcToolsSuite({
 
             {/* Right Side: Exact Fishbone Diagram for Call Quality */}
             <div className="lg:col-span-9 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg p-4 relative overflow-x-auto min-h-[460px]">
-              <div className="grid grid-cols-3 text-center font-bold text-orange-600 text-xs mb-3">
-                <div className="flex items-center justify-center gap-1.5">
-                  <span>Measurement</span>
-                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.measurement.count} defects ({p.fishbone.measurement.percent})</span>
+              {/* Dynamic Top Rib Headings */}
+              <div className="grid grid-cols-3 text-center font-bold text-xs mb-3 gap-2">
+                <div className={`p-1.5 rounded-lg border ${p.fishbone.primary === 'Measurement' ? 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'}`}>
+                  <div className="text-[11px] uppercase tracking-wider font-extrabold">Measurement (QA &amp; CRM)</div>
+                  <div className="text-xs font-bold mt-0.5">{p.fishbone.measurement.count} defects ({p.fishbone.measurement.percent})</div>
                 </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <span>Materials</span>
-                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.materials.count} defects ({p.fishbone.materials.percent})</span>
+                <div className={`p-1.5 rounded-lg border ${p.fishbone.primary === 'Materials' ? 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400 ring-2 ring-red-500/20' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'}`}>
+                  <div className="text-[11px] uppercase tracking-wider font-extrabold flex items-center justify-center gap-1">
+                    {p.fishbone.primary === 'Materials' && <span className="text-red-600 font-bold">★ #1</span>}
+                    <span>Materials (Product &amp; Scheme)</span>
+                  </div>
+                  <div className="text-xs font-bold mt-0.5">{p.fishbone.materials.count} defects ({p.fishbone.materials.percent})</div>
                 </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <span>Method</span>
-                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.method.count} defects ({p.fishbone.method.percent})</span>
+                <div className={`p-1.5 rounded-lg border ${p.fishbone.primary === 'Method' ? 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400 ring-2 ring-red-500/20' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'}`}>
+                  <div className="text-[11px] uppercase tracking-wider font-extrabold flex items-center justify-center gap-1">
+                    {p.fishbone.primary === 'Method' && <span className="text-red-600 font-bold">★ #1</span>}
+                    <span>Method (Scripting &amp; Flow)</span>
+                  </div>
+                  <div className="text-xs font-bold mt-0.5">{p.fishbone.method.count} defects ({p.fishbone.method.percent})</div>
                 </div>
               </div>
 
-              <svg className="w-full h-[380px]" viewBox="0 0 800 380">
+              <svg className="w-full h-[390px]" viewBox="0 0 810 390">
                 {/* Spine */}
-                <line x1="20" y1="190" x2="660" y2="190" stroke="currentColor" className="text-black dark:text-slate-200" strokeWidth="2.5"/>
-                <polygon points="660,183 680,190 660,197" fill="currentColor" className="text-black dark:text-slate-200"/>
+                <line x1="20" y1="195" x2="660" y2="195" stroke="currentColor" className="text-black dark:text-slate-200" strokeWidth="2.5"/>
+                <polygon points="660,188 680,195 660,202" fill="currentColor" className="text-black dark:text-slate-200"/>
 
                 {/* Top Ribs */}
-                <line x1="120" y1="30" x2="210" y2="190" stroke="currentColor" className="text-black dark:text-slate-300" strokeWidth="1.8"/>
-                <line x1="330" y1="30" x2="420" y2="190" stroke="currentColor" className="text-black dark:text-slate-300" strokeWidth="1.8"/>
-                <line x1="540" y1="30" x2="630" y2="190" stroke="currentColor" className="text-black dark:text-slate-300" strokeWidth="1.8"/>
+                <line x1="120" y1="30" x2="210" y2="195" stroke={p.fishbone.primary === 'Measurement' ? '#dc2626' : 'currentColor'} className={p.fishbone.primary === 'Measurement' ? '' : 'text-black dark:text-slate-300'} strokeWidth={p.fishbone.primary === 'Measurement' ? '3' : '1.8'}/>
+                <line x1="330" y1="30" x2="420" y2="195" stroke={p.fishbone.primary === 'Materials' ? '#dc2626' : 'currentColor'} className={p.fishbone.primary === 'Materials' ? '' : 'text-black dark:text-slate-300'} strokeWidth={p.fishbone.primary === 'Materials' ? '3.2' : '1.8'}/>
+                <line x1="540" y1="30" x2="630" y2="195" stroke={p.fishbone.primary === 'Method' ? '#dc2626' : 'currentColor'} className={p.fishbone.primary === 'Method' ? '' : 'text-black dark:text-slate-300'} strokeWidth={p.fishbone.primary === 'Method' ? '3.2' : '1.8'}/>
 
                 {/* Bottom Ribs */}
-                <line x1="120" y1="350" x2="210" y2="190" stroke="currentColor" className="text-black dark:text-slate-300" strokeWidth="1.8"/>
-                <line x1="330" y1="350" x2="420" y2="190" stroke="currentColor" className="text-black dark:text-slate-300" strokeWidth="1.8"/>
-                <line x1="540" y1="350" x2="630" y2="190" stroke="currentColor" className="text-black dark:text-slate-300" strokeWidth="1.8"/>
+                <line x1="120" y1="360" x2="210" y2="195" stroke={p.fishbone.primary === 'Environment' ? '#dc2626' : 'currentColor'} className={p.fishbone.primary === 'Environment' ? '' : 'text-black dark:text-slate-300'} strokeWidth="1.8"/>
+                <line x1="330" y1="360" x2="420" y2="195" stroke={p.fishbone.primary === 'Manpower' ? '#dc2626' : 'currentColor'} className={p.fishbone.primary === 'Manpower' ? '' : 'text-black dark:text-slate-300'} strokeWidth="1.8"/>
+                <line x1="540" y1="360" x2="630" y2="195" stroke={p.fishbone.primary === 'Machine' ? '#dc2626' : 'currentColor'} className={p.fishbone.primary === 'Machine' ? '' : 'text-black dark:text-slate-300'} strokeWidth="1.8"/>
 
-                {/* Top 1: Measurement */}
-                <g fontSize="10" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Measurement & CRM' ? null : 'Measurement & CRM')}>
-                  <rect x="5" y="40" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="57" y="54" fill="#000">Delayed CRM Logging</text>
-                  <line x1="110" y1="50" x2="135" y2="50" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="25" y="75" width="100" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="75" y="89" fill="#000">Late Disposition</text>
-                  <line x1="125" y1="85" x2="152" y2="85" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="40" y="110" width="115" height="22" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="97" y="125" fill="#000">Subjective Variance</text>
-                  <line x1="155" y1="121" x2="170" y2="121" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="55" y="145" width="115" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="112" y="159" fill="#000">Unassigned Followup</text>
-                  <line x1="170" y1="155" x2="190" y2="155" stroke="#000" strokeWidth="1"/>
+                {/* Top 1: Measurement Dynamic Boxes */}
+                <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Measurement & CRM' ? null : 'Measurement & CRM')}>
+                  {p.fishbone.measurement.items.map((it, idx) => (
+                    <g key={idx}>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke="#000000" strokeWidth="1"/>
+                    </g>
+                  ))}
                 </g>
 
-                {/* Top 2: Materials */}
-                <g fontSize="10" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Product & Pricing' ? null : 'Product & Pricing')}>
-                  <rect x="215" y="40" width="110" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="270" y="54" fill="#000">Complex Points Table</text>
-                  <line x1="325" y1="50" x2="345" y2="50" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="235" y="75" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="287" y="89" fill="#000">Price Fluctuation</text>
-                  <line x1="340" y1="85" x2="362" y2="85" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="250" y="110" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="302" y="124" fill="#000">Unclear QR Policy</text>
-                  <line x1="355" y1="120" x2="380" y2="120" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="265" y="145" width="115" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="322" y="159" fill="#000">Vague Warranty SLA</text>
-                  <line x1="380" y1="155" x2="400" y2="155" stroke="#000" strokeWidth="1"/>
+                {/* Top 2: Materials Dynamic Boxes */}
+                <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Product & Pricing' ? null : 'Product & Pricing')}>
+                  {p.fishbone.materials.items.map((it, idx) => (
+                    <g key={idx}>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill={p.fishbone.primary === 'Materials' ? '#fff1f2' : '#ffffff'} stroke={p.fishbone.primary === 'Materials' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill={p.fishbone.primary === 'Materials' ? '#991b1b' : '#000000'} fontWeight="700">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke={p.fishbone.primary === 'Materials' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                    </g>
+                  ))}
                 </g>
 
-                {/* Top 3: Method */}
-                <g fontSize="10" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Process & Scripting' ? null : 'Process & Scripting')}>
-                  <rect x="425" y="40" width="115" height="22" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="482" y="55" fill="#000">Skipped Brand Greeting</text>
-                  <line x1="540" y1="51" x2="555" y2="51" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="445" y="75" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="497" y="89" fill="#000">Omitted TCW Pitch</text>
-                  <line x1="550" y1="85" x2="572" y2="85" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="460" y="110" width="110" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="515" y="124" fill="#000">No WhatsApp Push</text>
-                  <line x1="570" y1="120" x2="590" y2="120" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="475" y="145" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="527" y="159" fill="#000">Rushed Call Closure</text>
-                  <line x1="580" y1="155" x2="610" y2="155" stroke="#000" strokeWidth="1"/>
+                {/* Top 3: Method Dynamic Boxes */}
+                <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Process & Scripting' ? null : 'Process & Scripting')}>
+                  {p.fishbone.method.items.map((it, idx) => (
+                    <g key={idx}>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill={p.fishbone.primary === 'Method' ? '#fff1f2' : '#ffffff'} stroke={p.fishbone.primary === 'Method' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill={p.fishbone.primary === 'Method' ? '#991b1b' : '#000000'} fontWeight="700">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke={p.fishbone.primary === 'Method' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                    </g>
+                  ))}
                 </g>
 
-                {/* Bottom 1: Environment */}
-                <g fontSize="10" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Environment & Technology' ? null : 'Environment & Technology')}>
-                  <rect x="55" y="215" width="125" height="22" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="117" y="230" fill="#000">Floor Acoustic Chatter</text>
-                  <line x1="180" y1="226" x2="190" y2="226" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="40" y="250" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="92" y="264" fill="#000">Dialer Audio Latency</text>
-                  <line x1="145" y1="260" x2="165" y2="260" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="25" y="285" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="77" y="299" fill="#000">VoIP Packet Drop</text>
-                  <line x1="130" y1="295" x2="148" y2="295" stroke="#000" strokeWidth="1"/>
+                {/* Bottom 1: Environment Dynamic Boxes */}
+                <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Environment & Technology' ? null : 'Environment & Technology')}>
+                  {p.fishbone.environment.items.map((it, idx) => (
+                    <g key={idx}>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke="#000000" strokeWidth="1"/>
+                    </g>
+                  ))}
                 </g>
 
-                {/* Bottom 2: Manpower */}
-                <g fontSize="10" textAnchor="middle">
-                  <rect x="265" y="215" width="125" height="22" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="327" y="230" fill="#000">Inexperienced Agent</text>
-                  <line x1="390" y1="226" x2="400" y2="226" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="235" y="250" width="125" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="297" y="264" fill="#000">Objection Handling</text>
-                  <line x1="360" y1="260" x2="380" y2="260" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="225" y="285" width="120" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="285" y="299" fill="#000">Hold Verbiage Lapse</text>
-                  <line x1="345" y1="295" x2="360" y2="295" stroke="#000" strokeWidth="1"/>
+                {/* Bottom 2: Manpower Dynamic Boxes */}
+                <g fontSize="9.5" textAnchor="middle">
+                  {p.fishbone.manpower.items.map((it, idx) => (
+                    <g key={idx}>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke="#000000" strokeWidth="1"/>
+                    </g>
+                  ))}
                 </g>
 
-                {/* Bottom 3: Machine */}
-                <g fontSize="10" textAnchor="middle">
-                  <rect x="460" y="215" width="130" height="22" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="525" y="230" fill="#000">Microphone Distortion</text>
-                  <line x1="590" y1="226" x2="610" y2="226" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="445" y="250" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="497" y="264" fill="#000">Softphone Freeze</text>
-                  <line x1="550" y1="260" x2="590" y2="260" stroke="#000" strokeWidth="1"/>
-
-                  <rect x="425" y="285" width="105" height="20" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="477" y="299" fill="#000">Truncated Recording</text>
-                  <line x1="530" y1="295" x2="570" y2="295" stroke="#000" strokeWidth="1"/>
+                {/* Bottom 3: Machine Dynamic Boxes */}
+                <g fontSize="9.5" textAnchor="middle">
+                  {p.fishbone.machine.items.map((it, idx) => (
+                    <g key={idx}>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke="#000000" strokeWidth="1"/>
+                    </g>
+                  ))}
                 </g>
 
                 {/* Problem Statement Box */}
                 <g>
-                  <text x="735" y="165" fontSize="11" fontWeight="bold" fill="#e65100" textAnchor="middle">Problem</text>
-                  <text x="735" y="178" fontSize="11" fontWeight="bold" fill="#e65100" textAnchor="middle">Statement</text>
-                  <rect x="675" y="185" width="120" height="55" fill="white" stroke="#000" strokeWidth="1.5"/>
-                  <text x="735" y="206" fontSize="10" fontWeight="bold" textAnchor="middle" fill="#000">Low Call Quality</text>
-                  <text x="735" y="222" fontSize="10" fontWeight="bold" textAnchor="middle" fill="#000">&amp; Fatal Flaws</text>
+                  <text x="740" y="152" fontSize="11" fontWeight="bold" fill="#e65100" textAnchor="middle">Problem</text>
+                  <text x="740" y="165" fontSize="11" fontWeight="bold" fill="#e65100" textAnchor="middle">Statement</text>
+                  <rect x="670" y="172" width="138" height="68" fill="white" stroke="#000" strokeWidth="1.8"/>
+                  <text x="739" y="190" fontSize="10" fontWeight="bold" textAnchor="middle" fill="#000">Low Call Quality</text>
+                  <text x="739" y="204" fontSize="10" fontWeight="bold" textAnchor="middle" fill="#000">&amp; Fatal Flaws</text>
+                  <line x1="675" y1="210" x2="803" y2="210" stroke="#ccc" strokeWidth="1"/>
+                  <text x="739" y="223" fontSize="9" fontWeight="bold" fill="#dc2626" textAnchor="middle">{p.totalDefects} Defects | {p.auditCount} Calls</text>
+                  <text x="739" y="234" fontSize="8" fill="#555" textAnchor="middle">{p.monthLabel}</text>
                 </g>
               </svg>
 
-              <div className="grid grid-cols-3 text-center font-bold text-orange-600 text-xs mt-2">
-                <div className="flex items-center justify-center gap-1.5">
-                  <span>Environment</span>
-                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.environment.count} defects ({p.fishbone.environment.percent})</span>
+              {/* Dynamic Bottom Rib Headings */}
+              <div className="grid grid-cols-3 text-center font-bold text-xs mt-3 gap-2">
+                <div className="p-1.5 rounded-lg border bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                  <div className="text-[11px] uppercase tracking-wider font-extrabold">Environment (Floor &amp; Network)</div>
+                  <div className="text-xs font-bold mt-0.5">{p.fishbone.environment.count} defects ({p.fishbone.environment.percent})</div>
                 </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <span>Manpower</span>
-                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.manpower.count} defects ({p.fishbone.manpower.percent})</span>
+                <div className="p-1.5 rounded-lg border bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                  <div className="text-[11px] uppercase tracking-wider font-extrabold">Manpower (Agent Skill)</div>
+                  <div className="text-xs font-bold mt-0.5">{p.fishbone.manpower.count} defects ({p.fishbone.manpower.percent})</div>
                 </div>
-                <div className="flex items-center justify-center gap-1.5">
-                  <span>Machine</span>
-                  <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 text-[10px]">{p.fishbone.machine.count} defects ({p.fishbone.machine.percent})</span>
+                <div className="p-1.5 rounded-lg border bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                  <div className="text-[11px] uppercase tracking-wider font-extrabold">Machine (Hardware &amp; Dialer)</div>
+                  <div className="text-xs font-bold mt-0.5">{p.fishbone.machine.count} defects ({p.fishbone.machine.percent})</div>
+                </div>
+              </div>
+
+              {/* Dynamic Root Cause Contribution Ranking Bar */}
+              <div className="mt-4 p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <GitBranch className="w-3.5 h-3.5 text-orange-500" />
+                    <span>Root Cause Contribution Ranking ({p.monthLabel})</span>
+                  </div>
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Total Defect Occurrences: <span className="font-bold text-slate-900 dark:text-white">{p.totalDefects}</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {p.fishbone.ranking.map((rk, idx) => (
+                    <div key={idx} className={`p-2 rounded-lg border text-center transition-all ${idx === 0 ? 'bg-orange-500/10 border-orange-500/40 ring-1 ring-orange-500/30' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'}`}>
+                      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">#{idx + 1} {rk.pillar}</div>
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">{rk.count} <span className="text-[10px] font-normal text-slate-500">({rk.percent})</span></div>
+                      <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                        <div className="bg-orange-500 h-full rounded-full" style={{ width: rk.percent }}></div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

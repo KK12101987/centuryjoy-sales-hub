@@ -983,3 +983,29 @@ pm run build in 29.23s with 0 errors).
      - Rule 22 Author Watermark remains intact, centered in footer at 10% opacity, and coupled to core execution.
      - Verified end-to-end via automated browser subagent with live screenshots captured across all three operational months.
 
+
+
+---
+
+## 59. Dynamic Sub-Cause Counts, Shifting Primary Rib, and 6-Pillar Ranking in Cause & Effect Diagram
+- **Developer Observation:**
+  - *"I see no changes in the 'Cause and Effect Diagram'"*
+- **Root Cause & Diagnosis:**
+  - In earlier iterations, while the top category pills updated, the SVG fishbone diagram itself showed static sub-cause boxes (e.g. static labels without numbers), a static Problem Statement box, and static rib colors. As a result, the diagram looked visually unchanged when switching months.
+- **Implementation & Structure:**
+  1. *Sub-Cause Box Dynamic Quantities:*
+     - Appended dynamic defect quantities to every sub-cause box across all 6 ribs (e.g., `Skipped Brand Greeting (9)` in Nov vs `(21)` in Oct vs `(30)` in Consolidated; `Points Table Matrix (6)` in Nov vs `(22)` in Oct vs `(27)` in Consolidated).
+  2. *Dynamic Primary Root Cause Rib Highlighting:*
+     - In **November 2026 Live**: Method is #1 (24 defects, 31.6%) — the rightmost rib line turns bold red, its top badge displays `★ #1 METHOD (SCRIPTING & FLOW)`, and all 4 sub-cause boxes are styled with red borders and light-pink backgrounds.
+     - In **October 2026 Baseline**: Materials is #1 (60 defects, 28.6%) — the center rib line turns bold red, its top badge displays `★ #1 MATERIALS (PRODUCT & SCHEME)`, and all 4 of its sub-cause boxes switch to red borders and light-pink backgrounds, while Method reverts to standard dark grey.
+     - In **All Months Consolidated**: Method is #1 (85 defects, 29.7%) — highlighting automatically returns to Method.
+  3. *Dynamic Problem Statement & Meta Anchor:*
+     - The right-hand fish head box displays the exact month, defect count, and sample size: `76 Defects | 60 Calls | November 2026 Live` vs `210 Defects | 165 Calls | October 2026` vs `286 Defects | 225 Calls | Consolidated (All Months)`.
+  4. *6-Pillar Contribution Ranking Bar:*
+     - Added an interactive ranking bar below the diagram showing the 6 root causes sorted by defect count with proportional fill bars.
+  5. *Operational Observation Callout:*
+     - Embedded a month-specific analytical card explaining the key drivers (e.g. November script omissions during high volume vs October QR scanning guideline transitions).
+  6. *Rule 21b & Rule 22 Compliance:*
+     - Zero console.log statements, zero unused imports.
+     - Clean `npm run build` in 10.42s with 0 errors.
+     - Watermark verified intact.

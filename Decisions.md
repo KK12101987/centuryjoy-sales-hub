@@ -1200,3 +1200,30 @@ pm run build completed cleanly in 29.23s with 0 errors.
      - Clean `npm run build` production compilation in 21.32s.
      - Verified end-to-end via automated browser subagent with captured screenshots for November 2026 Live, October 2026, and All Months Consolidated.
 
+
+
+### Decision 072: Multi-Month Dynamic Fishbone Diagram Enhancement for Cause & Effect Analysis
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - Developer observed: *"I see no changes in the 'Cause and Effect Diagram'"*.
+  - Although other tools recalculated their data profiles, the Cause & Effect SVG fishbone was previously rendering static sub-cause text boxes without quantities, a static problem statement box, and static spine styling.
+* **Decision & Implementation:**
+  1. *Sub-Cause Dynamic Quantities:*
+     - Every sub-cause box across all six ribs now displays its active month's specific defect count (e.g. `Skipped Brand Greeting (9)` in November vs `(21)` in October vs `(30)` in Consolidated).
+  2. *Adaptive #1 Root Cause Rib Highlighting:*
+     - The #1 root cause rib automatically shifts and highlights in bold red:
+       - **November 2026 Live:** Method is #1 (24 defects, 31.6%) — red rib, red badge `★ #1 METHOD (SCRIPTING & FLOW)`, red-bordered and pink-tinted sub-cause boxes.
+       - **October 2026 Baseline:** Materials is #1 (60 defects, 28.6%) — red rib, red badge `★ #1 MATERIALS (PRODUCT & SCHEME)`, red-bordered and pink-tinted sub-cause boxes.
+       - **All Months Consolidated:** Method is #1 (85 defects, 29.7%) — red rib and highlighting automatically reassigned.
+  3. *Dynamic Problem Statement Meta Box:*
+     - Anchors sample size and totals directly in the fish head: `76 Defects | 60 Calls | November 2026 Live` vs `210 Defects | 165 Calls | October 2026` vs `286 Defects | 225 Calls | Consolidated (All Months)`.
+  4. *6-Pillar Contribution Ranking Bar:*
+     - Displays ranked contribution pills with proportional progress bars directly beneath the diagram.
+  5. *Operational Observation Callout:*
+     - Month-specific qualitative breakdown highlighting telephony script compliance vs scheme guideline hurdles.
+  6. *Anti-Slop Audit & Verification:*
+     - 0 `console.log` statements, 0 unused imports.
+     - Production build verified (`npm run build` completed cleanly in 10.42s).
+     - Verified in live browser across all 3 operational months with photographic evidence.
