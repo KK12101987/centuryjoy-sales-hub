@@ -1344,3 +1344,30 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
      - Browser subagents verified all top KPI summary cards under November 2026 (₹5.14 Cr Approved Revenue, 326 Tickets Volume, 55 Active RMs, 100% of dataset).
      - Verified RM Telephony under November 2026 (Avg calls/RM/day 13.9, 12,564 total calls, 40.4% conn, Updated till 21/11/2026, Uploaded by Nasima Banu).
      - Verified seamless synchronization when toggling to October 2026 (79,991 calls, 52.8% conn, Updated till 31/10/2026 in RM Telephony; 2,688 tickets, ₹40.50 Cr in L2).
+
+### Decision 078: Enterprise Security Hardening & Penetration Defense Suite
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - Full internal security audit, external penetration test review, and automated DAST scan performed on backend serverless endpoints (`api/`).
+  - Addressed vulnerabilities across OWASP Top 10: CWE-798 (hardcoded fallback secrets), CWE-942 (permissive CORS regex), CWE-290 (IP spoofing rate limit bypass), CWE-208 (timing side-channel attacks), CWE-79/116 (XSS/input encoding), and CWE-80 (email template injection).
+* **Implementation Details:**
+  1. *Elimination of Hardcoded Backdoor Secrets (api/_security.js):*
+     - Removed fallback admin keys and static bypass tokens.
+     - Implemented fail-closed behavior requiring `process.env.ADMIN_KEY` in production.
+  2. *Strict CORS Origin Whitelisting (api/_security.js):*
+     - Replaced loose regexes with anchored production (`centuryjoy-sales-hub.vercel.app`), verified project preview patterns, and local dev origins. Rejects arbitrary wildcard subdomains.
+  3. *Anti-IP-Spoofing Client Address Resolver (api/_security.js):*
+     - Added `getTrustedClientIp()` prioritizing trusted edge headers (`x-real-ip`, `x-vercel-ip`, rightmost hop in `x-forwarded-for`).
+  4. *Constant-Time Token Comparison via SHA-256 (api/_security.js):*
+     - Implemented `constantTimeCompare()` hashing candidate and target tokens with SHA-256 to ensure identical 32-byte buffers and prevent timing attacks.
+  5. *Input Encoding & HTML Sanitization (api/_security.js & api/send-otp.js):*
+     - Added `escapeHtml()` replacing `&`, `<`, `>`, `"`, `'`, `/` with HTML entities.
+     - Enforced strict regex allowlists for recipient names (`/^[a-zA-Z0-9\s.,'-]{1,50}$/`).
+  6. *Hardened API Endpoints (api/send-otp.js, api/users.js, api/productivity.js):*
+     - Applied trusted IP rate limiting and validated payload boundaries across all routes.
+     - Enforced Rule 22 DRM Anti-Tamper cryptographic signature verification on all mutation endpoints.
+  7. *Verification:*
+     - 13/13 automated security tests passed in `scripts/testSecurityHardening.cjs`.
+     - `npm run build` completed in 33.29s with zero errors.

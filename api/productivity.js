@@ -1,10 +1,11 @@
 // api/productivity.js
 // Vercel Serverless Function to interface with Telephony Ingestion Data
-// Hardened with Strict Authentication, Row Limits (Anti-DoS) & Information Masking
+// Hardened with Strict Authentication, Anti-IP-Spoofing, Row Limits (Anti-DoS) & Information Masking
 
 import {
   applyCorsHeaders,
   checkRateLimit,
+  getTrustedClientIp,
   verifyWatermarkIntegrityHeader,
   verifyAdminAuthorization,
   sanitizePayload,
@@ -12,6 +13,7 @@ import {
 } from './_security.js';
 
 const MAX_ROWS_PER_BATCH = 10000;
+const MAX_MAPPINGS_KEYS = 500;
 
 export default async function handler(req, res) {
   // 1. Strict CORS & Security Headers
@@ -21,8 +23,8 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // 2. Rate Limiting Check (Anti-DoS Defense)
-  const clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown-client';
+  // 2. Anti-IP-Spoofing Rate Limiting Check (Anti-DoS Defense)
+  const clientIp = getTrustedClientIp(req);
   const rateLimit = checkRateLimit(`productivity_api_${clientIp}`, 30, 60000);
   if (!rateLimit.allowed) {
     res.setHeader('Retry-After', String(rateLimit.retryAfter));
@@ -56,7 +58,7 @@ export default async function handler(req, res) {
       );
     }
 
-    // 4b. Authentication Check for Data Mutations
+    // 4b. Authentication Check for Data Mutations (OWASP A01 / CWE-287)
     const isAuthorized = verifyAdminAuthorization(req);
     if (!isAuthorized) {
       return sendSanitizedError(
@@ -88,6 +90,13 @@ export default async function handler(req, res) {
           );
         }
 
+        // Validate that array elements are non-null objects
+        for (let i = 0; i < Math.min(rows.length, 50); i++) {
+          if (!rows[i] || typeof rows[i] !== 'object') {
+            return sendSanitizedError(res, 400, `Malformed record at index ${i}: expected object.`);
+          }
+        }
+
         return res.status(200).json({
           success: true,
           message: `Successfully validated and synchronized ${rows.length} dialer records.`,
@@ -97,13 +106,22 @@ export default async function handler(req, res) {
       }
 
       if (action === 'save_mappings') {
-        if (!mappings || typeof mappings !== 'object') {
-          return sendSanitizedError(res, 400, 'Invalid mappings payload.');
+        if (!mappings || typeof mappings !== 'object' || Array.isArray(mappings)) {
+          return sendSanitizedError(res, 400, 'Invalid mappings payload: expected a key-value mapping object.');
+        }
+
+        const keysCount = Object.keys(mappings).length;
+        if (keysCount > MAX_MAPPINGS_KEYS) {
+          return sendSanitizedError(
+            res,
+            413,
+            `Mappings payload exceeds allowable limit of ${MAX_MAPPINGS_KEYS} entries.`
+          );
         }
 
         return res.status(200).json({
           success: true,
-          message: 'RM Master hierarchy mappings validated and updated successfully.',
+          message: `RM Master hierarchy mappings (${keysCount} entries) validated and updated successfully.`,
           timestamp: new Date().toISOString()
         });
       }

@@ -1,14 +1,16 @@
 // api/users.js
 // Vercel Serverless Function for User Registry, RBAC & Supervisory Scope Management
-// Hardened with Strict Authorization, Input Validation & Rule 22 DRM Anti-Tamper Enforcement
+// Hardened with Strict Authorization, Anti-IP-Spoofing, Input Validation & Rule 22 DRM Anti-Tamper Enforcement
 
 import {
   applyCorsHeaders,
   checkRateLimit,
+  getTrustedClientIp,
   verifyWatermarkIntegrityHeader,
   verifyAdminAuthorization,
   sanitizePayload,
-  sendSanitizedError
+  sendSanitizedError,
+  escapeHtml
 } from './_security.js';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -22,8 +24,8 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // 2. Rate Limiting Check (Anti-DoS / Brute-Force Defense)
-  const clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown-client';
+  // 2. Anti-IP-Spoofing Rate Limiting Check (Anti-DoS / Brute-Force Defense)
+  const clientIp = getTrustedClientIp(req);
   const rateLimit = checkRateLimit(`users_api_${clientIp}`, 40, 60000);
   if (!rateLimit.allowed) {
     res.setHeader('Retry-After', String(rateLimit.retryAfter));
@@ -59,7 +61,7 @@ export default async function handler(req, res) {
       );
     }
 
-    // 4b. Strict Cryptographic Administrator Authorization (OWASP A01 / CWE-287)
+    // 4b. Strict Cryptographic Administrator Authorization (OWASP A01 / CWE-287 / CWE-798)
     const isAuthorized = verifyAdminAuthorization(req);
     if (!isAuthorized) {
       return sendSanitizedError(
@@ -83,14 +85,16 @@ export default async function handler(req, res) {
           return sendSanitizedError(res, 400, 'Invalid scope assignment payload: agentName is required.');
         }
 
+        const safeAgentName = escapeHtml(String(scopeMapping.agentName).slice(0, 100));
+
         return res.status(200).json({
           success: true,
-          message: `Supervisory scope for "${scopeMapping.agentName}" successfully synchronized.`,
+          message: `Supervisory scope for "${safeAgentName}" successfully synchronized.`,
           scope: {
-            agentName: String(scopeMapping.agentName).slice(0, 100),
-            managerKey: scopeMapping.managerKey ? String(scopeMapping.managerKey).slice(0, 100) : null,
-            captainKey: scopeMapping.captainKey ? String(scopeMapping.captainKey).slice(0, 100) : null,
-            teamName: scopeMapping.teamName ? String(scopeMapping.teamName).slice(0, 100) : null,
+            agentName: safeAgentName,
+            managerKey: scopeMapping.managerKey ? escapeHtml(String(scopeMapping.managerKey).slice(0, 100)) : null,
+            captainKey: scopeMapping.captainKey ? escapeHtml(String(scopeMapping.captainKey).slice(0, 100)) : null,
+            teamName: scopeMapping.teamName ? escapeHtml(String(scopeMapping.teamName).slice(0, 100)) : null,
             updatedAt: new Date().toISOString()
           }
         });
@@ -107,16 +111,18 @@ export default async function handler(req, res) {
           return sendSanitizedError(res, 400, 'Malformed or invalid email address.');
         }
 
-        const targetRole = user.role ? String(user.role).toLowerCase() : 'viewer';
+        const targetRole = user.role ? String(user.role).toLowerCase().trim() : 'viewer';
         if (!ALLOWED_ROLES.includes(targetRole)) {
           return sendSanitizedError(res, 400, `Invalid role requested. Allowed roles: ${ALLOWED_ROLES.join(', ')}.`);
         }
 
+        const safeName = escapeHtml(String(user.name).slice(0, 100));
+
         return res.status(200).json({
           success: true,
-          message: `User "${String(user.name).slice(0, 100)}" created successfully.`,
+          message: `User "${safeName}" created successfully.`,
           user: {
-            name: String(user.name).slice(0, 100),
+            name: safeName,
             email: normalizedEmail,
             role: targetRole,
             status: 'active',

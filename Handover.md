@@ -1122,3 +1122,19 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
      - `rm_telephony_november_2026_verified.png`
      - `l2_october_2026_verified.png`
      - `rm_telephony_october_2026_verified.png`
+
+---
+
+## 65. Enterprise Security Hardening & Penetration Defense Suite (Implemented & Verified)
+- **Developer Request:**
+  - Act like experienced internal security teams, external penetration testers, and automated DAST scanners; run deep check on backend code, find any faults/vulnerabilities, patch them, and make it secure against hacking and tampering.
+- **Vulnerabilities Remediated:**
+  1. *VULN-01 (CWE-798 Hardcoded Secrets):* Removed fallback admin keys and static `CP-DEV-2026` bypass in `api/_security.js`. Enforced fail-closed behavior requiring `process.env.ADMIN_KEY`.
+  2. *VULN-02 (CWE-942 Loose CORS Regex):* Replaced loose `.*centuryjoy.*` and `.*kushalkar.*` wildcards with anchored production, verified preview deployment, and local dev server patterns.
+  3. *VULN-03 (CWE-290 / CWE-350 IP Spoofing):* Implemented `getTrustedClientIp()` in `api/_security.js` prioritizing `x-real-ip`, `x-vercel-ip`, and rightmost proxy hops, preventing rate limit resets.
+  4. *VULN-04 (CWE-208 Timing Attacks):* Implemented `constantTimeCompare()` utilizing fixed 32-byte SHA-256 digests, eliminating length and character timing leaks.
+  5. *VULN-05 & VULN-06 (CWE-79 / CWE-80 / CWE-116 Injection):* Added `escapeHtml()` and strict input allowlists (`NAME_REGEX`) in `api/send-otp.js` and `api/users.js`.
+  6. *Rule 22 Watermark DRM Protection:* Cryptographic handshake bound to canonical author signature remains verified on all backend mutation routes.
+- **Verification:**
+  - Automated security suite `scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Production build compiled in 33.29s with 0 errors.

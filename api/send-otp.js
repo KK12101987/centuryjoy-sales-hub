@@ -1,18 +1,21 @@
 // api/send-otp.js
 // Vercel Serverless Function to dispatch OTP emails to managers
-// Hardened with Strict Rate Limiting, Input Validation & Zero Stack Trace Leakage
+// Hardened with Strict Rate Limiting, Anti-IP-Spoofing, HTML Escaping & Zero Stack Trace Leakage
 
 import nodemailer from 'nodemailer';
 import {
   applyCorsHeaders,
   checkRateLimit,
+  getTrustedClientIp,
   verifyWatermarkIntegrityHeader,
   sanitizePayload,
-  sendSanitizedError
+  sendSanitizedError,
+  escapeHtml
 } from './_security.js';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const OTP_REGEX = /^\d{6}$/;
+const NAME_REGEX = /^[a-zA-Z0-9\s.,'-]{1,50}$/;
 
 export default async function handler(req, res) {
   // 1. Strict CORS & Security Headers
@@ -36,8 +39,8 @@ export default async function handler(req, res) {
     );
   }
 
-  // 3. Client IP & Email Multi-Tier Rate Limiting (CWE-770 / Anti-Spam / Anti-Relay)
-  const clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown-client';
+  // 3. Client IP & Email Multi-Tier Rate Limiting (CWE-770 / CWE-290 Anti-IP-Spoofing)
+  const clientIp = getTrustedClientIp(req);
   const ipRateLimit = checkRateLimit(`otp_ip_${clientIp}`, 5, 600000); // Max 5 requests per 10 mins per IP
   if (!ipRateLimit.allowed) {
     res.setHeader('Retry-After', String(ipRateLimit.retryAfter));
@@ -77,7 +80,14 @@ export default async function handler(req, res) {
     );
   }
 
-  const cleanName = name ? String(name).slice(0, 50).replace(/[<>]/g, '') : 'Team Leader';
+  // 5. Strict Name Allowlisting & Defensive HTML Entity Encoding (CWE-79 / CWE-80)
+  let cleanName = 'Team Leader';
+  if (name && typeof name === 'string') {
+    const trimmed = name.trim();
+    if (NAME_REGEX.test(trimmed)) {
+      cleanName = escapeHtml(trimmed);
+    }
+  }
 
   const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
   const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_PASS;
