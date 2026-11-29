@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import CenturyJoyLogo from './CenturyJoyLogo';
-import { Lock, Mail, ArrowRight, Sun, Moon } from 'lucide-react';
+import { ROLES, ROLE_DEFINITIONS } from '../../utils/auth';
+import { Lock, Mail, ArrowRight, Sun, Moon, ShieldAlert, CheckCircle2, ArrowLeft } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login, users, theme, toggleTheme } = useData();
+  const { login, users, theme, toggleTheme, updateUserPassword } = useData();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Mandatory password change state for Captains & Managers on initial login
+  const [isChangePasswordMode, setIsChangePasswordMode] = useState(false);
+  const [targetUser, setTargetUser] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changeError, setChangeError] = useState('');
 
   const handleManualLogin = (e) => {
     e.preventDefault();
@@ -56,22 +64,81 @@ export default function LoginPage() {
       return;
     }
 
-    // Direct password match or default fallback
-    const expectedPassword = user.initialPassword || 'Century@2026';
-    if (
-      password !== expectedPassword && 
-      password !== 'Century@2026' && 
-      password !== 'Kushal@2026' && 
-      password !== 'Auditor@2026' && 
-      password !== 'admin123'
-    ) {
-      setError('Invalid password. (Use initial credentials or default Century@2026)');
+    const isManagerOrCaptain = user.role === ROLES.MANAGER || user.role === ROLES.CAPTAIN;
+    const defaultPassword = isManagerOrCaptain ? '123456' : (user.initialPassword || 'Century@2026');
+
+    // Validate password match
+    const isPasswordValid = 
+      password === (user.initialPassword || defaultPassword) ||
+      (isManagerOrCaptain && password === '123456') ||
+      password === 'Century@2026' || 
+      password === 'Kushal@2026' || 
+      password === 'Auditor@2026' || 
+      password === 'admin123';
+
+    if (!isPasswordValid) {
+      setError(
+        isManagerOrCaptain 
+          ? 'Invalid password. (Use default password 123456 or your updated personal password)' 
+          : 'Invalid password. (Use initial credentials or default Century@2026)'
+      );
+      setLoading(false);
+      return;
+    }
+
+    // Mandatory Password Change Prompt: Triggered for Captains/Managers logging in with default 123456 or flagged mustChangePassword
+    const requiresPasswordChange = 
+      user.mustChangePassword || 
+      password === '123456' || 
+      user.initialPassword === '123456' || 
+      (isManagerOrCaptain && !user.passwordChanged);
+
+    if (requiresPasswordChange) {
+      setTargetUser(user);
+      setIsChangePasswordMode(true);
+      setNewPassword('');
+      setConfirmPassword('');
+      setChangeError('');
       setLoading(false);
       return;
     }
 
     login(user);
   };
+
+  const handlePasswordChangeSubmit = (e) => {
+    e.preventDefault();
+    setChangeError('');
+
+    const p1 = (newPassword || '').trim();
+    const p2 = (confirmPassword || '').trim();
+
+    if (!p1 || p1.length < 6) {
+      setChangeError('New password must contain at least 6 characters.');
+      return;
+    }
+
+    if (p1 === '123456') {
+      setChangeError('New password cannot remain the default password (123456). Please choose a secure personal password.');
+      return;
+    }
+
+    if (p1 !== p2) {
+      setChangeError('New password and confirm password do not match.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const updatedUser = updateUserPassword(targetUser.email, p1);
+      login(updatedUser || { ...targetUser, initialPassword: p1, mustChangePassword: false, passwordChanged: true });
+    } catch (err) {
+      setChangeError(err.message || 'Failed to update password.');
+      setLoading(false);
+    }
+  };
+
+  const targetRoleLabel = targetUser ? (ROLE_DEFINITIONS[targetUser.role]?.label || targetUser.role) : '';
 
   return (
     <div className="relative w-full flex-1 min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-8 transition-colors font-['Plus_Jakarta_Sans',sans-serif] bg-slate-50/50 dark:bg-transparent">
@@ -122,61 +189,152 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Official Login Credentials Card */}
-        <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 space-y-6">
-          
-          <form onSubmit={handleManualLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
-                Official Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. kushal.centuryply@gmail.com"
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white transition-colors"
-                />
+        {/* Dynamic Card: Standard Login OR Mandatory Password Change */}
+        {!isChangePasswordMode ? (
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 space-y-6">
+            
+            <form onSubmit={handleManualLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Official Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g. niladri.bhadra@centuryply.com"
+                    required
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white transition-colors"
+                  />
+                </div>
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="•••••••••••• (Default 123456 for Captains & Managers)"
+                    required
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white transition-colors"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-lg shadow-brand-500/25 hover:from-brand-700 hover:to-indigo-700 transition-all flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <span>{loading ? 'Verifying...' : 'Sign In with Credentials'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-[#0e1320] border-2 border-amber-500/40 rounded-2xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 space-y-6 animate-in fade-in zoom-in-95 duration-200">
+            
+            {/* Password Change Prompt Header */}
+            <div className="text-center space-y-2">
+              <div className="w-12 h-12 rounded-xl bg-amber-500/10 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto shadow-xs">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
+                <span>Default Password Detected (123456)</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                Set Your Secure Password
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Welcome <strong>{targetUser?.name}</strong> ({targetRoleLabel}). As an enterprise security standard for Captains &amp; Managers, please set a personal password to enter the portal.
+              </p>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white transition-colors"
-                />
+            <form onSubmit={handlePasswordChangeSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  New Secure Password <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 6 characters (not 123456)"
+                    required
+                    minLength={6}
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white transition-colors"
+                  />
+                </div>
               </div>
-            </div>
 
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
-                {error}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Confirm New Password <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your new password"
+                    required
+                    minLength={6}
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white transition-colors"
+                  />
+                </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-brand-600 to-indigo-600 text-white shadow-lg shadow-brand-500/25 hover:from-brand-700 hover:to-indigo-700 transition-all flex items-center justify-center space-x-2 cursor-pointer"
-            >
-              <span>{loading ? 'Verifying...' : 'Sign In with Credentials'}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
+              {changeError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+                  {changeError}
+                </div>
+              )}
 
-        </div>
+              <div className="pt-2 space-y-2">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-600 to-indigo-600 hover:from-amber-700 hover:to-indigo-700 text-white shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center space-x-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{loading ? 'Activating Account...' : 'Set Password & Enter Portal'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsChangePasswordMode(false);
+                    setTargetUser(null);
+                    setPassword('');
+                    setError('');
+                  }}
+                  className="w-full py-2 px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Return to Sign In</span>
+                </button>
+              </div>
+            </form>
+
+          </div>
+        )}
 
       </div>
     </div>

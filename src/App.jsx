@@ -5,6 +5,7 @@ import LoginPage from './components/Common/LoginPage';
 import Watermark from './components/Common/Watermark';
 import UploadCenterModal from './components/Common/UploadCenterModal';
 import DevModuleControlModal from './components/Common/DevModuleControlModal';
+import ChangeDefaultPasswordModal from './components/Common/ChangeDefaultPasswordModal';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 
 // Route-Based Code Splitting (React.lazy) for Optimal Bundle Delivery
@@ -80,6 +81,9 @@ function AppContent() {
             isOpen={isDevModuleModalOpen}
             onClose={() => setIsDevModuleModalOpen(false)}
           />
+
+          {/* Mandatory Password Change Prompt for Captains and Managers */}
+          <ChangeDefaultPasswordModal />
 
           {/* Main Content Viewport with Suspense Code Splitting */}
           <main className="flex-1 w-full px-4 sm:px-6 py-5">

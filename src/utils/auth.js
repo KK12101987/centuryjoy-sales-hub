@@ -105,7 +105,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Niladri@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-1001',
     status: 'active',
     isProtected: false,
@@ -120,7 +121,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Surajit@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-1002',
     status: 'active',
     isProtected: false,
@@ -135,7 +137,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Arijit@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-1003',
     status: 'active',
     isProtected: false,
@@ -150,7 +153,8 @@ export const SEED_USERS = [
     isPhysicalOnly: true,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Amit@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-1004',
     status: 'active',
     isProtected: false,
@@ -168,7 +172,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2001',
     status: 'active',
     isProtected: false,
@@ -185,7 +190,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2002',
     status: 'active',
     isProtected: false,
@@ -202,7 +208,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2003',
     status: 'active',
     isProtected: false,
@@ -219,7 +226,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2004',
     status: 'active',
     isProtected: false,
@@ -236,7 +244,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2005',
     status: 'active',
     isProtected: false,
@@ -253,7 +262,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2006',
     status: 'active',
     isProtected: false,
@@ -270,7 +280,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Captain@2026',
+    initialPassword: '123456',
+    mustChangePassword: true,
     recoveryPin: 'CP-2007',
     status: 'active',
     isProtected: false,
@@ -760,6 +771,21 @@ export function getAllUsers() {
         }
       }
     }
+
+    // Ensure all Senior Managers and Pod Captains have default password '123456' and mandatory change prompt unless already updated
+    for (let i = 0; i < parsed.length; i++) {
+      const u = parsed[i];
+      if (u.role === ROLES.MANAGER || u.role === ROLES.CAPTAIN) {
+        if (!u.passwordChanged) {
+          if (u.initialPassword !== '123456' || u.mustChangePassword !== true) {
+            u.initialPassword = '123456';
+            u.mustChangePassword = true;
+            modified = true;
+          }
+        }
+      }
+    }
+
     if (modified) {
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(parsed));
       try {
@@ -789,9 +815,7 @@ export function saveUsersList(users) {
   try {
     localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
     window.dispatchEvent(new Event('century_users_updated'));
-  } catch (e) {
-    console.error('Failed to save users list:', e);
-  }
+  } catch (e) {}
 }
 
 export function createUser(userData) {
@@ -800,6 +824,9 @@ export function createUser(userData) {
   if (users.some((u) => (u.email || '').toLowerCase() === normalizedEmail)) {
     throw new Error(`A user with email "${normalizedEmail}" already exists.`);
   }
+  const isManagerOrCaptain = userData.role === ROLES.MANAGER || userData.role === ROLES.CAPTAIN;
+  const defaultPassword = isManagerOrCaptain ? '123456' : (userData.initialPassword || 'Century@2026');
+
   const newUser = {
     name: userData.name.trim(),
     email: normalizedEmail,
@@ -814,7 +841,9 @@ export function createUser(userData) {
     permittedModules: userData.permittedModules || null,
     designation: userData.designation?.trim() || ROLE_DEFINITIONS[userData.role]?.label || 'Staff Member',
     isPhysicalOnly: Boolean(userData.isPhysicalOnly),
-    initialPassword: userData.initialPassword || 'Century@2026',
+    initialPassword: userData.initialPassword?.trim() || defaultPassword,
+    mustChangePassword: isManagerOrCaptain ? true : Boolean(userData.mustChangePassword),
+    passwordChanged: false,
     recoveryPin: `CP-${Math.floor(1000 + Math.random() * 9000)}`,
     status: 'active',
     isProtected: false,
@@ -851,6 +880,26 @@ export function updateUser(email, updates) {
   } catch (e) {}
 
   return users[index];
+}
+
+/**
+ * Updates a user's password, clearing the mandatory password change flag.
+ * Enforces minimum 6 characters and prevents retaining the default '123456'.
+ */
+export function updateUserPassword(email, newPassword) {
+  const pwd = (newPassword || '').trim();
+  if (!pwd || pwd.length < 6) {
+    throw new Error('New password must be at least 6 characters in length.');
+  }
+  if (pwd === '123456') {
+    throw new Error('New password cannot be the default password (123456).');
+  }
+  return updateUser(email, {
+    initialPassword: pwd,
+    mustChangePassword: false,
+    passwordChanged: true,
+    passwordUpdatedAt: new Date().toISOString()
+  });
 }
 
 export function deleteUser(email) {

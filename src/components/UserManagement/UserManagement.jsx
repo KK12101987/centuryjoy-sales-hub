@@ -2550,6 +2550,9 @@ export default function UserManagement() {
                       managerKey: newRole === ROLES.MANAGER ? (prev.name || managersList[0]) : prev.managerKey,
                       captainKey: newRole === ROLES.CAPTAIN ? (prev.name || '') : prev.captainKey,
                       teamName: newRole === ROLES.CAPTAIN ? (prev.teamName || teamsList[0] || 'Unity-II') : prev.teamName,
+                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN) 
+                        ? '123456' 
+                        : (prev.initialPassword === '123456' ? 'Century@2026' : prev.initialPassword),
                     }));
                   }}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -2836,7 +2839,9 @@ export default function UserManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Initial Password</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Initial Password {formData.role === ROLES.MANAGER || formData.role === ROLES.CAPTAIN ? '(Default: 123456 • Mandatory Prompt on Login)' : ''}
+                </label>
                 <input
                   type="text"
                   value={formData.initialPassword}

@@ -180,8 +180,8 @@ export function initAntiTamperWatcher(onViolation) {
         }
 
         if (checkNeeded) {
-          // Defer check to next animation frame to allow clean React route/component state transitions
-          requestAnimationFrame(() => {
+          // Defer check with a short confirmation window to distinguish genuine malicious removal from transient browser DOM reordering
+          setTimeout(() => {
             const el = document.getElementById(WATERMARK_ID);
             if (!el) {
               triggerCatastrophicFailure("Watermark removed from DOM tree");
@@ -192,7 +192,7 @@ export function initAntiTamperWatcher(onViolation) {
                 if (onViolation) onViolation(err);
               }
             }
-          });
+          }, 150);
         }
       });
 

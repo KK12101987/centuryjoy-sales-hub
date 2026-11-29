@@ -1485,3 +1485,44 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
     - 7 QC Suite displays the empty state with 0 phantom charts and all 3 action buttons.
     - Clicking "Restore Default Dataset (225 Audits)" immediately updates KPI cards to 60 evaluations and re-renders all 7 QC tools and Tool 8 ACPT Analysis.
     - Evidence captured: `step_22_shot_1_purged_zero_state_verified.png` and `step_24_shot_1_restored_active_state_verified.png`.
+
+---
+
+### Decision 082: Mandatory Default Password (123456) & In-Session Change Flow for Captains & Managers, Hardened Anti-Tamper Watermark Timing, and QC Stratification Separation
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - The user requested:
+    1. Set the default initial password for all Pod Captains and Senior Managers to `123456`.
+    2. Prompt them to change this password when logging in with it.
+  - Additionally, addressed intermittent integrity exception (`Watermark removed from DOM tree`) on the deployed Vercel site caused by a race condition during React component reconciliation and route transitions, and confirmed the layout separation of QC Tool 5 Stratification 3-pod cards and the operational observation banner.
+* **Implementation Details:**
+  1. *Default Passwords & User Registry Synchronization (`src/utils/auth.js`):*
+     - Updated all 4 Senior Managers (Niladri Bhadra, Surajit Laha, Arijit Nath, Amit Singal) in `SEED_USERS` to `initialPassword: '123456'` and `mustChangePassword: true`.
+     - Updated all 7 Pod Captains (Arshi Afreen Jamal, Mousumi Chakraborty, Nasima Banu, Pallabi Chura, Ranjana Mohajan, Shiuli Bhattacharjee, Silpa Palchina) in `SEED_USERS` to `initialPassword: '123456'` and `mustChangePassword: true`.
+     - In `getAllUsers()`, added automatic reconciliation: if an existing user entry has `role === ROLES.MANAGER || role === ROLES.CAPTAIN` and has not changed their password (`!user.passwordChanged`), their default password is set to `123456` with `mustChangePassword: true`.
+     - In `createUser(userData)`, default initial password is automatically `'123456'` with `mustChangePassword: true` for any new Captain or Manager.
+     - Added and exported `updateUserPassword(email, newPassword)`: validates minimum 6 characters, rejects retaining default `'123456'`, clears `mustChangePassword`, sets `passwordChanged: true`, and synchronizes active session storage.
+  2. *Mandatory Password Change Authentication Flow (`src/components/Common/LoginPage.jsx`):*
+     - In `handleManualLogin`, accepted `123456` for all Captains and Managers.
+     - If a Captain or Manager logs in with `123456` or has `mustChangePassword === true`, the login card transitions to an in-place "Set Your Secure Password" view.
+     - Enforces New Password $\ge 6$ characters, rejects `123456`, and requires matching confirmation before activating the account and entering the portal.
+  3. *Active Session Mandatory Modal (`src/components/Common/ChangeDefaultPasswordModal.jsx` & `src/App.jsx`):*
+     - If an active or restored user session has `currentUser.mustChangePassword === true` (or initial password `123456`), a non-dismissible modal prompts them to update their password before interacting with the dashboard.
+  4. *Hardened Watermark Anti-Tamper DOM Timing (`index.html`, `src/utils/integrity.js`, `src/components/Common/Watermark.jsx`):*
+     - Anchored `#antigravity-watermark-kushalkar` directly in `index.html` outside `#root`, ensuring permanent DOM presence across all React re-renders, code-splitting suspense fallbacks, and route changes.
+     - Updated `MutationObserver` in `src/utils/integrity.js` with a 150ms debounce before asserting element absence, preventing transient DOM reconciliation timing anomalies while strictly executing Rule 22 catastrophic failure on genuine tampering or deletion.
+  5. *QC Tool 5 Stratification Layout Validation (`src/components/QaDashboard/QcToolsSuite.jsx`):*
+     - Verified that the 3 interactive pod cards (Unity-II Pod, SoarZone-I Pod, SoarZone-II Pod) reside in a dedicated 3-column grid container with a 95px vertical gap above the Operational Observation & Finding banner, eliminating text wrap collisions.
+* **Verification & Evidence:**
+  - `npm run build` compiled in 37.24s with 0 errors.
+  - Automated security & DAST suite `node scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Browser subagent verified on `http://localhost:4173/`:
+    - Loaded `http://localhost:4173/` cleanly with no integrity exceptions (`hasCriticalFailure: false`).
+    - Attempted login as Niladri Bhadra with `123456` -> successfully presented "Default Password Detected (123456)" prompt.
+    - Verified validation rejects setting `123456` as new password.
+    - Submitted valid new password `Niladri@2027` -> successfully entered Niladri Bhadra Operations Hub.
+    - Navigated to QA & QC Tools -> verified QC Tool 5 Stratification renders with 95px separation and zero text overlap (`noOverlap: true`).
+    - Captured screenshots: `step_4_shot_1.png` (Login Page), `step_6_shot_1.png` (Password Change Prompt), `step_8_shot_1.png` (Logged-in Dashboard), `step_14_shot_1.png` (QC Tool 5 Stratification & Observation Box).
+

@@ -16,7 +16,8 @@ import {
   isPreviewPublicMode,
   setPreviewPublicMode,
   getPublicModulesConfig,
-  savePublicModulesConfig
+  savePublicModulesConfig,
+  updateUserPassword
 } from '../utils/auth';
 import { verifyWatermarkIntegrity, initAntiTamperWatcher, getWatermarkChecksumMultiplier } from '../utils/integrity';
 
@@ -2156,12 +2157,22 @@ export function DataProvider({ children }) {
     setUsers(getAllUsers());
   };
 
+  const handleUpdateUserPassword = (email, newPassword) => {
+    const updated = updateUserPassword(email, newPassword);
+    setUsers(getAllUsers());
+    if (currentUser && (currentUser.email || '').toLowerCase() === (email || '').toLowerCase()) {
+      setCurrentUser(prev => ({ ...prev, ...updated }));
+    }
+    return updated;
+  };
+
   const value = {
     currentUser,
     users,
     login,
     logout,
     refreshUsers,
+    updateUserPassword: handleUpdateUserPassword,
     activeModule,
     switchModule,
     theme,
