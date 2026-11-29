@@ -18,3 +18,11 @@
 * **Pod Captain:** Scoped exclusively to their assigned RMs.
 * **QA Auditor:** Authorized for audit evaluation, 41-checkpoint scorecard, and bulk ingestion.
 * **Executive Viewer:** Read-only access to high-level consolidated cards.
+
+## 3. Rule 23 Backend Security & DAST Invariants
+1. **Zero Hardcoded Backdoor Credentials:** Never embed static secret fallbacks or bypass tokens on API routes (CWE-798).
+2. **Strict CORS Anchoring:** Reject loose regexes (`.*domain.*`); only allow verified production and staging origins (CWE-942).
+3. **Anti-IP-Spoofing:** Always resolve client IP via trusted platform proxy headers (`x-real-ip`, `x-vercel-ip`) for rate limiting (CWE-290).
+4. **Timing-Safe Constant-Time Verification:** Always hash tokens with SHA-256 before `timingSafeEqual()` comparison (CWE-208).
+5. **Anti-ReDoS & Bounded Payload Recursion:** Always check string length before regex evaluation and bound recursion depth to max 8 (CWE-1333 / CWE-400).
+6. **Mandatory DRM Anti-Tamper Handshake:** All state mutations must verify `X-CJ-Integrity-Token` cryptographically.

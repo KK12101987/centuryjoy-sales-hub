@@ -107,7 +107,7 @@ export default async function handler(req, res) {
         }
 
         const normalizedEmail = String(user.email).trim().toLowerCase();
-        if (!EMAIL_REGEX.test(normalizedEmail) || normalizedEmail.length > 254) {
+        if (normalizedEmail.length > 254 || !EMAIL_REGEX.test(normalizedEmail)) {
           return sendSanitizedError(res, 400, 'Malformed or invalid email address.');
         }
 

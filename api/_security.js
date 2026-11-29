@@ -1,6 +1,6 @@
 // api/_security.js
 // Enterprise Security, Defense-in-Depth, CORS & Rule 22 DRM Anti-Tamper Suite
-// Hardened against OWASP Top 10, CWE-798, CWE-942, CWE-290, CWE-208, CWE-79, CWE-116
+// Hardened against OWASP Top 10, CWE-798, CWE-942, CWE-290, CWE-208, CWE-79, CWE-116, CWE-400, CWE-1333
 
 import crypto from 'crypto';
 
@@ -81,11 +81,15 @@ export function applyCorsHeaders(req, res) {
   );
   res.setHeader('Access-Control-Max-Age', '86400');
 
-  // Strict Defensive Headers for API responses
+  // Strict Defensive Headers for API responses (Defense-in-Depth)
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  if (typeof res.removeHeader === 'function') {
+    res.removeHeader('X-Powered-By');
+  }
 }
 
 /**
@@ -114,8 +118,10 @@ export function getTrustedClientIp(req) {
 
 /**
  * In-Memory Sliding-Window Rate Limiter (CWE-770 / Anti-Brute-Force & DoS)
+ * Features LRU auto-eviction to prevent memory exhaustion under distributed attacks
  */
 const rateLimitBuckets = new Map();
+const MAX_RATE_LIMIT_BUCKETS = 5000;
 
 export function checkRateLimit(identifier, maxRequests = 10, windowMs = 60000) {
   const now = Date.now();
@@ -137,11 +143,13 @@ export function checkRateLimit(identifier, maxRequests = 10, windowMs = 60000) {
   validTimestamps.push(now);
   rateLimitBuckets.set(identifier, validTimestamps);
 
-  // Periodic garbage collection for idle keys
-  if (rateLimitBuckets.size > 2000) {
+  // Self-cleaning garbage collection to prevent memory exhaustion (CWE-400)
+  if (rateLimitBuckets.size > MAX_RATE_LIMIT_BUCKETS) {
+    let count = 0;
     for (const [key, timestamps] of rateLimitBuckets.entries()) {
-      if (timestamps.every((t) => now - t >= windowMs)) {
+      if (timestamps.every((t) => now - t >= windowMs) || count < 1000) {
         rateLimitBuckets.delete(key);
+        count++;
       }
     }
   }
@@ -219,15 +227,17 @@ export function escapeHtml(str) {
 }
 
 /**
- * Defensive Input Sanitization & Anti-Prototype Pollution (CWE-20 / CWE-1321)
+ * Defensive Input Sanitization & Anti-Prototype Pollution (CWE-20 / CWE-1321 / CWE-400)
+ * Bounded recursion depth protects against JSON recursion bombs.
  */
-export function sanitizePayload(input) {
+export function sanitizePayload(input, depth = 0) {
+  if (depth > 8) return null;
   if (!input || typeof input !== 'object') {
     return input;
   }
 
   if (Array.isArray(input)) {
-    return input.map(sanitizePayload);
+    return input.slice(0, 10000).map((item) => sanitizePayload(item, depth + 1));
   }
 
   const clean = {};
@@ -240,7 +250,7 @@ export function sanitizePayload(input) {
       // Strip null bytes and normalize whitespace
       clean[key] = value.replace(/\0/g, '').trim();
     } else if (typeof value === 'object' && value !== null) {
-      clean[key] = sanitizePayload(value);
+      clean[key] = sanitizePayload(value, depth + 1);
     } else {
       clean[key] = value;
     }
