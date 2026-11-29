@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import Watermark from './Watermark';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -23,7 +24,7 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-6">
+        <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-6 relative">
           <div className="max-w-md w-full bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4 text-center">
             <div className="w-12 h-12 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/40 flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6" />
@@ -39,6 +40,10 @@ export default class ErrorBoundary extends React.Component {
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Reload Dashboard</span>
             </button>
+          </div>
+          {/* Keep Watermark mounted so anti-tamper observer is never tripped during view errors */}
+          <div className="fixed bottom-2 right-4 opacity-0 pointer-events-none">
+            <Watermark />
           </div>
         </div>
       );

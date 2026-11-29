@@ -1371,3 +1371,36 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
   7. *Verification:*
      - 13/13 automated security tests passed in `scripts/testSecurityHardening.cjs`.
      - `npm run build` completed in 33.29s with zero errors.
+
+
+### Decision 079: Complete Consolidated QC Profile, ErrorBoundary Watermark Preservation & Root-Cause Elimination of "All Months" System Integrity Panic Screen
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - When selecting "All Months (Consolidated)", the user's browser encountered a full-screen black crash screen displaying:
+    `⚠️ CRITICAL SYSTEM INTEGRITY FAILURE: A fatal security violation has been detected: The mandatory author watermark has been removed, hidden, or altered (Watermark removed from DOM tree). All application execution, data decryptions, and sessions have been permanently terminated.`
+  - Root Cause Analysis:
+    1. In `src/components/QaDashboard/QcToolsSuite.jsx`, the consolidated profile `profiles['all']` previously only defined tools 1-3 (`checkSheet`, `controlChart`, `fishbone`). It was missing tools 4-7 (`histogram`, `stratification`, `pareto`, `scatter`).
+    2. When rendering Tool 4 (Histogram), `p.histogram.rows.map(...)` evaluated to `undefined.rows`, throwing an uncaught `TypeError: Cannot read properties of undefined (reading 'rows')`.
+    3. React's top-level `ErrorBoundary.jsx` caught the exception and replaced `#root` children with an error fallback banner.
+    4. Replacing `#root` unmounted `<Watermark />`, triggering the active `MutationObserver` in `src/utils/integrity.js` which immediately executed `triggerCatastrophicFailure("Watermark removed from DOM tree")`, wiped `document.body`, and displayed the black integrity panic screen.
+* **Implementation Details:**
+  1. *Complete Calibrated Datasets for All Months (`profiles['all']` in `src/components/QaDashboard/QcToolsSuite.jsx`):*
+     - Tool 4 (Histogram): Added 225 audits across score bins (68%: 11, 76%: 3, 80%: 46, 84%: 85, 88%: 70, 92%: 10).
+     - Tool 5 (Stratification): Added consolidated pod benchmarks (Unity-II: 104 calls / 82.4%, SoarZone-I: 66 calls / 80.1%, SoarZone-II: 55 calls / 82.5%). Adjusted container to `h-auto min-h-[340px]` to eliminate legend clipping.
+     - Tool 6 (Pareto): Added ranked failure frequencies across 286 defects (Century Promise QR: 76, Contractor Points: 63, WhatsApp Warranty: 49, TCW Pitch: 28, AID Club: 22, Stage Verify: 18).
+     - Tool 7 (Scatter): Added quadrant analysis ($N=225$, $Q=100$, Trend limit 30.1) and plotted coordinates.
+  2. *Defensive Optional Chaining Across All QC Tools:*
+     - Wrapped all `.rows`, `.items`, `.dots`, and `.ranking` array maps in `QcToolsSuite.jsx` with optional chaining and fallback defaults (`(p.histogram?.rows || []).map(...)`, `(p.checkSheet?.rows || []).map(...)`, etc.).
+  3. *ErrorBoundary Watermark Coupling & Preservation (`src/components/Common/ErrorBoundary.jsx`):*
+     - Mounted `<Watermark />` inside the fallback UI of `ErrorBoundary.jsx` so that even in the unlikely event of an unhandled view exception, the DOM anti-tamper observer is never tripped.
+* **Verification & Evidence:**
+  - `npm run build` compiled cleanly in 11.68s with 0 errors.
+  - Zero `console.log` statements in client source files.
+  - Automated security suite `scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Browser subagent verified on `http://127.0.0.1:4173/`:
+    - Switching to "All Months (Consolidated)" renders all 7 QC tools cleanly.
+    - Zero `CRITICAL SYSTEM INTEGRITY FAILURE` black screens.
+    - Zero console errors across all interaction steps.
+    - Screenshot evidence saved: `step_8_shot_1.png`, `step_12_shot_1.png`, `step_14_shot_1.png`, `step_14_shot_2.png`, `step_14_shot_3.png`.

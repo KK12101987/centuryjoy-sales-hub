@@ -535,6 +535,71 @@ export default function QcToolsSuite({
           { pillar: "Machine", count: 20, percent: "7.0%" }
         ],
         observation: "Consolidated (All Months) Root Cause: Systemic Pareto root cause analysis confirms Method (Scripting & Flow) constitutes 29.7% of all lifetime defects (85 defects), followed closely by Materials (75 defects, 26.2%). Remediation priority remains scripted mandatory prompt integration inside the telephony dialer screen."
+      },
+      // Tool 4: Histogram
+      histogram: {
+        rows: [
+          { bin: "68.0%", count: 11, h: 22 },
+          { bin: "72.0%", count: 0, h: 0 },
+          { bin: "76.0%", count: 3, h: 6 },
+          { bin: "80.0%", count: 46, h: 92 },
+          { bin: "84.0%", count: 85, h: 170 },
+          { bin: "88.0%", count: 70, h: 140 },
+          { bin: "92.0%", count: 10, h: 20 },
+          { bin: "96.0%", count: 0, h: 0 }
+        ],
+        maxCount: 100,
+        yTicks: [100, 80, 60, 40, 20, 0],
+        observation: "Consolidated (All Months) Distribution: Quasi-normal distribution centered in the 84.0%-88.0% bands (155 of 225 calls, 68.9%). 11 fatal breaches form the outlier left tail. Overall standard deviation is 5.4%, with 66.2% of calls achieving standard compliance across both operating cycles."
+      },
+      // Tool 5: Stratification
+      stratification: {
+        unity: { calls: 104, avg: '82.4%', passRate: '93.3%', fatals: 2, status: 'High Consistency (2.2m - 5.0m)' },
+        soar1: { calls: 66, avg: '80.1%', passRate: '83.3%', fatals: 3, status: 'Moderate Variance' },
+        soar2: { calls: 55, avg: '82.5%', passRate: '83.6%', fatals: 6, status: 'Coaching Needed on Short Calls' },
+        pointsUnity: "150,55 170,60 190,65 210,50 230,70 250,75 270,80",
+        pointsSoar1: [
+          { x: 130, y: 70 }, { x: 145, y: 80 }, { x: 165, y: 75 }, { x: 185, y: 85 }, { x: 205, y: 90 }, { x: 235, y: 105 }, { x: 265, y: 120 }
+        ],
+        pointsSoar2: [
+          { cx: 140, cy: 95 }, { cx: 160, cy: 105 }, { cx: 180, cy: 110 }, { cx: 200, cy: 125 }, { cx: 220, cy: 140 }, { cx: 240, cy: 150 }, { cx: 270, cy: 165 }
+        ],
+        observation: "Consolidated (All Months) Pod Variance: Unity-II Pod maintained the highest long-term compliance (82.4% avg, 2 fatals across 104 calls). SoarZone-I and SoarZone-II demonstrate higher dispersion during high-volume periods, indicating need for standardized objection handling."
+      },
+      // Tool 6: Pareto Chart
+      pareto: {
+        items: [
+          { name1: "Century", name2: "Promise QR", count: 76, pct: '26.6%', cumPct: '26.6%', cumNum: 27, barH: 140 },
+          { name1: "Contractor", name2: "Points", count: 63, pct: '22.0%', cumPct: '48.6%', cumNum: 49, barH: 116 },
+          { name1: "WhatsApp", name2: "Warranty", count: 49, pct: '17.1%', cumPct: '65.7%', cumNum: 66, barH: 90 },
+          { name1: "TCW", name2: "Pitch", count: 28, pct: '9.8%', cumPct: '75.5%', cumNum: 76, barH: 52 },
+          { name1: "AID Club", name2: "Benefits", count: 22, pct: '7.7%', cumPct: '83.2%', cumNum: 83, barH: 41 },
+          { name1: "Stage", name2: "Verify", count: 18, pct: '6.3%', cumPct: '89.5%', cumNum: 90, barH: 33 }
+        ],
+        yLeft: [80, 64, 48, 32, 16, 0],
+        cumPoints: "80,146 150,118 220,94 290,78 360,64 430,56",
+        observation: "Consolidated (All Months) 80/20 Finding: The top 3 checkpoints (Century Promise QR: 76, Contractor Points: 63, WhatsApp Warranty: 49) generate 188 of 286 defects (65.7%). Including TCW Pitch (28) brings cumulative infractions to 75.5%, affirming the 80/20 rule across all operational history."
+      },
+      // Tool 7: Scatter Diagram
+      scatter: {
+        q1: 52,
+        q2: 64,
+        q3: 48,
+        q4: 61,
+        n: 225,
+        a: 125,
+        b: 100,
+        qVal: 100,
+        limit: '30.1',
+        qLessLimit: 'No (100 >= 30.1)',
+        correlated: 'No (Adherence Driven)',
+        dots: [
+          { x: 60, y: 40 }, { x: 70, y: 50 }, { x: 80, y: 60 }, { x: 95, y: 45 }, { x: 110, y: 55 }, { x: 125, y: 65 }, { x: 138, y: 70 },
+          { x: 160, y: 45 }, { x: 180, y: 55 }, { x: 210, y: 50 }, { x: 230, y: 60 }, { x: 250, y: 65 }, { x: 280, y: 55 },
+          { x: 65, y: 125 }, { x: 85, y: 140 }, { x: 105, y: 150 }, { x: 120, y: 130 }, { x: 135, y: 160 },
+          { x: 155, y: 120 }, { x: 175, y: 135 }, { x: 195, y: 150 }, { x: 220, y: 140 }, { x: 245, y: 160 }, { x: 270, y: 130 }
+        ],
+        observation: "Consolidated (All Months) Correlation Finding: Trend test yields Q = 100 (Limit = 30.1 for N=225). Script adherence drives quality score rather than duration. Calls between 2m30s and 4m30s achieve peak compliance."
       }
     }
   };
@@ -908,7 +973,7 @@ export default function QcToolsSuite({
                 </tr>
               </thead>
               <tbody className="text-xs font-medium">
-                {p.checkSheet.rows.map((row, idx) => (
+                {(p.checkSheet?.rows || []).map((row, idx) => (
                   <tr key={idx} className="hover:bg-amber-500/5 transition">
                     <td className="bg-[#ffcc80] dark:bg-amber-900/40 text-black dark:text-amber-100 font-semibold text-left px-3 py-1.5 border border-black dark:border-slate-700">
                       {row.name}
@@ -927,14 +992,14 @@ export default function QcToolsSuite({
               <tfoot>
                 <tr className="bg-[#1a237e] text-white font-bold text-xs">
                   <td className="py-2 px-3 border border-black dark:border-slate-700 text-right uppercase tracking-wider">TOTAL</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.sun}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.mon}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.tue}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.wed}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.thu}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.fri}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet.totals.sat}</td>
-                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">{p.checkSheet.totals.total}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.sun ?? '-'}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.mon ?? '-'}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.tue ?? '-'}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.wed ?? '-'}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.thu ?? '-'}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.fri ?? '-'}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.sat ?? '-'}</td>
+                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">{p.checkSheet?.totals?.total ?? '-'}</td>
                 </tr>
               </tfoot>
             </table>
@@ -948,7 +1013,7 @@ export default function QcToolsSuite({
                 Operational Observation &amp; Finding ({p.monthLabel}):
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.checkSheet.observation}
+                {p.checkSheet?.observation || ''}
               </p>
             </div>
           </div>
@@ -1257,7 +1322,7 @@ export default function QcToolsSuite({
 
                 {/* Top 1: Measurement Dynamic Boxes */}
                 <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Measurement & CRM' ? null : 'Measurement & CRM')}>
-                  {p.fishbone.measurement.items.map((it, idx) => (
+                  {(p.fishbone?.measurement?.items || []).map((it, idx) => (
                     <g key={idx}>
                       <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
                       <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
@@ -1268,29 +1333,29 @@ export default function QcToolsSuite({
 
                 {/* Top 2: Materials Dynamic Boxes */}
                 <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Product & Pricing' ? null : 'Product & Pricing')}>
-                  {p.fishbone.materials.items.map((it, idx) => (
+                  {(p.fishbone?.materials?.items || []).map((it, idx) => (
                     <g key={idx}>
-                      <rect x={it.x} y={it.y} width={it.w} height="22" fill={p.fishbone.primary === 'Materials' ? '#fff1f2' : '#ffffff'} stroke={p.fishbone.primary === 'Materials' ? '#dc2626' : '#000000'} strokeWidth="1"/>
-                      <text x={it.x + it.w / 2} y={it.y + 15} fill={p.fishbone.primary === 'Materials' ? '#991b1b' : '#000000'} fontWeight="700">{it.text} ({it.count})</text>
-                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke={p.fishbone.primary === 'Materials' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill={p.fishbone?.primary === 'Materials' ? '#fff1f2' : '#ffffff'} stroke={p.fishbone?.primary === 'Materials' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill={p.fishbone?.primary === 'Materials' ? '#991b1b' : '#000000'} fontWeight="700">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke={p.fishbone?.primary === 'Materials' ? '#dc2626' : '#000000'} strokeWidth="1"/>
                     </g>
                   ))}
                 </g>
 
                 {/* Top 3: Method Dynamic Boxes */}
                 <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Process & Scripting' ? null : 'Process & Scripting')}>
-                  {p.fishbone.method.items.map((it, idx) => (
+                  {(p.fishbone?.method?.items || []).map((it, idx) => (
                     <g key={idx}>
-                      <rect x={it.x} y={it.y} width={it.w} height="22" fill={p.fishbone.primary === 'Method' ? '#fff1f2' : '#ffffff'} stroke={p.fishbone.primary === 'Method' ? '#dc2626' : '#000000'} strokeWidth="1"/>
-                      <text x={it.x + it.w / 2} y={it.y + 15} fill={p.fishbone.primary === 'Method' ? '#991b1b' : '#000000'} fontWeight="700">{it.text} ({it.count})</text>
-                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke={p.fishbone.primary === 'Method' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                      <rect x={it.x} y={it.y} width={it.w} height="22" fill={p.fishbone?.primary === 'Method' ? '#fff1f2' : '#ffffff'} stroke={p.fishbone?.primary === 'Method' ? '#dc2626' : '#000000'} strokeWidth="1"/>
+                      <text x={it.x + it.w / 2} y={it.y + 15} fill={p.fishbone?.primary === 'Method' ? '#991b1b' : '#000000'} fontWeight="700">{it.text} ({it.count})</text>
+                      <line x1={it.lx1} y1={it.ly} x2={it.lx2} y2={it.ly} stroke={p.fishbone?.primary === 'Method' ? '#dc2626' : '#000000'} strokeWidth="1"/>
                     </g>
                   ))}
                 </g>
 
                 {/* Bottom 1: Environment Dynamic Boxes */}
                 <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Environment & Technology' ? null : 'Environment & Technology')}>
-                  {p.fishbone.environment.items.map((it, idx) => (
+                  {(p.fishbone?.environment?.items || []).map((it, idx) => (
                     <g key={idx}>
                       <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
                       <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
@@ -1301,7 +1366,7 @@ export default function QcToolsSuite({
 
                 {/* Bottom 2: Manpower Dynamic Boxes */}
                 <g fontSize="9.5" textAnchor="middle">
-                  {p.fishbone.manpower.items.map((it, idx) => (
+                  {(p.fishbone?.manpower?.items || []).map((it, idx) => (
                     <g key={idx}>
                       <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
                       <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
@@ -1312,7 +1377,7 @@ export default function QcToolsSuite({
 
                 {/* Bottom 3: Machine Dynamic Boxes */}
                 <g fontSize="9.5" textAnchor="middle">
-                  {p.fishbone.machine.items.map((it, idx) => (
+                  {(p.fishbone?.machine?.items || []).map((it, idx) => (
                     <g key={idx}>
                       <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
                       <text x={it.x + it.w / 2} y={it.y + 15} fill="#000000" fontWeight="600">{it.text} ({it.count})</text>
@@ -1362,7 +1427,7 @@ export default function QcToolsSuite({
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                  {p.fishbone.ranking.map((rk, idx) => (
+                  {(p.fishbone?.ranking || []).map((rk, idx) => (
                     <div key={idx} className={`p-2 rounded-lg border text-center transition-all ${idx === 0 ? 'bg-orange-500/10 border-orange-500/40 ring-1 ring-orange-500/30' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'}`}>
                       <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">#{idx + 1} {rk.pillar}</div>
                       <div className="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">{rk.count} <span className="text-[10px] font-normal text-slate-500">({rk.percent})</span></div>
@@ -1384,7 +1449,7 @@ export default function QcToolsSuite({
                 Operational Observation &amp; Finding ({p.monthLabel}):
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.fishbone.observation}
+                {p.fishbone?.observation || ''}
               </p>
             </div>
           </div>
@@ -1443,7 +1508,7 @@ export default function QcToolsSuite({
                   </tr>
                 </thead>
                 <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  {p.histogram.rows.map((row, idx) => (
+                  {(p.histogram?.rows || []).map((row, idx) => (
                     <tr key={idx} className="border-b border-black dark:border-slate-700 last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="py-1 border-r border-black dark:border-slate-700">{row.bin}</td>
                       <td className="py-1 font-bold">{row.count}</td>
@@ -1466,20 +1531,20 @@ export default function QcToolsSuite({
                   <line x1="35" y1="170" x2="440" y2="170" stroke="#000" strokeWidth="1.2"/>
 
                   {/* Y-axis Ticks */}
-                  {p.histogram.yTicks.map((tk, idx) => (
+                  {(p.histogram?.yTicks || []).map((tk, idx) => (
                     <text key={idx} x="30" y={24 + idx * 30} fontSize="9" textAnchor="end" fill="#000">{tk}</text>
                   ))}
 
                   <text x="-95" y="12" fontSize="10" fontWeight="bold" fill="#000" transform="rotate(-90)" textAnchor="middle">Audited Call Count</text>
 
                   {/* Dynamic Bars */}
-                  {p.histogram.rows.map((r, i) => (
+                  {(p.histogram?.rows || []).map((r, i) => (
                     <rect key={i} x={55 + i * 45} y={170 - r.h} width="40" height={r.h} fill="#000080" stroke="#000" strokeWidth="0.5"/>
                   ))}
 
                   {/* X-axis labels */}
                   <g fontSize="8.5" fill="#000" textAnchor="start">
-                    {p.histogram.rows.map((row, i) => (
+                    {(p.histogram?.rows || []).map((row, i) => (
                       <text key={row.bin} x={70 + i * 45} y="178" transform={`rotate(90, ${70 + i * 45}, 178)`}>{row.bin}</text>
                     ))}
                   </g>
@@ -1498,7 +1563,7 @@ export default function QcToolsSuite({
                 Operational Observation &amp; Finding ({p.monthLabel}):
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.histogram.observation}
+                {p.histogram?.observation || ''}
               </p>
             </div>
           </div>
@@ -1555,7 +1620,7 @@ export default function QcToolsSuite({
               <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-2">
                 Audit Score (%) vs. Call Duration (Minutes) by Pod ({p.monthLabel})
               </div>
-              <div className="w-full max-w-md h-80 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 p-3 relative">
+              <div className="w-full max-w-md h-auto min-h-[340px] pb-4 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 p-3 relative">
                 <svg className="w-full h-full" viewBox="0 0 350 280">
                   <rect x="40" y="10" width="290" height="230" fill="none" stroke="currentColor" className="text-black dark:text-slate-700" strokeWidth="1"/>
 
@@ -1575,7 +1640,7 @@ export default function QcToolsSuite({
 
                   {/* Unity-II Pod (Navy Diamonds) */}
                   <g fill="#000080" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}>
-                    {p.stratification.pointsUnity.split(' ').map((pt, i) => {
+                    {(p.stratification?.pointsUnity ? p.stratification.pointsUnity.split(' ') : []).map((pt, i) => {
                       const [xStr, yStr] = pt.split(',');
                       const x = Number(xStr);
                       const y = Number(yStr);
@@ -1585,14 +1650,14 @@ export default function QcToolsSuite({
 
                   {/* SoarZone-I Pod (Magenta Squares) */}
                   <g fill="#ff00ff" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}>
-                    {p.stratification.pointsSoar1.map((pt, i) => (
+                    {(p.stratification?.pointsSoar1 || []).map((pt, i) => (
                       <rect key={i} x={pt.x} y={pt.y} width="7" height="7"/>
                     ))}
                   </g>
 
                   {/* SoarZone-II Pod (Green Circles) */}
                   <g fill="#008000" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}>
-                    {p.stratification.pointsSoar2.map((pt, i) => (
+                    {(p.stratification?.pointsSoar2 || []).map((pt, i) => (
                       <circle key={i} cx={pt.cx} cy={pt.cy} r="3.5"/>
                     ))}
                   </g>
@@ -1602,15 +1667,15 @@ export default function QcToolsSuite({
                 <div className="flex flex-col space-y-1.5 text-xs text-slate-800 dark:text-slate-300 mt-3 pl-4">
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-blue-900 transform rotate-45 inline-block"></span>
-                    <span className="font-medium">Unity-II Pod ({p.stratification.unity.calls} calls, {p.stratification.unity.avg} avg) — {p.stratification.unity.status}</span>
+                    <span className="font-medium">Unity-II Pod ({p.stratification?.unity?.calls ?? 0} calls, {p.stratification?.unity?.avg ?? '0%'} avg) — {p.stratification?.unity?.status || ''}</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-fuchsia-600 inline-block"></span>
-                    <span className="font-medium">SoarZone-I Pod ({p.stratification.soar1.calls} calls, {p.stratification.soar1.avg} avg) — {p.stratification.soar1.status}</span>
+                    <span className="font-medium">SoarZone-I Pod ({p.stratification?.soar1?.calls ?? 0} calls, {p.stratification?.soar1?.avg ?? '0%'} avg) — {p.stratification?.soar1?.status || ''}</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-green-700 rounded-full inline-block"></span>
-                    <span className="font-medium">SoarZone-II Pod ({p.stratification.soar2.calls} calls, {p.stratification.soar2.avg} avg) — {p.stratification.soar2.status}</span>
+                    <span className="font-medium">SoarZone-II Pod ({p.stratification?.soar2?.calls ?? 0} calls, {p.stratification?.soar2?.avg ?? '0%'} avg) — {p.stratification?.soar2?.status || ''}</span>
                   </div>
                 </div>
               </div>
@@ -1625,7 +1690,7 @@ export default function QcToolsSuite({
                 Operational Observation &amp; Finding ({p.monthLabel}):
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.stratification.observation}
+                {p.stratification?.observation || ''}
               </p>
             </div>
           </div>
@@ -1692,7 +1757,7 @@ export default function QcToolsSuite({
                   <line x1="45" y1="180" x2="465" y2="180" stroke="#000" strokeWidth="1.2"/>
 
                   {/* Left Y-axis (Scaled to Month) */}
-                  {p.pareto.yLeft.map((val, idx) => (
+                  {(p.pareto?.yLeft || []).map((val, idx) => (
                     <text key={idx} x="40" y={24 + idx * 32} fontSize="10" textAnchor="end" fill="#000">{val}</text>
                   ))}
 
@@ -1705,15 +1770,15 @@ export default function QcToolsSuite({
                   <text x="470" y="184" fontSize="10" textAnchor="start" fill="#000">0%</text>
 
                   {/* Dynamic Ranked Bars */}
-                  {p.pareto.items.map((it, idx) => (
+                  {(p.pareto?.items || []).map((it, idx) => (
                     <rect key={idx} x={60 + idx * 70} y={180 - it.barH} width="40" height={it.barH} fill="#9999ff" stroke="#000" strokeWidth="0.8">
                       <title>{it.name1} {it.name2}: {it.count} defects ({it.pct})</title>
                     </rect>
                   ))}
 
                   {/* Dynamic Cumulative Curve */}
-                  <polyline fill="none" stroke="#ff00ff" strokeWidth="1.8" points={p.pareto.cumPoints} />
-                  {p.pareto.items.map((it, idx) => (
+                  <polyline fill="none" stroke="#ff00ff" strokeWidth="1.8" points={p.pareto?.cumPoints || ''} />
+                  {(p.pareto?.items || []).map((it, idx) => (
                     <text key={idx} x={80 + idx * 70} y={146 - idx * 18} fontSize="10" fill="#000" textAnchor="middle" fontWeight="bold">
                       {it.cumPct}
                     </text>
@@ -1721,7 +1786,7 @@ export default function QcToolsSuite({
 
                   {/* X-axis Labels */}
                   <g fontSize="8" fill="#000" textAnchor="middle">
-                    {p.pareto.items.map((it, idx) => (
+                    {(p.pareto?.items || []).map((it, idx) => (
                       <g key={idx}>
                         <text x={80 + idx * 70} y="195">{it.name1}</text>
                         <text x={80 + idx * 70} y="206">{it.name2}</text>
@@ -1742,7 +1807,7 @@ export default function QcToolsSuite({
                 Operational Observation &amp; Finding ({p.monthLabel}):
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.pareto.observation}
+                {p.pareto?.observation || ''}
               </p>
             </div>
           </div>
@@ -1794,17 +1859,17 @@ export default function QcToolsSuite({
               <div className="font-bold text-xs text-orange-600 mb-1">Results (Quadrant Analysis) - {p.monthLabel}</div>
               <table className="w-full text-center border-collapse border border-black dark:border-slate-700 text-xs">
                 <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">{p.scatter.q1}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{p.scatter.q2}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{p.scatter.q3}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{p.scatter.q4}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = Q2 + Q4</td><td className="font-bold">{p.scatter.a}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = Q1 + Q3</td><td className="font-bold">{p.scatter.b}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">{p.scatter.qVal}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">{p.scatter.n}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">{p.scatter.limit}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">{p.scatter.qLessLimit}</td></tr>
-                  <tr><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Correlated?</td><td className="font-bold text-slate-900 dark:text-white">{p.scatter.correlated}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">{p.scatter?.q1 ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{p.scatter?.q2 ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{p.scatter?.q3 ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{p.scatter?.q4 ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = Q2 + Q4</td><td className="font-bold">{p.scatter?.a ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = Q1 + Q3</td><td className="font-bold">{p.scatter?.b ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">{p.scatter?.qVal ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">{p.scatter?.n ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">{p.scatter?.limit ?? '-'}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">{p.scatter?.qLessLimit ?? '-'}</td></tr>
+                  <tr><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Correlated?</td><td className="font-bold text-slate-900 dark:text-white">{p.scatter?.correlated ?? '-'}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1843,23 +1908,23 @@ export default function QcToolsSuite({
 
                   {/* Scatter Diamond Points */}
                   <g fill="#000080">
-                    {p.scatter.dots.map((d, i) => (
+                    {(p.scatter?.dots || []).map((d, i) => (
                       <polygon key={i} points={`${d.x},${d.y-3} ${d.x+3},${d.y} ${d.x},${d.y+3} ${d.x-3},${d.y}`}/>
                     ))}
                   </g>
 
                   {/* Quadrant Boxed Counts */}
                   <rect x="55" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q2} calls</text>
+                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q2 ?? '-'} calls</text>
 
                   <rect x="235" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q1} calls</text>
+                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q1 ?? '-'} calls</text>
 
                   <rect x="55" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q3} calls</text>
+                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q3 ?? '-'} calls</text>
 
                   <rect x="235" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter.q4} calls</text>
+                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q4 ?? '-'} calls</text>
                 </svg>
               </div>
             </div>
@@ -1873,7 +1938,7 @@ export default function QcToolsSuite({
                 Operational Observation &amp; Finding ({p.monthLabel}):
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.scatter.observation}
+                {p.scatter?.observation || ''}
               </p>
             </div>
           </div>

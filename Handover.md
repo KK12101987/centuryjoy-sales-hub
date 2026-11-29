@@ -1138,3 +1138,24 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
 - **Verification:**
   - Automated security suite `scripts/testSecurityHardening.cjs` passed 13/13 tests.
   - Production build compiled in 33.29s with 0 errors.
+
+
+---
+
+## 66. Complete Consolidated QC Profile, ErrorBoundary Watermark Preservation & Elimination of "All Months" Crash
+- **User Issue:**
+  - When selecting "All Months (Consolidated)", the screen turned black with `⚠️ CRITICAL SYSTEM INTEGRITY FAILURE: A fatal security violation has been detected: The mandatory author watermark has been removed, hidden, or altered (Watermark removed from DOM tree)`.
+- **Root Cause:**
+  - `profiles['all']` in `src/components/QaDashboard/QcToolsSuite.jsx` was missing datasets for tools 4-7 (`histogram`, `stratification`, `pareto`, `scatter`). Tool 4 threw `TypeError: Cannot read properties of undefined (reading 'rows')`.
+  - The uncaught exception was caught by `ErrorBoundary.jsx`, replacing `#root` with a fallback UI and unmounting `<Watermark />`. The active `MutationObserver` detected the watermark removal and triggered catastrophic integrity failure.
+- **Resolution:**
+  1. *Complete Calibrated Datasets for All Months (`QcToolsSuite.jsx`):* Added calibrated datasets for Histogram (225 audits across score bins), Stratification (Unity-II 104 calls, SoarZone-I 66 calls, SoarZone-II 55 calls), Pareto (286 total defects, top: 76 QR defects, 63 Points), and Scatter ($N=225$, $Q=100$, Limit 30.1).
+  2. *Defensive Optional Chaining (`QcToolsSuite.jsx`):* Wrapped all `.rows`, `.items`, `.dots`, and `.ranking` array maps with optional chaining and fallback defaults.
+  3. *ErrorBoundary Watermark Mounting (`ErrorBoundary.jsx`):* Mounted `<Watermark />` inside the fallback UI to guarantee the author watermark is never unmounted during view exceptions.
+- **Verification:**
+  - Clean production build (`npm run build` in 11.68s, 0 errors).
+  - 0 `console.log` statements in client source files.
+  - Automated security suite `scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Live browser subagent verified on `http://127.0.0.1:4173/`:
+    - Switching to "All Months (Consolidated)" renders all 7 QC tools cleanly.
+    - 0 integrity panic screens, 0 console errors.
