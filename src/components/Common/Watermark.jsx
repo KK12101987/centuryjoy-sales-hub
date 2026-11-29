@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
-import { WATERMARK_ID, WATERMARK_TEXT, verifyWatermarkIntegrity } from '../../utils/integrity';
+import { WATERMARK_ID, WATERMARK_TEXT, verifyWatermarkIntegrity, markWatermarkMounted } from '../../utils/integrity';
 
 export default function Watermark() {
   useEffect(() => {
     // Initial verification on mount
+    markWatermarkMounted();
     verifyWatermarkIntegrity();
   }, []);
 

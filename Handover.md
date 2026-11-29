@@ -1087,3 +1087,38 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
      - Successful ingestions in L2, Telephony, QA, and Dialer immediately call ecordUploadEvent, automatically prepending the entry to uploadHistory and updating localStorage.
   5. *Live Verification & Evidence Captured:*
      - developer_edit_mode_dialog.png
+
+---
+
+## 63. Dynamic Statistical Process Control (SPC) Subgroup Sizing Engine (Implemented & Live Verified)
+- **Developer Request:**
+  - In Control Charts: Call Compliance Stability under Instructions, selecting Subgroup Size was not updating the charts.
+- **Implementation & Structure:**
+  1. *Dynamic Subgroup Batching (`src/components/QaDashboard/QcToolsSuite.jsx`):*
+     - Created `computedControlChart` `useMemo` dynamically partitioning raw scores into rational batches $K = \lfloor N / n \rfloor$ for $n \in \{1, 2, 3, 4, 5, 6\}$.
+     - Calculated dynamic control limits using industry standard SPC constants ($A_2$, $D_4$).
+     - Recomputed X-axis ticks, SVG polylines, colored point markers, and dynamic operational observations.
+  2. *Live Verification & Evidence Captured:*
+     - `subgroup_size_one_verified.png`
+     - `subgroup_size_two_verified.png`
+     - `subgroup_size_three_verified.png`
+     - `subgroup_size_six_verified.png`
+
+---
+
+## 64. Month Dropdown Synchronization Across L2 Approvals & RM Telephony (Implemented & Live Verified)
+- **Developer Context:**
+  - Verified multi-module reactivity across L2 Financial Reconciliation and RM Telephony when switching months (October 2026, November 2026, Consolidated).
+- **Implementation & Structure:**
+  1. *Watermark Checksum Hydration (`src/utils/integrity.js` & `src/context/DataContext.jsx`):*
+     - Fixed race condition where `getWatermarkChecksumMultiplier()` evaluated to 0 during initial hydration before DOM mount.
+     - Added `markWatermarkMounted()` lifecycle hook and `domReady` dependency in `DataContext.jsx`.
+  2. *Dynamic Daily Velocity Heading (`src/components/L2Dashboard/AnalyticsCharts.jsx`):*
+     - Bound heading to `activeDatasetMeta?.label`, rendering "November 2026 Daily L2 Approval Velocity & Cadence" for November.
+  3. *Dynamic Telephony Date Calculation (`src/components/RMProductivity/RMProductivity.jsx`):*
+     - Replaced hardcoded date with dynamic `latestTelephonyDateFormatted` derived from `availableDates` (`21/11/2026` for November, `31/10/2026` for October).
+  4. *Live Verification & Evidence Captured:*
+     - `l2_november_2026_fixed.png`
+     - `rm_telephony_november_2026_verified.png`
+     - `l2_october_2026_verified.png`
+     - `rm_telephony_october_2026_verified.png`

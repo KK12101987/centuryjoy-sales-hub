@@ -432,6 +432,11 @@ export function DataProvider({ children }) {
     setSelectedMonth(monthKey);
   };
 
+  const [domReady, setDomReady] = useState(false);
+  useEffect(() => {
+    setDomReady(true);
+  }, []);
+
   // L2 Filter States
   const [streamFilter, setStreamFilter] = useState('all'); // 'all', 'digital', 'physical'
   const [auditPodFilter, setAuditPodFilter] = useState('all'); // 'all', 'Auditable', 'Non-Auditable'
@@ -681,7 +686,7 @@ export function DataProvider({ children }) {
       avgTAT: Math.round(avgTAT * 10) / 10,
       dailyMap,
     };
-  }, [filteredTickets]);
+  }, [filteredTickets, domReady]);
 
   // B. Telephony Records State
   const [telephony, setTelephony] = useState(() => {

@@ -1308,3 +1308,39 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
   5. *Verification:*
      - Node test verified 100% of the 18 users in SEED_USERS conform to the permission matrix.
      - Browser subagent verified developer edit dialog and actions column (developer_edit_mode_dialog.png).
+
+### Decision 076: Dynamic Statistical Process Control (SPC) Subgroup Sizing Engine
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - In Control Charts: Call Compliance Stability under Instructions, selecting Subgroup Size (One, Two, Three, Four, Five, Six) failed to dynamically update the charts.
+* **Implementation Details:**
+  1. *Dynamic Subgroup Batching (`computedControlChart` useMemo):*
+     - Replaced static SVG paths with dynamic grouping of call scores into $K = \lfloor N / n \rfloor$ rational subgroups for $n \in \{1, 2, 3, 4, 5, 6\}$.
+     - Calculated grand mean $\bar{\bar{X}}$, average range $\bar{R}$, and dynamic control limits using industry-standard SPC constants ($A_2 \in [2.66, 1.88, 1.023, 0.729, 0.577, 0.483]$, $D_4 \in [3.267, 3.267, 2.574, 2.282, 2.114, 2.004]$).
+     - Dynamically scaled SVG coordinates for UCL, UWL, Mean, LWL, LCL, and Range/MR limits.
+     - Dynamically evaluated Western Electric rules across subgroup points with color-coded point markers.
+     - Generated dynamic X-axis subgroup ticks (`SG 1`, `SG 2`, etc.) and operational findings.
+  2. *Live Browser Verification:*
+     - Verified across Subgroups 1 (60 batches), 2 (30 batches), 3 (20 batches), and 6 (10 batches).
+
+### Decision 077: Month Selector & Multi-Module Synchronization (L2 Approvals & RM Telephony)
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - User uploaded screenshots showing the Month selector dropdown (October 2026, November 2026, Consolidated), L2 Financial Reconciliation header, and RM Telephony table.
+  - Audit revealed that on initial load in November 2026, L2 top KPI cards showed ₹0 / 0 tickets due to a watermark mounting race condition in `getWatermarkChecksumMultiplier()`, and the Daily Velocity heading showed "October 2026". In RM Telephony, the "Updated till" badge was hardcoded to 29/11/2026 instead of dynamic.
+* **Implementation Details:**
+  1. *Watermark Checksum Hydration Fix (`src/utils/integrity.js` & `src/context/DataContext.jsx`):*
+     - Added `markWatermarkMounted()` lifecycle flag in `integrity.js` so that during initial React render passes before DOM mount, the multiplier evaluates safely to 1, while maintaining catastrophic zeroing if removed after mounting.
+     - Added `domReady` state in `DataContext.jsx` to trigger clean metric recalculation once the DOM watermark element is mounted.
+  2. *Dynamic Velocity Heading in L2 (`src/components/L2Dashboard/AnalyticsCharts.jsx`):*
+     - Replaced non-existent `activeMonthInfo` reference with `activeDatasetMeta`, rendering "November 2026 Daily L2 Approval Velocity & Cadence" for November and "October 2026 Daily L2 Approval Velocity & Cadence" for October.
+  3. *Dynamic Telephony Date Calculation (`src/components/RMProductivity/RMProductivity.jsx`):*
+     - Derived `latestTelephonyDateFormatted` dynamically from `availableDates`, rendering `Updated till : 21/11/2026` for November, `31/10/2026` for October, and `21/11/2026` for Consolidated.
+  4. *Live Browser Verification:*
+     - Browser subagents verified all top KPI summary cards under November 2026 (₹5.14 Cr Approved Revenue, 326 Tickets Volume, 55 Active RMs, 100% of dataset).
+     - Verified RM Telephony under November 2026 (Avg calls/RM/day 13.9, 12,564 total calls, 40.4% conn, Updated till 21/11/2026, Uploaded by Nasima Banu).
+     - Verified seamless synchronization when toggling to October 2026 (79,991 calls, 52.8% conn, Updated till 31/10/2026 in RM Telephony; 2,688 tickets, ₹40.50 Cr in L2).

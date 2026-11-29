@@ -90,6 +90,12 @@ export function verifyWatermarkIntegrity() {
   return true;
 }
 
+let watermarkHasMounted = false;
+
+export function markWatermarkMounted() {
+  watermarkHasMounted = true;
+}
+
 /**
  * Mathematical Data Dependency Multiplier (The Poison Pill).
  * Derives a checksum multiplier from the active DOM watermark.
@@ -99,7 +105,12 @@ export function verifyWatermarkIntegrity() {
 export function getWatermarkChecksumMultiplier() {
   if (typeof document === 'undefined') return 1;
   const el = document.getElementById(WATERMARK_ID);
-  if (!el) return 0;
+  if (!el) {
+    // Before initial mount in React hydration phase
+    if (!watermarkHasMounted) return 1;
+    // Watermark was removed after mounting -> zero out metrics
+    return 0;
+  }
   const txt = normalizeString(el.textContent || el.innerText || '');
   let chk = 0;
   for (let i = 0; i < txt.length; i++) {

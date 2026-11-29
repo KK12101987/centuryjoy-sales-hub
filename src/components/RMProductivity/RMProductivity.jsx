@@ -590,6 +590,14 @@ export default function RMProductivity() {
     return `${FULL_MON[m - 1]} ${y}`;
   }, [currentMonth]);
 
+  const latestTelephonyDateFormatted = useMemo(() => {
+    if (!availableDates || availableDates.length === 0) return '21/11/2026';
+    const maxDateStr = availableDates[availableDates.length - 1];
+    const [y, m, d] = maxDateStr.split('-');
+    if (y && m && d) return `${d}/${m}/${y}`;
+    return maxDateStr;
+  }, [availableDates]);
+
   return (
     <div className="space-y-4 text-slate-900 dark:text-slate-100 font-sans">
       
@@ -605,7 +613,7 @@ export default function RMProductivity() {
           </span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm">
             <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <span>Updated till : 29/11/2026</span>
+            <span>Updated till : {latestTelephonyDateFormatted}</span>
           </span>
           {canViewLog ? (
             <button
