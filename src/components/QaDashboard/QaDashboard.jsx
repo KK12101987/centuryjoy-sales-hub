@@ -902,14 +902,15 @@ export default function QaDashboard() {
             {/* Segmented Pill Selector */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
               {[
-                { id: "all", label: "All 7 Tools (Overview)", icon: "📊" },
+                { id: "all", label: "Overview (All Tools + ACPT)", icon: "📊" },
                 { id: "checksheet", label: "1. Check Sheet", icon: "📋" },
                 { id: "control", label: "2. Control Chart", icon: "📈" },
                 { id: "fishbone", label: "3. Cause & Effect", icon: "🐟" },
                 { id: "histogram", label: "4. Histogram", icon: "📶" },
                 { id: "stratification", label: "5. Stratification", icon: "🏛️" },
                 { id: "pareto", label: "6. Pareto Chart", icon: "📉" },
-                { id: "scatter", label: "7. Scatter Diagram", icon: "⚬" }
+                { id: "scatter", label: "7. Scatter Diagram", icon: "⚬" },
+                { id: "acpt", label: "8. ACPT Analysis", icon: "🎯" }
               ].map((tool) => {
                 const isActive = selectedQcTool === tool.id;
                 return (

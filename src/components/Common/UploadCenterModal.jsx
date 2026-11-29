@@ -477,37 +477,79 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         }
 
         const parsedAudits = rawData.map((row, idx) => {
-          const rm = row['Name'] || row['RM Name'] || row['Agent Name'] || 'Agent';
+          // 1. Resilient Agent / RM Name extraction
+          const rm = row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || 'Agent';
           const matchedRM = (rmDirectory || []).find((r) => (r.rm_name || '').toLowerCase() === String(rm).toLowerCase());
           
+          // 2. Resilient Overall Score & Percentage extraction (handles "82.5%", "85", 85)
+          const rawScoreVal = row['Total Score'] ?? row['Score'] ?? row['Overall Score'] ?? row['Percentage'] ?? row['%age'] ?? row['Marks'] ?? row['Quality Score'] ?? row['Call Score'] ?? row['% Score'] ?? 80;
+          let parsedScore = typeof rawScoreVal === 'string' ? parseFloat(rawScoreVal.replace('%', '').trim()) : Number(rawScoreVal);
+          if (isNaN(parsedScore)) parsedScore = 80;
+          parsedScore = Math.min(100, Math.max(0, parsedScore));
+
+          // 3. Resilient Date & Duration extraction
+          const rawCallDate = row['Call Date'] || row['Date'] || row['Evaluation Date'] || row['Audit Date'] || new Date().toISOString().split('T')[0];
+          const rawAuditDate = row['Audit Date'] || row['Date'] || rawCallDate;
+          const rawDuration = String(row['Call Duration'] || row['Duration'] || row['Talk Time'] || row['Length'] || '00:03:00');
+
+          // 4. Resilient Remarks & Feedback extraction
+          const remarks = row['Audit Observation'] || row['Remarks'] || row['Feedback'] || row['Comments'] || row['QA Feedback'] || row['Observation'] || row['Coaching Notes'] || 'Historical call audit evaluation (legacy flat spreadsheet format).';
+
+          // 5. Fatal / Zero-override status
+          const fatalField = String(row['Fatal'] || row['Fatal Flaw'] || row['Zero Override'] || row['Status'] || '').toLowerCase();
+          const isFatal = fatalField.includes('fatal') || fatalField.includes('yes') || fatalField.includes('fail') || parsedScore === 0;
+
+          // 6. Check if granular sub-sections exist or if it's a flat report
+          const hasSubSections = Boolean(row['Introduction'] || row['Project Registration'] || row['Softskill']);
+          const scaleFactor = parsedScore / 100;
+
+          // Proportional allocation: if sub-sections are absent, scale 10 pts proportionally
+          const scores = hasSubSections ? {
+            Introduction: Number(row['Introduction'] || 10),
+            'Project Registration': Number(row['Project Registration'] || 10),
+            'Product & Pricing requirement': Number(row['Product & Pricing requirement'] || 10),
+            'Product FeedBack': Number(row['Product FeedBack'] || 10),
+            'Cross & Upsell of product': Number(row['Cross & Upsell of product'] || 10),
+            'Marketing Benefit': Number(row['Marketing Benefit'] || 10),
+            Redemption: Number(row['Redemption'] || 10),
+            'Call Closure': Number(row['Call Closure'] || 10),
+            'GTM Adherence': Number(row['GTM Adherence'] || 10),
+            'CRM Update': Number(row['CRM Update'] || 10),
+            Softskill: Number(row['Softskill'] || 10),
+          } : {
+            Introduction: Math.round(10 * scaleFactor),
+            'Project Registration': Math.round(10 * scaleFactor),
+            'Product & Pricing requirement': Math.round(10 * scaleFactor),
+            'Product FeedBack': Math.round(10 * scaleFactor),
+            'Cross & Upsell of product': Math.round(10 * scaleFactor),
+            'Marketing Benefit': Math.round(10 * scaleFactor),
+            Redemption: Math.round(10 * scaleFactor),
+            'Call Closure': Math.round(10 * scaleFactor),
+            'GTM Adherence': Math.round(10 * scaleFactor),
+            'CRM Update': Math.round(10 * scaleFactor),
+            Softskill: Math.round(10 * scaleFactor),
+          };
+
           return {
             id: `audit-up-${Date.now()}-${idx}`,
-            audit_id: row['Sl.'] || `AUD-${idx + 100}`,
+            audit_id: row['Sl.'] || row['Sl No'] || row['Audit ID'] || row['Call ID'] || `AUD-${idx + 100}`,
             rm_name: rm,
-            captain_name: matchedRM?.captain_name || row['Captain'] || 'Direct Team',
+            captain_name: matchedRM?.captain_name || row['Captain'] || row['Team Leader'] || 'Direct Team',
             manager_name: matchedRM?.manager_name || row['Manager'] || 'Surajit Laha',
-            mobile_number: String(row['Mobile Number'] || row['Phone Number'] || row['Customer Phone'] || ''),
-            call_duration: String(row['Call Duration'] || '00:03:00'),
-            call_date: row['Call Date'] || new Date().toISOString().split('T')[0],
-            audit_date: row['Audit Date'] || new Date().toISOString().split('T')[0],
+            mobile_number: String(row['Mobile Number'] || row['Phone Number'] || row['Customer Phone'] || row['Mobile'] || ''),
+            call_duration: rawDuration,
+            call_date: rawCallDate,
+            audit_date: rawAuditDate,
             franchise: row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata',
-            auditor_name: row['Auditor'] || 'QA Team',
-            total_score: Number(row['Total Score'] || row['Score'] || 80),
-            percentage: Number(row['%age'] || row['Percentage'] || 80),
-            observations: row['Audit Observation'] || row['Remarks'] || 'Audit record imported from historical spreadsheet.',
-            scores: {
-              Introduction: Number(row['Introduction'] || 10),
-              'Project Registration': Number(row['Project Registration'] || 10),
-              'Product & Pricing requirement': Number(row['Product & Pricing requirement'] || 10),
-              'Product FeedBack': Number(row['Product FeedBack'] || 10),
-              'Cross & Upsell of product': Number(row['Cross & Upsell of product'] || 10),
-              'Marketing Benefit': Number(row['Marketing Benefit'] || 10),
-              Redemption: Number(row['Redemption'] || 10),
-              'Call Closure': Number(row['Call Closure'] || 10),
-              'GTM Adherence': Number(row['GTM Adherence'] || 10),
-              'CRM Update': Number(row['CRM Update'] || 10),
-              Softskill: Number(row['Softskill'] || 10),
-            }
+            auditor_name: row['Auditor'] || row['Auditor Name'] || 'QA Team',
+            total_score: parsedScore,
+            percentage: parsedScore,
+            overall_score: parsedScore,
+            is_fatal: isFatal,
+            is_legacy_audit: !hasSubSections,
+            legacy_note: !hasSubSections ? 'Flat score sheet (sub-parameters proportionally imputed)' : null,
+            observations: remarks,
+            scores
           };
         });
 

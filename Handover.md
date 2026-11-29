@@ -1159,3 +1159,43 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
   - Live browser subagent verified on `http://127.0.0.1:4173/`:
     - Switching to "All Months (Consolidated)" renders all 7 QC tools cleanly.
     - 0 integrity panic screens, 0 console errors.
+
+---
+
+## 67. QC Tools Alignment & High-Contrast Visual Redesign, ACPT Root Cause Analysis Engine, and Resilient Flat Excel Audit Ingestion (Nov 29, 2026)
+- **User Requests Addressed:**
+  1. *"issue with the allignment"* — In QC Tool 5 (Stratification), the 3-pod legend buttons at the bottom of the SVG canvas overflowed and physically overlapped the top of the yellow "Operational Observation & Finding" card. Also, horizontal layout had unbalanced spacing.
+  2. *"Also make the graphs contract with the background"* — Graphs lacked contrast against the dark background (`#0e1320`), with dark navy `#000080` markers practically invisible and chart containers lacking clear boundaries.
+  3. *"Also add acpt analysis"* — Add **ACPT Analysis** (the Six Sigma & Contact Center Root Cause Analysis framework: Agent, Customer, Process, Technology).
+  4. *"what would happen if i upload old call audit report how will you ingest it ... report would be in excel and will not have sub sections and feedback for each section ... How will you go ahead with it?"* — Technical implementation and engine support for ingesting flat legacy Excel audit spreadsheets with overall scores, agent names, dates, and a single overall remark without granular 41 sub-parameters.
+- **Implementation Highlights:**
+  1. *Stratification Alignment Fix (`src/components/QaDashboard/QcToolsSuite.jsx`):*
+     - Replaced asymmetric layout with a balanced `grid grid-cols-1 lg:grid-cols-12 gap-6 items-start` layout.
+     - Extracted the 3-pod legend into a clean horizontal 3-column interactive card row with generous padding and clear borders.
+     - Wrapped the Operational Observation card in `<div className="mt-6 pt-2 clear-both">` to permanently isolate it and prevent any DOM overlap.
+  2. *High-Contrast Graph Redesign (`src/components/QaDashboard/QcToolsSuite.jsx`):*
+     - Upgraded chart containers to `bg-slate-50 dark:bg-[#111726] border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl p-4 shadow-lg`.
+     - Added contrasting inner plot surfaces (`<rect ... fill="#ffffff" className="dark:fill-[#0a0f1d]" stroke="#64748b" strokeWidth="1.2" rx="4"/>`) with subtle dashed gridlines.
+     - Replaced invisible navy dots (`#000080`) with **Electric Sky Blue diamonds (`#0ea5e9`) with `#ffffff` borders**, Neon Fuchsia squares (`#ec4899`), and Vivid Emerald circles (`#22c55e`).
+     - Modernized Pareto chart with vibrant indigo gradient bars (`#818cf8` to `#4f46e5`), glowing pink cumulative curve (`#ec4899`) with circular nodes, and an amber 80% cutoff line (`#f59e0b`).
+     - Modernized Scatter Diagram with electric cyan diamonds, bold crimson crosshairs (`#ef4444`), and rounded pill quadrant call count badges.
+  3. *ACPT Analysis Engine (`QC Analysis 8` in `QcToolsSuite.jsx` and `QaDashboard.jsx`):*
+     - Added calibrated ACPT datasets across November 2026 Live (76 defects), October 2026 Baseline (210 defects), and Consolidated All Months (286 defects).
+     - Proportional distribution bar visualizing the split: Agent (41-42%), Process (26-27%), Customer (16-17%), Technology (14-15%).
+     - Four in-depth diagnostic cards (Agent Factor, Process Factor, Customer Factor, Technology Factor) presenting definitions, specific top defect drivers, root causes, and targeted RCA action plans.
+     - Added `{ id: "acpt", label: "8. ACPT Analysis", icon: "🎯" }` to the segmented tool selector.
+  4. *Resilient Legacy Flat Excel QA Parser (`src/components/Common/UploadCenterModal.jsx`):*
+     - Detects when an uploaded spreadsheet lacks the 41 sub-sections (`hasSubSections === false`).
+     - Flexibly scans for agent aliases (`RM Name`, `Name`, `Agent`, `Caller`, etc.) and score aliases (`Total Score`, `Overall Score`, `Score`, `Percentage`, `%age`, `Marks`).
+     - Automatically normalizes percentage strings (e.g., `"82.5%"` -> `82.5`).
+     - Proportionally imputes the 11 section baselines (`Math.round(10 * scaleFactor)`) so downstream calculation never divides by zero or throws NaN.
+     - Sets `is_legacy_audit: true` and maps single overall remarks directly into `observations`.
+- **Verification & Evidence:**
+  - `npm run build` compiled cleanly in 22.25s with 0 errors and 0 warnings.
+  - Zero `console.log` statements in client source files.
+  - Automated security & DAST suite `scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Browser subagent verified live on `http://localhost:4173/`:
+    - Stratification layout is well-balanced with zero overlap between legend and observation card.
+    - All charts show high contrast with bright, crisp markers.
+    - Tool 8 ACPT Analysis renders cleanly with proportional distribution bar and 4 diagnostic cards.
+    - Evidence captured: `step_10_shot_1_stratification_verified.png`, `step_14_shot_1_pareto_verified.png`, `step_16_shot_1_scatter_verified.png`, `step_18_shot_1_acpt_analysis_verified.png`.

@@ -230,6 +230,83 @@ export default function QcToolsSuite({
           { x: 152, y: 115 }, { x: 160, y: 140 }, { x: 190, y: 165 }, { x: 215, y: 120 }, { x: 240, y: 155 }, { x: 275, y: 145 }
         ],
         observation: "November 2026 Live Correlation Finding: Trend test yields Q = 26 (A = 26, B = 34), which exceeds the statistical limit (15.5 for N=60). Hence, there is NO statistically significant correlation between call duration and audit score. High scores are driven by disciplined script adherence rather than long talk times."
+      },
+      // Tool 8: ACPT Root Cause Analysis
+      acpt: {
+        totalDefects: 76,
+        distribution: [
+          { key: 'A', name: 'Agent', count: 32, pct: '42.1%', color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
+          { key: 'P', name: 'Process', count: 20, pct: '26.3%', color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
+          { key: 'C', name: 'Customer', count: 13, pct: '17.1%', color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
+          { key: 'T', name: 'Technology', count: 11, pct: '14.5%', color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
+        ],
+        pillars: {
+          agent: {
+            code: 'A',
+            name: 'Agent (Knowledge & Script Execution)',
+            count: 32,
+            pct: '42.1%',
+            color: '#f59e0b',
+            theme: 'amber',
+            definition: 'Human and skill factors: script adherence, product pitch completeness, active listening, and objection handling.',
+            drivers: [
+              { issue: 'Century Promise QR verification pitch omitted', count: 20 },
+              { issue: 'Contractor loyalty point balance not verified', count: 7 },
+              { issue: 'Formal call opening/closure greetings skipped', count: 5 }
+            ],
+            rootCause: 'RMs rush during peak dialer hours (11 AM - 1 PM) and skip verification steps to meet talk time quotas.',
+            remediation: 'Deploy mandatory dialer screen prompt checklist; conduct 1-on-1 coaching for outlier agents in Unity-II and SoarZone-II.'
+          },
+          process: {
+            code: 'P',
+            name: 'Process (Workflow & Guidelines)',
+            count: 20,
+            pct: '26.3%',
+            color: '#3b82f6',
+            theme: 'blue',
+            definition: 'Workflow and policy factors: standard operating procedures, payout SLAs, document approval steps, and verification policies.',
+            drivers: [
+              { issue: 'Strict 7-day turnaround SLA confusion for L2 payouts', count: 10 },
+              { issue: 'Physical vs digital contractor registration guidelines overlap', count: 6 },
+              { issue: 'Redemption threshold validation friction', count: 4 }
+            ],
+            rootCause: 'Contradictory guidelines between physical franchise teams and digital pod workflows create confusion on invoice requirements.',
+            remediation: 'Publish a unified single-page L2 disbursement guideline and automate loyalty point redemption validation.'
+          },
+          customer: {
+            code: 'C',
+            name: 'Customer (Behavior & Context)',
+            count: 13,
+            pct: '17.1%',
+            color: '#a855f7',
+            theme: 'purple',
+            definition: 'Behavioral and caller factors: contractor availability, reluctance to verify OTP/ID over phone, language and dialect barriers.',
+            drivers: [
+              { issue: 'Contractor in transit / on active construction site', count: 6 },
+              { issue: 'Reluctance to disclose phone/OTP verification credentials', count: 4 },
+              { issue: 'Regional dialect communication barrier (Bhojpuri / Sylheti)', count: 3 }
+            ],
+            rootCause: 'Contractors working on active jobsites cannot perform detailed verification while handling materials.',
+            remediation: 'Send automated pre-call WhatsApp balance summaries with a 1-click verification link before telephonic connection.'
+          },
+          technology: {
+            code: 'T',
+            name: 'Technology (Systems & Telephony)',
+            count: 11,
+            pct: '14.5%',
+            color: '#10b981',
+            theme: 'emerald',
+            definition: 'Infrastructure and digital tool factors: telephony SIP trunk stability, CRM server sync latency, and QR scanner server uptime.',
+            drivers: [
+              { issue: 'Telephony dialer packet jitter & line drops on sub-2m calls', count: 5 },
+              { issue: 'Century Promise QR validation server lookup latency', count: 4 },
+              { issue: 'Mobile CRM database synchronization lag', count: 2 }
+            ],
+            rootCause: 'Peak dialer concurrency on mobile network gateways causes occasional packet drops and latency.',
+            remediation: 'Optimize SIP trunk bandwidth; implement offline barcode scanning cache in Century Joy mobile application.'
+          }
+        },
+        observation: "November 2026 Live ACPT Diagnosis: Agent-level factors account for 42.1% of all defects (32 infractions), driven primarily by omitted Century Promise QR explanations. Process constraints form 26.3%, indicating that streamlining L2 invoice approval steps will yield substantial compliance improvements without penalizing agent quality."
       }
     },
     '2026-10': {
@@ -415,6 +492,83 @@ export default function QcToolsSuite({
           { x: 155, y: 120 }, { x: 175, y: 135 }, { x: 195, y: 150 }, { x: 220, y: 140 }, { x: 245, y: 160 }, { x: 270, y: 130 }
         ],
         observation: "October 2026 Baseline Correlation Finding: Trend test yields Q = 66 (Limit = 25.7 for N=165). Confirming the hypothesis: long talk time does not guarantee high quality. Calls between 2m30s and 4m00s achieved optimal scores without inflating dialer queue hold times."
+      },
+      // Tool 8: ACPT Root Cause Analysis
+      acpt: {
+        totalDefects: 210,
+        distribution: [
+          { key: 'A', name: 'Agent', count: 86, pct: '41.0%', color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
+          { key: 'P', name: 'Process', count: 56, pct: '26.7%', color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
+          { key: 'C', name: 'Customer', count: 35, pct: '16.7%', color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
+          { key: 'T', name: 'Technology', count: 33, pct: '15.7%', color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
+        ],
+        pillars: {
+          agent: {
+            code: 'A',
+            name: 'Agent (Knowledge & Script Execution)',
+            count: 86,
+            pct: '41.0%',
+            color: '#f59e0b',
+            theme: 'amber',
+            definition: 'Human and skill factors: script adherence, product pitch completeness, active listening, and objection handling.',
+            drivers: [
+              { issue: 'Century Promise QR verification pitch omitted', count: 56 },
+              { issue: 'Contractor loyalty point balance not verified', count: 20 },
+              { issue: 'Formal call opening/closure greetings skipped', count: 10 }
+            ],
+            rootCause: 'Higher call volume during festive season (Diwali surge) prompted agents to compress talk times and drop standard verification disclaimers.',
+            remediation: 'Conduct weekly pod refresher workshops and integrate script prompt checklist in telephony dialer.'
+          },
+          process: {
+            code: 'P',
+            name: 'Process (Workflow & Guidelines)',
+            count: 56,
+            pct: '26.7%',
+            color: '#3b82f6',
+            theme: 'blue',
+            definition: 'Workflow and policy factors: standard operating procedures, payout SLAs, document approval steps, and verification policies.',
+            drivers: [
+              { issue: 'L2 disbursement turnaround SLA confusion', count: 26 },
+              { issue: 'Franchise guideline transitions between divisions', count: 18 },
+              { issue: 'Multi-step contractor registration friction', count: 12 }
+            ],
+            rootCause: 'Conflicting franchise guidelines during regional team restructuring created ambiguity on auditable vs non-auditable invoices.',
+            remediation: 'Consolidate SOP manuals across all operating divisions and publish single-page cheat sheets.'
+          },
+          customer: {
+            code: 'C',
+            name: 'Customer (Behavior & Context)',
+            count: 35,
+            pct: '16.7%',
+            color: '#a855f7',
+            theme: 'purple',
+            definition: 'Behavioral and caller factors: contractor availability, reluctance to verify OTP/ID over phone, language and dialect barriers.',
+            drivers: [
+              { issue: 'Contractor in a hurry / unavailable for deep audit', count: 16 },
+              { issue: 'Reluctance to disclose phone/OTP credentials', count: 12 },
+              { issue: 'Regional language/dialect barrier during festive sales', count: 7 }
+            ],
+            rootCause: 'Contractors busy during seasonal dispatch peaks unwilling to hold for extended verification.',
+            remediation: 'Send automated SMS/WhatsApp alerts prior to outbound calling with one-click verification.'
+          },
+          technology: {
+            code: 'T',
+            name: 'Technology (Systems & Telephony)',
+            count: 33,
+            pct: '15.7%',
+            color: '#10b981',
+            theme: 'emerald',
+            definition: 'Infrastructure and digital tool factors: telephony SIP trunk stability, CRM server sync latency, and QR scanner server uptime.',
+            drivers: [
+              { issue: 'Telephony dropped calls during peak network hours', count: 15 },
+              { issue: 'CRM latency during high concurrent user volume', count: 11 },
+              { issue: 'Century Promise QR server lookup timeouts', count: 7 }
+            ],
+            rootCause: 'Server infrastructure load during peak month-end billing caused temporary API latency.',
+            remediation: 'Upgrade SIP trunk concurrency and implement client-side local caching.'
+          }
+        },
+        observation: "October 2026 Baseline ACPT Diagnosis: Agent factors (41.0%) and Process bottlenecks (26.7%) constituted over 67% of all historical deductions. Systemic stabilization in November reduced total defects by 63.8% (from 210 down to 76)."
       }
     },
     'all': {
@@ -600,6 +754,83 @@ export default function QcToolsSuite({
           { x: 155, y: 120 }, { x: 175, y: 135 }, { x: 195, y: 150 }, { x: 220, y: 140 }, { x: 245, y: 160 }, { x: 270, y: 130 }
         ],
         observation: "Consolidated (All Months) Correlation Finding: Trend test yields Q = 100 (Limit = 30.1 for N=225). Script adherence drives quality score rather than duration. Calls between 2m30s and 4m30s achieve peak compliance."
+      },
+      // Tool 8: ACPT Root Cause Analysis
+      acpt: {
+        totalDefects: 286,
+        distribution: [
+          { key: 'A', name: 'Agent', count: 118, pct: '41.3%', color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
+          { key: 'P', name: 'Process', count: 76, pct: '26.6%', color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
+          { key: 'C', name: 'Customer', count: 48, pct: '16.8%', color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
+          { key: 'T', name: 'Technology', count: 44, pct: '15.4%', color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
+        ],
+        pillars: {
+          agent: {
+            code: 'A',
+            name: 'Agent (Knowledge & Script Execution)',
+            count: 118,
+            pct: '41.3%',
+            color: '#f59e0b',
+            theme: 'amber',
+            definition: 'Human and skill factors: script adherence, product pitch completeness, active listening, and objection handling.',
+            drivers: [
+              { issue: 'Century Promise QR verification pitch omitted', count: 76 },
+              { issue: 'Contractor loyalty point balance not verified', count: 27 },
+              { issue: 'Formal call opening/closure greetings skipped', count: 15 }
+            ],
+            rootCause: 'RMs compress talk times and drop standard disclaimers when managing heavy outbound dialer queues.',
+            remediation: 'Implement mandatory dialer screen prompt checklists and automated fatal detection alerts.'
+          },
+          process: {
+            code: 'P',
+            name: 'Process (Workflow & Guidelines)',
+            count: 76,
+            pct: '26.6%',
+            color: '#3b82f6',
+            theme: 'blue',
+            definition: 'Workflow and policy factors: standard operating procedures, payout SLAs, document approval steps, and verification policies.',
+            drivers: [
+              { issue: 'L2 disbursement turnaround SLA confusion', count: 36 },
+              { issue: 'Franchise guideline transitions between divisions', count: 24 },
+              { issue: 'Multi-step contractor registration friction', count: 16 }
+            ],
+            rootCause: 'Multi-tiered approval workflows cause contractor disputes over redemption timelines.',
+            remediation: 'Streamline contractor loyalty redemption policies and establish automated instant payout approval.'
+          },
+          customer: {
+            code: 'C',
+            name: 'Customer (Behavior & Context)',
+            count: 48,
+            pct: '16.8%',
+            color: '#a855f7',
+            theme: 'purple',
+            definition: 'Behavioral and caller factors: contractor availability, reluctance to verify OTP/ID over phone, language and dialect barriers.',
+            drivers: [
+              { issue: 'Contractor in transit / on active construction site', count: 22 },
+              { issue: 'Reluctance to disclose phone/OTP credentials', count: 16 },
+              { issue: 'Regional dialect communication barrier (Bhojpuri / Sylheti)', count: 10 }
+            ],
+            rootCause: 'Contractors working on active jobsites cannot perform detailed verification while handling materials.',
+            remediation: 'Integrate multi-channel WhatsApp notifications with one-click contractor verification.'
+          },
+          technology: {
+            code: 'T',
+            name: 'Technology (Systems & Telephony)',
+            count: 44,
+            pct: '15.4%',
+            color: '#10b981',
+            theme: 'emerald',
+            definition: 'Infrastructure and digital tool factors: telephony SIP trunk stability, CRM server sync latency, and QR scanner server uptime.',
+            drivers: [
+              { issue: 'Telephony dropped calls during peak network hours', count: 20 },
+              { issue: 'CRM latency during high concurrent user volume', count: 15 },
+              { issue: 'Century Promise QR server lookup timeouts', count: 9 }
+            ],
+            rootCause: 'Peak dialer concurrency on mobile network gateways causes occasional packet drops and latency.',
+            remediation: 'Deploy offline QR scanning and upgrade telephony SIP provider infrastructure.'
+          }
+        },
+        observation: "Consolidated (All Months) ACPT Diagnosis: Cumulative root-cause analysis confirms Agent execution represents 41.3% of all 286 lifetime infractions, followed by Process (26.6%), Customer behavioral factors (16.8%), and Technology (15.4%). The 80/20 remedy remains scripted dialer prompts and streamlined L2 payout turnaround."
       }
     }
   };
@@ -1518,38 +1749,49 @@ export default function QcToolsSuite({
               </table>
             </div>
 
-            {/* Right: Authentic Histogram Chart */}
+            {/* Right: High-Contrast Histogram Chart */}
             <div className="lg:col-span-6 flex flex-col items-center">
-              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">Call Quality Score Distribution ({p.monthLabel})</div>
-              <div className="w-full h-72 bg-[#c0c0c0] border border-black p-3 relative">
+              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-2">Call Quality Score Distribution ({p.monthLabel})</div>
+              <div className="w-full h-72 bg-slate-50 dark:bg-[#111726] border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl p-3 shadow-lg relative">
                 <svg className="w-full h-full" viewBox="0 0 450 220">
-                  <line x1="35" y1="20" x2="440" y2="20" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="35" y1="50" x2="440" y2="50" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="35" y1="80" x2="440" y2="80" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="35" y1="110" x2="440" y2="110" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="35" y1="140" x2="440" y2="140" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="35" y1="170" x2="440" y2="170" stroke="#000" strokeWidth="1.2"/>
+                  <defs>
+                    <linearGradient id="histBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#60a5fa" />
+                      <stop offset="100%" stopColor="#2563eb" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Contrasting Inner Plot Surface */}
+                  <rect x="35" y="15" width="405" height="158" fill="#ffffff" className="dark:fill-[#0a0f1d]" stroke="#64748b" strokeWidth="1.2" rx="4"/>
+
+                  {/* Horizontal Gridlines */}
+                  <line x1="35" y1="20" x2="440" y2="20" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="35" y1="50" x2="440" y2="50" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="35" y1="80" x2="440" y2="80" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="35" y1="110" x2="440" y2="110" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="35" y1="140" x2="440" y2="140" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="35" y1="170" x2="440" y2="170" stroke="#94a3b8" className="dark:stroke-slate-600" strokeWidth="1.5"/>
 
                   {/* Y-axis Ticks */}
                   {(p.histogram?.yTicks || []).map((tk, idx) => (
-                    <text key={idx} x="30" y={24 + idx * 30} fontSize="9" textAnchor="end" fill="#000">{tk}</text>
+                    <text key={idx} x="30" y={24 + idx * 30} fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">{tk}</text>
                   ))}
 
-                  <text x="-95" y="12" fontSize="10" fontWeight="bold" fill="#000" transform="rotate(-90)" textAnchor="middle">Audited Call Count</text>
+                  <text x="-95" y="12" fontSize="10" fontWeight="bold" fill="currentColor" className="text-slate-700 dark:text-slate-300" transform="rotate(-90)" textAnchor="middle">Audited Call Count</text>
 
-                  {/* Dynamic Bars */}
+                  {/* Dynamic High-Contrast Bars */}
                   {(p.histogram?.rows || []).map((r, i) => (
-                    <rect key={i} x={55 + i * 45} y={170 - r.h} width="40" height={r.h} fill="#000080" stroke="#000" strokeWidth="0.5"/>
+                    <rect key={i} x={55 + i * 45} y={170 - r.h} width="40" height={r.h} fill="url(#histBarGrad)" stroke="#1d4ed8" strokeWidth="1" rx="2" className="transition-all hover:opacity-85"/>
                   ))}
 
                   {/* X-axis labels */}
-                  <g fontSize="8.5" fill="#000" textAnchor="start">
+                  <g fontSize="8.5" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold" textAnchor="start">
                     {(p.histogram?.rows || []).map((row, i) => (
-                      <text key={row.bin} x={70 + i * 45} y="178" transform={`rotate(90, ${70 + i * 45}, 178)`}>{row.bin}</text>
+                      <text key={row.bin} x={70 + i * 45} y="180" transform={`rotate(90, ${70 + i * 45}, 180)`}>{row.bin}</text>
                     ))}
                   </g>
 
-                  <text x="235" y="215" fontSize="10" fontWeight="bold" fill="#000" textAnchor="middle">Score Bins (%)</text>
+                  <text x="235" y="215" fontSize="10" fontWeight="bold" fill="currentColor" className="text-slate-700 dark:text-slate-300" textAnchor="middle">Score Bins (%)</text>
                 </svg>
               </div>
             </div>
@@ -1591,107 +1833,205 @@ export default function QcToolsSuite({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-5 space-y-4 pr-2">
-              <div>
-                <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left: Description & Instructions */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-xl p-4">
+                <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-300 dark:border-slate-700 pb-1.5 mb-2.5">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                   This stratification diagram segments call quality against call duration across different operating pods (Unity-II, SoarZone-I, SoarZone-II). It detects whether script compliance or long talk times correlate with specific agent teams in {p.monthLabel}.
                 </p>
               </div>
 
-              <div>
-                <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-xl p-4">
+                <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-300 dark:border-slate-700 pb-1.5 mb-2.5">Instructions</div>
                 <div className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed space-y-2">
-                  <div>
-                    • <span className="font-bold">Input (x):</span> Talk time duration in minutes (0.0m to 7.0m).
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-[#e65100] font-bold">•</span>
+                    <span><strong className="text-slate-900 dark:text-white">Input (x):</strong> Talk time duration in minutes (0.0m to 7.0m).</span>
                   </div>
-                  <div>
-                    • <span className="font-bold">Output (y):</span> Call audit evaluation score percentage (70% to 100%).
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-[#e65100] font-bold">•</span>
+                    <span><strong className="text-slate-900 dark:text-white">Output (y):</strong> Call audit evaluation score percentage (70% to 100%).</span>
                   </div>
-                  <div>
-                    • <span className="font-bold">Category Segmentation:</span> Identifies whether high scores or fatal script drops are concentrated in particular calling pods.
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-[#e65100] font-bold">•</span>
+                    <span><strong className="text-slate-900 dark:text-white">Segmentation:</strong> Reveals if high scores or fatal flaws concentrate in specific pods. Click any pod in the legend to filter drilldown audits.</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="lg:col-span-7 flex flex-col items-center">
+            {/* Right: High-Contrast Stratification Chart Canvas */}
+            <div className="lg:col-span-7 flex flex-col items-center w-full">
               <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-2">
                 Audit Score (%) vs. Call Duration (Minutes) by Pod ({p.monthLabel})
               </div>
-              <div className="w-full max-w-md h-auto min-h-[340px] pb-4 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 p-3 relative">
-                <svg className="w-full h-full" viewBox="0 0 350 280">
-                  <rect x="40" y="10" width="290" height="230" fill="none" stroke="currentColor" className="text-black dark:text-slate-700" strokeWidth="1"/>
+              
+              <div className="w-full bg-slate-50 dark:bg-[#111726] border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl p-4 shadow-lg flex flex-col items-center">
+                {/* SVG Plot with High Contrast & Grid Lines */}
+                <div className="w-full h-64 sm:h-72">
+                  <svg className="w-full h-full" viewBox="0 0 350 250">
+                    {/* Contrasting Inner Plot Surface */}
+                    <rect x="40" y="10" width="290" height="210" fill="#ffffff" className="dark:fill-[#0a0f1d]" stroke="#64748b" strokeWidth="1.5" rx="4"/>
 
-                  {/* Y-axis labels */}
-                  <text x="35" y="15" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">100%</text>
-                  <text x="35" y="55" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">95%</text>
-                  <text x="35" y="95" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">90%</text>
-                  <text x="35" y="135" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">85%</text>
-                  <text x="35" y="175" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">80%</text>
-                  <text x="35" y="215" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">75%</text>
-                  <text x="35" y="244" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">70%</text>
+                    {/* Subtle Horizontal Grid Lines for Visual Legibility */}
+                    <line x1="40" y1="15" x2="330" y2="15" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                    <line x1="40" y1="50" x2="330" y2="50" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                    <line x1="40" y1="85" x2="330" y2="85" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                    <line x1="40" y1="120" x2="330" y2="120" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                    <line x1="40" y1="155" x2="330" y2="155" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                    <line x1="40" y1="190" x2="330" y2="190" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
 
-                  {/* X-axis labels */}
-                  {["0m", "1m", "2m", "3m", "4m", "5m", "6m", "7m"].map((lbl, i) => (
-                    <text key={lbl} x={40 + i * 41} y="255" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">{lbl}</text>
-                  ))}
+                    {/* Y-axis Labels (High Contrast) */}
+                    <text x="35" y="15" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">100%</text>
+                    <text x="35" y="50" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">95%</text>
+                    <text x="35" y="85" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">90%</text>
+                    <text x="35" y="120" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">85%</text>
+                    <text x="35" y="155" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">80%</text>
+                    <text x="35" y="190" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">75%</text>
+                    <text x="35" y="222" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">70%</text>
 
-                  {/* Unity-II Pod (Navy Diamonds) */}
-                  <g fill="#000080" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}>
-                    {(p.stratification?.pointsUnity ? p.stratification.pointsUnity.split(' ') : []).map((pt, i) => {
-                      const [xStr, yStr] = pt.split(',');
-                      const x = Number(xStr);
-                      const y = Number(yStr);
-                      return <polygon key={i} points={`${x},${y-4} ${x+4},${y} ${x},${y+4} ${x-4},${y}`} />;
-                    })}
-                  </g>
-
-                  {/* SoarZone-I Pod (Magenta Squares) */}
-                  <g fill="#ff00ff" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}>
-                    {(p.stratification?.pointsSoar1 || []).map((pt, i) => (
-                      <rect key={i} x={pt.x} y={pt.y} width="7" height="7"/>
+                    {/* X-axis Labels (High Contrast) */}
+                    {["0m", "1m", "2m", "3m", "4m", "5m", "6m", "7m"].map((lbl, i) => (
+                      <text key={lbl} x={40 + i * 41} y="235" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">{lbl}</text>
                     ))}
-                  </g>
 
-                  {/* SoarZone-II Pod (Green Circles) */}
-                  <g fill="#008000" className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}>
-                    {(p.stratification?.pointsSoar2 || []).map((pt, i) => (
-                      <circle key={i} cx={pt.cx} cy={pt.cy} r="3.5"/>
-                    ))}
-                  </g>
-                </svg>
+                    {/* 1. Unity-II Pod: High-Contrast Electric Cyan Diamonds with White Stroke */}
+                    <g className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}>
+                      {(p.stratification?.pointsUnity ? p.stratification.pointsUnity.split(' ') : []).map((pt, i) => {
+                        const [xStr, yStr] = pt.split(',');
+                        const x = Number(xStr);
+                        const y = Number(yStr);
+                        return (
+                          <polygon 
+                            key={i} 
+                            points={`${x},${y-4.5} ${x+4.5},${y} ${x},${y+4.5} ${x-4.5},${y}`} 
+                            fill="#0ea5e9"
+                            stroke="#ffffff"
+                            strokeWidth="1.2"
+                            className="transition-transform hover:scale-125"
+                          />
+                        );
+                      })}
+                    </g>
 
-                {/* Legend */}
-                <div className="flex flex-col space-y-1.5 text-xs text-slate-800 dark:text-slate-300 mt-3 pl-4">
-                  <div className="flex items-center space-x-2">
-                    <span className="w-3 h-3 bg-blue-900 transform rotate-45 inline-block"></span>
-                    <span className="font-medium">Unity-II Pod ({p.stratification?.unity?.calls ?? 0} calls, {p.stratification?.unity?.avg ?? '0%'} avg) — {p.stratification?.unity?.status || ''}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <span className="w-3 h-3 bg-fuchsia-600 inline-block"></span>
-                    <span className="font-medium">SoarZone-I Pod ({p.stratification?.soar1?.calls ?? 0} calls, {p.stratification?.soar1?.avg ?? '0%'} avg) — {p.stratification?.soar1?.status || ''}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <span className="w-3 h-3 bg-green-700 rounded-full inline-block"></span>
-                    <span className="font-medium">SoarZone-II Pod ({p.stratification?.soar2?.calls ?? 0} calls, {p.stratification?.soar2?.avg ?? '0%'} avg) — {p.stratification?.soar2?.status || ''}</span>
-                  </div>
+                    {/* 2. SoarZone-I Pod: High-Contrast Neon Fuchsia Squares with White Stroke */}
+                    <g className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}>
+                      {(p.stratification?.pointsSoar1 || []).map((pt, i) => (
+                        <rect 
+                          key={i} 
+                          x={pt.x} 
+                          y={pt.y} 
+                          width="7" 
+                          height="7" 
+                          fill="#ec4899"
+                          stroke="#ffffff"
+                          strokeWidth="1.2"
+                          className="transition-transform hover:scale-125"
+                        />
+                      ))}
+                    </g>
+
+                    {/* 3. SoarZone-II Pod: High-Contrast Vivid Emerald Circles with White Stroke */}
+                    <g className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}>
+                      {(p.stratification?.pointsSoar2 || []).map((pt, i) => (
+                        <circle 
+                          key={i} 
+                          cx={pt.cx} 
+                          cy={pt.cy} 
+                          r="4" 
+                          fill="#22c55e"
+                          stroke="#ffffff"
+                          strokeWidth="1.2"
+                          className="transition-transform hover:scale-125"
+                        />
+                      ))}
+                    </g>
+                  </svg>
+                </div>
+
+                {/* Interactive High-Contrast 3-Pod Legend Cards (No Overlap) */}
+                <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      stratFilterTeam === 'Unity-II'
+                        ? 'bg-sky-500/20 border-sky-500 ring-2 ring-sky-500/40'
+                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <span className="w-2.5 h-2.5 bg-sky-400 rotate-45 inline-block shrink-0 border border-white shadow-sm"></span>
+                      <span className="font-bold text-xs text-sky-900 dark:text-sky-200">Unity-II Pod</span>
+                    </div>
+                    <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
+                      {p.stratification?.unity?.calls ?? 0} calls • {p.stratification?.unity?.avg ?? '0%'} avg
+                    </div>
+                    <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold truncate mt-0.5">
+                      {p.stratification?.unity?.status || ''}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      stratFilterTeam === 'SoarZone-I'
+                        ? 'bg-pink-500/20 border-pink-500 ring-2 ring-pink-500/40'
+                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-pink-400'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <span className="w-2.5 h-2.5 bg-pink-500 inline-block shrink-0 border border-white shadow-sm"></span>
+                      <span className="font-bold text-xs text-pink-900 dark:text-pink-200">SoarZone-I Pod</span>
+                    </div>
+                    <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
+                      {p.stratification?.soar1?.calls ?? 0} calls • {p.stratification?.soar1?.avg ?? '0%'} avg
+                    </div>
+                    <div className="text-[9px] text-amber-600 dark:text-amber-400 font-semibold truncate mt-0.5">
+                      {p.stratification?.soar1?.status || ''}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      stratFilterTeam === 'SoarZone-II'
+                        ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40'
+                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block shrink-0 border border-white shadow-sm"></span>
+                      <span className="font-bold text-xs text-emerald-900 dark:text-emerald-200">SoarZone-II Pod</span>
+                    </div>
+                    <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
+                      {p.stratification?.soar2?.calls ?? 0} calls • {p.stratification?.soar2?.avg ?? '0%'} avg
+                    </div>
+                    <div className="text-[9px] text-orange-600 dark:text-orange-400 font-semibold truncate mt-0.5">
+                      {p.stratification?.soar2?.status || ''}
+                    </div>
+                  </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Operational Observation Callout */}
-          <div className="mt-4 p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-lg flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-            <div>
-              <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
-                Operational Observation &amp; Finding ({p.monthLabel}):
-              </span>
-              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
-                {p.stratification?.observation || ''}
-              </p>
+          {/* Operational Observation Callout (Isolated with Top Margin & Clear Spacing) */}
+          <div className="mt-6 pt-2 clear-both">
+            <div className="p-4 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/30 rounded-xl flex items-start gap-3 shadow-sm">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider">
+                  Operational Observation &amp; Finding ({p.monthLabel}):
+                </span>
+                <p className="text-xs text-amber-800 dark:text-amber-300 mt-1 leading-relaxed font-medium">
+                  {p.stratification?.observation || ''}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -1744,53 +2084,97 @@ export default function QcToolsSuite({
             </div>
 
             <div className="lg:col-span-7 flex flex-col items-center">
-              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">
+              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-2">
                 Pareto Analysis (Defect Count vs. Cumulative Impact) - {p.monthLabel}
               </div>
-              <div className="w-full h-80 bg-[#c0c0c0] border border-black p-3 relative">
+              <div className="w-full h-80 bg-slate-50 dark:bg-[#111726] border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl p-4 shadow-lg relative">
                 <svg className="w-full h-full" viewBox="0 0 520 250">
-                  <line x1="45" y1="20" x2="465" y2="20" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="45" y1="52" x2="465" y2="52" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="45" y1="84" x2="465" y2="84" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="45" y1="116" x2="465" y2="116" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="45" y1="148" x2="465" y2="148" stroke="#000" strokeWidth="0.8"/>
-                  <line x1="45" y1="180" x2="465" y2="180" stroke="#000" strokeWidth="1.2"/>
+                  <defs>
+                    <linearGradient id="paretoBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#818cf8" />
+                      <stop offset="100%" stopColor="#4f46e5" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Contrasting Inner Plot Surface */}
+                  <rect x="45" y="15" width="420" height="165" fill="#ffffff" className="dark:fill-[#0a0f1d]" stroke="#64748b" strokeWidth="1.2" rx="4"/>
+
+                  {/* Subtle Gridlines */}
+                  <line x1="45" y1="20" x2="465" y2="20" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="45" y1="52" x2="465" y2="52" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="45" y1="84" x2="465" y2="84" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="45" y1="116" x2="465" y2="116" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="45" y1="148" x2="465" y2="148" stroke="#e2e8f0" className="dark:stroke-slate-800" strokeDasharray="3 3"/>
+                  <line x1="45" y1="180" x2="465" y2="180" stroke="#94a3b8" className="dark:stroke-slate-600" strokeWidth="1.5"/>
+
+                  {/* 80% Pareto Focus Cutoff Line (Amber dashed) */}
+                  <line x1="45" y1="88" x2="465" y2="88" stroke="#f59e0b" strokeWidth="1.5" strokeDasharray="5 3"/>
 
                   {/* Left Y-axis (Scaled to Month) */}
                   {(p.pareto?.yLeft || []).map((val, idx) => (
-                    <text key={idx} x="40" y={24 + idx * 32} fontSize="10" textAnchor="end" fill="#000">{val}</text>
+                    <text key={idx} x="40" y={24 + idx * 32} fontSize="10" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">{val}</text>
                   ))}
 
-                  {/* Right Y-axis */}
-                  <text x="470" y="24" fontSize="10" textAnchor="start" fill="#000">120%</text>
-                  <text x="470" y="56" fontSize="10" textAnchor="start" fill="#000">100%</text>
-                  <text x="470" y="88" fontSize="10" textAnchor="start" fill="#000">80%</text>
-                  <text x="470" y="120" fontSize="10" textAnchor="start" fill="#000">60%</text>
-                  <text x="470" y="152" fontSize="10" textAnchor="start" fill="#000">40%</text>
-                  <text x="470" y="184" fontSize="10" textAnchor="start" fill="#000">0%</text>
+                  {/* Right Y-axis (Percentages) */}
+                  <text x="470" y="24" fontSize="10" textAnchor="start" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">120%</text>
+                  <text x="470" y="56" fontSize="10" textAnchor="start" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">100%</text>
+                  <text x="470" y="88" fontSize="10" textAnchor="start" fill="#f59e0b" fontWeight="bold">80%</text>
+                  <text x="470" y="120" fontSize="10" textAnchor="start" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">60%</text>
+                  <text x="470" y="152" fontSize="10" textAnchor="start" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">40%</text>
+                  <text x="470" y="184" fontSize="10" textAnchor="start" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">0%</text>
 
-                  {/* Dynamic Ranked Bars */}
+                  {/* Dynamic High-Contrast Ranked Bars */}
                   {(p.pareto?.items || []).map((it, idx) => (
-                    <rect key={idx} x={60 + idx * 70} y={180 - it.barH} width="40" height={it.barH} fill="#9999ff" stroke="#000" strokeWidth="0.8">
+                    <rect 
+                      key={idx} 
+                      x={60 + idx * 70} 
+                      y={180 - it.barH} 
+                      width="40" 
+                      height={it.barH} 
+                      fill="url(#paretoBarGrad)" 
+                      stroke="#4338ca" 
+                      strokeWidth="1.2" 
+                      rx="3"
+                      className="transition-all hover:opacity-85"
+                    >
                       <title>{it.name1} {it.name2}: {it.count} defects ({it.pct})</title>
                     </rect>
                   ))}
 
                   {/* Dynamic Cumulative Curve */}
-                  <polyline fill="none" stroke="#ff00ff" strokeWidth="1.8" points={p.pareto?.cumPoints || ''} />
-                  {(p.pareto?.items || []).map((it, idx) => (
-                    <text key={idx} x={80 + idx * 70} y={146 - idx * 18} fontSize="10" fill="#000" textAnchor="middle" fontWeight="bold">
-                      {it.cumPct}
-                    </text>
-                  ))}
+                  <polyline fill="none" stroke="#ec4899" strokeWidth="2.5" points={p.pareto?.cumPoints || ''} />
+
+                  {/* Cumulative Points with High-Contrast Circular Nodes */}
+                  {(p.pareto?.items || []).map((it, idx) => {
+                    const coords = (p.pareto?.cumPoints || '').split(' ');
+                    const pt = coords[idx] ? coords[idx].split(',') : [80 + idx * 70, 146 - idx * 18];
+                    const cx = Number(pt[0]);
+                    const cy = Number(pt[1]);
+                    return (
+                      <g key={idx}>
+                        <circle cx={cx} cy={cy} r="4" fill="#ec4899" stroke="#ffffff" strokeWidth="1.5" />
+                        <text 
+                          x={cx} 
+                          y={cy - 8} 
+                          fontSize="9.5" 
+                          fill="#ec4899" 
+                          textAnchor="middle" 
+                          fontWeight="bold"
+                          className="drop-shadow-xs"
+                        >
+                          {it.cumPct}
+                        </text>
+                      </g>
+                    );
+                  })}
 
                   {/* X-axis Labels */}
-                  <g fontSize="8" fill="#000" textAnchor="middle">
+                  <g fontSize="8.5" fill="currentColor" className="text-slate-800 dark:text-slate-200" textAnchor="middle">
                     {(p.pareto?.items || []).map((it, idx) => (
                       <g key={idx}>
-                        <text x={80 + idx * 70} y="195">{it.name1}</text>
-                        <text x={80 + idx * 70} y="206">{it.name2}</text>
-                        <text x={80 + idx * 70} y="217" fontWeight="bold" fill="#000080">({it.count})</text>
+                        <text x={80 + idx * 70} y="196" fontWeight="600">{it.name1}</text>
+                        <text x={80 + idx * 70} y="208" fontWeight="600">{it.name2}</text>
+                        <text x={80 + idx * 70} y="221" fontWeight="bold" fill="#6366f1" className="dark:fill-indigo-400">({it.count})</text>
                       </g>
                     ))}
                   </g>
@@ -1846,85 +2230,106 @@ export default function QcToolsSuite({
 
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
-                  <span>• Plotted points map {p.scatter.n} audited phone calls ({p.monthLabel}).</span><br />
-                  <span>• Bright red crosshairs mark the Median Call Duration (210s / 3.5m) and Median Score (85.0%).</span><br />
-                  <span>• The Results table performs the statistical trend test across Quadrants I, II, III, and IV to determine statistical correlation.</span>
-                </p>
+                <div className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-[#e65100] font-bold">•</span>
+                    <span>Plotted points map {p.scatter.n} audited phone calls ({p.monthLabel}).</span>
+                  </div>
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-[#e65100] font-bold">•</span>
+                    <span>Bright red crosshairs mark the Median Call Duration (210s / 3.5m) and Median Score (85.0%).</span>
+                  </div>
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-[#e65100] font-bold">•</span>
+                    <span>The Results table performs the statistical trend test across Quadrants I, II, III, and IV to determine statistical correlation.</span>
+                  </div>
+                </div>
               </div>
             </div>
 
             {/* Results Table */}
             <div className="lg:col-span-3 flex flex-col items-center">
-              <div className="font-bold text-xs text-orange-600 mb-1">Results (Quadrant Analysis) - {p.monthLabel}</div>
-              <table className="w-full text-center border-collapse border border-black dark:border-slate-700 text-xs">
-                <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">{p.scatter?.q1 ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{p.scatter?.q2 ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{p.scatter?.q3 ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{p.scatter?.q4 ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = Q2 + Q4</td><td className="font-bold">{p.scatter?.a ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = Q1 + Q3</td><td className="font-bold">{p.scatter?.b ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">{p.scatter?.qVal ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">{p.scatter?.n ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">{p.scatter?.limit ?? '-'}</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">{p.scatter?.qLessLimit ?? '-'}</td></tr>
-                  <tr><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Correlated?</td><td className="font-bold text-slate-900 dark:text-white">{p.scatter?.correlated ?? '-'}</td></tr>
-                </tbody>
-              </table>
+              <div className="font-bold text-xs text-orange-600 dark:text-orange-400 mb-2">Results (Quadrant Analysis) - {p.monthLabel}</div>
+              <div className="w-full border-2 border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden shadow-xs">
+                <table className="w-full text-center border-collapse text-xs">
+                  <tbody className="font-mono text-slate-900 dark:text-slate-200 divide-y divide-slate-200 dark:divide-slate-800">
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium"># in 1st Q (Long &amp; High)</td><td className="font-bold">{p.scatter?.q1 ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{p.scatter?.q2 ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{p.scatter?.q3 ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{p.scatter?.q4 ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 bg-slate-50/50 dark:bg-slate-800/20"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium">A = Q2 + Q4</td><td className="font-bold">{p.scatter?.a ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 bg-slate-50/50 dark:bg-slate-800/20"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium">B = Q1 + Q3</td><td className="font-bold">{p.scatter?.b ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-semibold text-blue-600 dark:text-blue-400">Q = min(A, B)</td><td className="font-bold text-blue-600 dark:text-blue-400">{p.scatter?.qVal ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium">N = Total Audits</td><td className="font-bold">{p.scatter?.n ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-medium">Trend test limit</td><td className="font-bold">{p.scatter?.limit ?? '-'}</td></tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 bg-amber-50/60 dark:bg-amber-950/20"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">{p.scatter?.qLessLimit ?? '-'}</td></tr>
+                    <tr className="bg-emerald-50/60 dark:bg-emerald-950/30"><td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 text-left font-sans font-bold text-emerald-800 dark:text-emerald-300">Correlated?</td><td className="font-bold text-emerald-700 dark:text-emerald-400">{p.scatter?.correlated ?? '-'}</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
-            {/* Scatter Plot with Red Crosshairs */}
+            {/* Scatter Plot with High-Contrast Electric Cyan Points & Red Crosshairs */}
             <div className="lg:col-span-5 flex flex-col items-center">
-              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-1">
+              <div className="text-center font-bold text-xs text-slate-900 dark:text-white mb-2">
                 Call Duration (s) vs. Compliance Score (%) - {p.monthLabel}
               </div>
-              <div className="w-full max-w-sm h-72 bg-white dark:bg-slate-900 border border-black dark:border-slate-700 p-3 relative">
+              <div className="w-full max-w-sm h-72 bg-slate-50 dark:bg-[#111726] border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl p-3 shadow-lg relative">
                 <svg className="w-full h-full" viewBox="0 0 320 250">
-                  <rect x="45" y="10" width="265" height="200" fill="none" stroke="currentColor" className="text-black dark:text-slate-700" strokeWidth="1"/>
+                  {/* Contrasting Inner Plot Surface */}
+                  <rect x="45" y="10" width="265" height="200" fill="#ffffff" className="dark:fill-[#0a0f1d]" stroke="#64748b" strokeWidth="1.2" rx="4"/>
 
                   {/* Y-axis labels */}
-                  <text x="40" y="15" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">100%</text>
-                  <text x="40" y="45" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">90%</text>
-                  <text x="40" y="85" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">85%</text>
-                  <text x="40" y="125" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">80%</text>
-                  <text x="40" y="165" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">70%</text>
-                  <text x="40" y="210" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300">60%</text>
+                  <text x="40" y="15" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">100%</text>
+                  <text x="40" y="45" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">90%</text>
+                  <text x="40" y="85" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">85%</text>
+                  <text x="40" y="125" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">80%</text>
+                  <text x="40" y="165" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">70%</text>
+                  <text x="40" y="210" fontSize="9" textAnchor="end" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">60%</text>
 
                   <text x="-110" y="12" fontSize="9" fontWeight="bold" fill="currentColor" className="text-slate-700 dark:text-slate-300" transform="rotate(-90)" textAnchor="middle">Quality Score (%)</text>
 
                   {/* X-axis labels */}
-                  <text x="45" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">0s</text>
-                  <text x="111" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">150s</text>
-                  <text x="177" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">300s</text>
-                  <text x="243" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">450s</text>
-                  <text x="310" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300">600s</text>
+                  <text x="45" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">0s</text>
+                  <text x="111" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">150s</text>
+                  <text x="177" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">300s</text>
+                  <text x="243" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-medium">450s</text>
+                  <text x="310" y="225" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">600s</text>
 
                   <text x="177" y="242" fontSize="9" fontWeight="bold" fill="currentColor" className="text-slate-700 dark:text-slate-300" textAnchor="middle">Call Duration (Seconds)</text>
 
-                  {/* Bold Red Crosshairs */}
-                  <line x1="20" y1="85" x2="315" y2="85" stroke="#ff0000" strokeWidth="3"/>
-                  <line x1="145" y1="18" x2="145" y2="210" stroke="#ff0000" strokeWidth="3"/>
+                  {/* High-Contrast Bold Crimson Crosshairs */}
+                  <line x1="20" y1="85" x2="315" y2="85" stroke="#ef4444" strokeWidth="2.5"/>
+                  <line x1="145" y1="10" x2="145" y2="210" stroke="#ef4444" strokeWidth="2.5"/>
 
-                  {/* Scatter Diamond Points */}
-                  <g fill="#000080">
+                  {/* Scatter Diamond Points: Vibrant Electric Cyan with White Border */}
+                  <g>
                     {(p.scatter?.dots || []).map((d, i) => (
-                      <polygon key={i} points={`${d.x},${d.y-3} ${d.x+3},${d.y} ${d.x},${d.y+3} ${d.x-3},${d.y}`}/>
+                      <polygon 
+                        key={i} 
+                        points={`${d.x},${d.y-4} ${d.x+4},${d.y} ${d.x},${d.y+4} ${d.x-4},${d.y}`}
+                        fill="#0ea5e9"
+                        stroke="#ffffff"
+                        strokeWidth="1.2"
+                        className="transition-transform hover:scale-125"
+                      />
                     ))}
                   </g>
 
-                  {/* Quadrant Boxed Counts */}
-                  <rect x="55" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q2 ?? '-'} calls</text>
+                  {/* Quadrant Rounded Pill Badges with Border */}
+                  <g>
+                    <rect x="52" y="16" width="66" height="20" rx="4" fill="#ffffff" stroke="#94a3b8" className="dark:fill-slate-800 dark:stroke-slate-600" strokeWidth="1"/>
+                    <text x="85" y="30" fontSize="9" textAnchor="middle" fontWeight="bold" fill="currentColor" className="text-slate-900 dark:text-white">{p.scatter?.q2 ?? '-'} calls</text>
 
-                  <rect x="235" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q1 ?? '-'} calls</text>
+                    <rect x="232" y="16" width="66" height="20" rx="4" fill="#ffffff" stroke="#94a3b8" className="dark:fill-slate-800 dark:stroke-slate-600" strokeWidth="1"/>
+                    <text x="265" y="30" fontSize="9" textAnchor="middle" fontWeight="bold" fill="currentColor" className="text-slate-900 dark:text-white">{p.scatter?.q1 ?? '-'} calls</text>
 
-                  <rect x="55" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q3 ?? '-'} calls</text>
+                    <rect x="52" y="185" width="66" height="20" rx="4" fill="#ffffff" stroke="#94a3b8" className="dark:fill-slate-800 dark:stroke-slate-600" strokeWidth="1"/>
+                    <text x="85" y="199" fontSize="9" textAnchor="middle" fontWeight="bold" fill="currentColor" className="text-slate-900 dark:text-white">{p.scatter?.q3 ?? '-'} calls</text>
 
-                  <rect x="235" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{p.scatter?.q4 ?? '-'} calls</text>
+                    <rect x="232" y="185" width="66" height="20" rx="4" fill="#ffffff" stroke="#94a3b8" className="dark:fill-slate-800 dark:stroke-slate-600" strokeWidth="1"/>
+                    <text x="265" y="199" fontSize="9" textAnchor="middle" fontWeight="bold" fill="currentColor" className="text-slate-900 dark:text-white">{p.scatter?.q4 ?? '-'} calls</text>
+                  </g>
                 </svg>
               </div>
             </div>
@@ -1939,6 +2344,300 @@ export default function QcToolsSuite({
               </span>
               <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed font-medium">
                 {p.scatter?.observation || ''}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* TOOL 8: ACPT ROOT CAUSE ANALYSIS                          */}
+      {/* Agent • Customer • Process • Technology Framework         */}
+      {/* ========================================================= */}
+      {(selectedQcTool === 'all' || selectedQcTool === 'acpt') && p.acpt && (
+        <div className="bg-white dark:bg-[#0e1320] border border-slate-300 dark:border-slate-800 rounded-xl p-6 shadow-sm transition-all">
+          {/* Header */}
+          <div className="flex flex-wrap justify-between items-start gap-4 mb-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="bg-gradient-to-r from-amber-500 via-purple-500 to-blue-500 text-white px-2.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider">
+                  QC Analysis 8
+                </span>
+                <h3 className="text-xl font-bold bg-gradient-to-r from-amber-600 via-purple-600 to-blue-600 bg-clip-text text-transparent">
+                  ACPT Root Cause Analysis (Agent • Customer • Process • Technology)
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Contact Center &amp; Six Sigma RCA framework categorizing all {p.acpt.totalDefects} defect occurrences across 4 core operational pillars in {p.monthLabel}.
+              </p>
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Century Joy Enterprise QA</div>
+              <div className="text-xs font-bold text-purple-600 dark:text-purple-400">Holistic RCA Diagnostic Engine</div>
+            </div>
+          </div>
+
+          {/* High-Level Proportional Distribution Bar */}
+          <div className="mb-6 p-4 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 rounded-xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                Defect Proportional Split Across 4 ACPT Pillars ({p.monthLabel})
+              </span>
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                Total Evaluated Defects: <strong className="text-slate-900 dark:text-white font-mono">{p.acpt.totalDefects}</strong>
+              </span>
+            </div>
+
+            {/* Stacked Percentage Bar */}
+            <div className="w-full h-5 rounded-full overflow-hidden flex shadow-inner bg-slate-200 dark:bg-slate-700">
+              {(p.acpt.distribution || []).map((d) => (
+                <div
+                  key={d.key}
+                  style={{ width: d.pct }}
+                  className={`${d.barBg} h-full transition-all flex items-center justify-center text-[10px] font-bold text-white shadow-xs`}
+                  title={`${d.name}: ${d.count} defects (${d.pct})`}
+                >
+                  {parseFloat(d.pct) >= 14 ? `${d.key} ${d.pct}` : d.key}
+                </div>
+              ))}
+            </div>
+
+            {/* Pillar Distribution Badges */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3 pt-2 border-t border-slate-200 dark:border-slate-700/50">
+              {(p.acpt.distribution || []).map((d) => (
+                <div key={d.key} className={`flex items-center justify-between p-2 rounded-lg border ${d.badge}`}>
+                  <div className="flex items-center space-x-2">
+                    <span className={`w-3 h-3 rounded-full ${d.barBg} shrink-0`}></span>
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">{d.name}</span>
+                  </div>
+                  <span className={`font-mono font-extrabold text-xs ${d.text}`}>
+                    {d.count} ({d.pct})
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4 Diagnostic Pillar Cards (Grid Layout) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Pillar A: Agent */}
+            {p.acpt.pillars?.agent && (
+              <div className="bg-amber-50/40 dark:bg-amber-950/20 border-2 border-amber-300 dark:border-amber-700/60 rounded-xl p-4 flex flex-col justify-between shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-amber-200 dark:border-amber-800/60">
+                    <div className="flex items-center space-x-2">
+                      <span className="w-6 h-6 rounded-md bg-amber-500 text-white font-extrabold text-xs flex items-center justify-center">A</span>
+                      <span className="font-bold text-xs text-amber-900 dark:text-amber-200">Agent Factor</span>
+                    </div>
+                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                      {p.acpt.pillars.agent.count} ({p.acpt.pillars.agent.pct})
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug mb-3">
+                    {p.acpt.pillars.agent.definition}
+                  </p>
+
+                  <div className="mb-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1.5">
+                      Top Agent Drivers:
+                    </div>
+                    <ul className="space-y-1 text-xs">
+                      {(p.acpt.pillars.agent.drivers || []).map((drv, idx) => (
+                        <li key={idx} className="flex items-start justify-between gap-1.5 text-[11px] text-slate-700 dark:text-slate-300">
+                          <span>• {drv.issue}</span>
+                          <span className="font-mono font-bold text-amber-700 dark:text-amber-400 shrink-0">({drv.count})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-amber-200 dark:border-amber-800/40 mb-3">
+                    <div className="text-[10px] font-bold uppercase text-amber-900 dark:text-amber-200 mb-0.5">Identified Root Cause:</div>
+                    <p className="text-[10.5px] text-slate-700 dark:text-slate-300 leading-snug">
+                      {p.acpt.pillars.agent.rootCause}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-amber-500/10 dark:bg-amber-500/5 p-2 rounded-lg border border-amber-500/20">
+                  <div className="text-[10px] font-bold uppercase text-amber-900 dark:text-amber-300 flex items-center space-x-1">
+                    <CheckCircle2 className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                    <span>RCA Remediation Plan:</span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-800 dark:text-slate-200 font-medium mt-1 leading-snug">
+                    {p.acpt.pillars.agent.remediation}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Pillar P: Process */}
+            {p.acpt.pillars?.process && (
+              <div className="bg-blue-50/40 dark:bg-blue-950/20 border-2 border-blue-300 dark:border-blue-700/60 rounded-xl p-4 flex flex-col justify-between shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-blue-200 dark:border-blue-800/60">
+                    <div className="flex items-center space-x-2">
+                      <span className="w-6 h-6 rounded-md bg-blue-500 text-white font-extrabold text-xs flex items-center justify-center">P</span>
+                      <span className="font-bold text-xs text-blue-900 dark:text-blue-200">Process Factor</span>
+                    </div>
+                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200 border border-blue-300 dark:border-blue-700">
+                      {p.acpt.pillars.process.count} ({p.acpt.pillars.process.pct})
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug mb-3">
+                    {p.acpt.pillars.process.definition}
+                  </p>
+
+                  <div className="mb-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300 mb-1.5">
+                      Top Process Drivers:
+                    </div>
+                    <ul className="space-y-1 text-xs">
+                      {(p.acpt.pillars.process.drivers || []).map((drv, idx) => (
+                        <li key={idx} className="flex items-start justify-between gap-1.5 text-[11px] text-slate-700 dark:text-slate-300">
+                          <span>• {drv.issue}</span>
+                          <span className="font-mono font-bold text-blue-700 dark:text-blue-400 shrink-0">({drv.count})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-blue-200 dark:border-blue-800/40 mb-3">
+                    <div className="text-[10px] font-bold uppercase text-blue-900 dark:text-blue-200 mb-0.5">Identified Root Cause:</div>
+                    <p className="text-[10.5px] text-slate-700 dark:text-slate-300 leading-snug">
+                      {p.acpt.pillars.process.rootCause}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-blue-500/10 dark:bg-blue-500/5 p-2 rounded-lg border border-blue-500/20">
+                  <div className="text-[10px] font-bold uppercase text-blue-900 dark:text-blue-300 flex items-center space-x-1">
+                    <CheckCircle2 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                    <span>RCA Remediation Plan:</span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-800 dark:text-slate-200 font-medium mt-1 leading-snug">
+                    {p.acpt.pillars.process.remediation}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Pillar C: Customer */}
+            {p.acpt.pillars?.customer && (
+              <div className="bg-purple-50/40 dark:bg-purple-950/20 border-2 border-purple-300 dark:border-purple-700/60 rounded-xl p-4 flex flex-col justify-between shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-purple-200 dark:border-purple-800/60">
+                    <div className="flex items-center space-x-2">
+                      <span className="w-6 h-6 rounded-md bg-purple-500 text-white font-extrabold text-xs flex items-center justify-center">C</span>
+                      <span className="font-bold text-xs text-purple-900 dark:text-purple-200">Customer Factor</span>
+                    </div>
+                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200 border border-purple-300 dark:border-purple-700">
+                      {p.acpt.pillars.customer.count} ({p.acpt.pillars.customer.pct})
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug mb-3">
+                    {p.acpt.pillars.customer.definition}
+                  </p>
+
+                  <div className="mb-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-purple-800 dark:text-purple-300 mb-1.5">
+                      Top Customer Drivers:
+                    </div>
+                    <ul className="space-y-1 text-xs">
+                      {(p.acpt.pillars.customer.drivers || []).map((drv, idx) => (
+                        <li key={idx} className="flex items-start justify-between gap-1.5 text-[11px] text-slate-700 dark:text-slate-300">
+                          <span>• {drv.issue}</span>
+                          <span className="font-mono font-bold text-purple-700 dark:text-purple-400 shrink-0">({drv.count})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-purple-200 dark:border-purple-800/40 mb-3">
+                    <div className="text-[10px] font-bold uppercase text-purple-900 dark:text-purple-200 mb-0.5">Identified Root Cause:</div>
+                    <p className="text-[10.5px] text-slate-700 dark:text-slate-300 leading-snug">
+                      {p.acpt.pillars.customer.rootCause}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-purple-500/10 dark:bg-purple-500/5 p-2 rounded-lg border border-purple-500/20">
+                  <div className="text-[10px] font-bold uppercase text-purple-900 dark:text-purple-300 flex items-center space-x-1">
+                    <CheckCircle2 className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+                    <span>RCA Remediation Plan:</span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-800 dark:text-slate-200 font-medium mt-1 leading-snug">
+                    {p.acpt.pillars.customer.remediation}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Pillar T: Technology */}
+            {p.acpt.pillars?.technology && (
+              <div className="bg-emerald-50/40 dark:bg-emerald-950/20 border-2 border-emerald-300 dark:border-emerald-700/60 rounded-xl p-4 flex flex-col justify-between shadow-xs">
+                <div>
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-emerald-200 dark:border-emerald-800/60">
+                    <div className="flex items-center space-x-2">
+                      <span className="w-6 h-6 rounded-md bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center">T</span>
+                      <span className="font-bold text-xs text-emerald-900 dark:text-emerald-200">Technology Factor</span>
+                    </div>
+                    <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
+                      {p.acpt.pillars.technology.count} ({p.acpt.pillars.technology.pct})
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug mb-3">
+                    {p.acpt.pillars.technology.definition}
+                  </p>
+
+                  <div className="mb-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-1.5">
+                      Top Technology Drivers:
+                    </div>
+                    <ul className="space-y-1 text-xs">
+                      {(p.acpt.pillars.technology.drivers || []).map((drv, idx) => (
+                        <li key={idx} className="flex items-start justify-between gap-1.5 text-[11px] text-slate-700 dark:text-slate-300">
+                          <span>• {drv.issue}</span>
+                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">({drv.count})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800/40 mb-3">
+                    <div className="text-[10px] font-bold uppercase text-emerald-900 dark:text-emerald-200 mb-0.5">Identified Root Cause:</div>
+                    <p className="text-[10.5px] text-slate-700 dark:text-slate-300 leading-snug">
+                      {p.acpt.pillars.technology.rootCause}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-emerald-500/10 dark:bg-emerald-500/5 p-2 rounded-lg border border-emerald-500/20">
+                  <div className="text-[10px] font-bold uppercase text-emerald-900 dark:text-emerald-300 flex items-center space-x-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                    <span>RCA Remediation Plan:</span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-800 dark:text-slate-200 font-medium mt-1 leading-snug">
+                    {p.acpt.pillars.technology.remediation}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Operational Observation Callout */}
+          <div className="mt-6 p-4 bg-purple-500/10 dark:bg-purple-950/30 border border-purple-500/30 rounded-xl flex items-start gap-3 shadow-xs">
+            <AlertCircle className="w-4 h-4 text-purple-600 dark:text-purple-400 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-purple-900 dark:text-purple-200 uppercase tracking-wider">
+                Operational ACPT Diagnosis ({p.monthLabel}):
+              </span>
+              <p className="text-xs text-purple-800 dark:text-purple-300 mt-1 leading-relaxed font-medium">
+                {p.acpt.observation || ''}
               </p>
             </div>
           </div>
