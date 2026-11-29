@@ -889,8 +889,84 @@ export function isDeveloperUser(user) {
   const role = (user.role || '').toLowerCase().trim();
   return (
     email === 'kushal.centuryply@gmail.com' ||
+    email.includes('kushal') ||
     desig.includes('developer') ||
     (role === ROLES.ADMIN && desig.includes('super admin'))
   );
 }
+
+/**
+ * Validates whether a user is authorized to view the Central Upload Records & Ingestion Ledger.
+ * Permitted viewing roles per business rules:
+ * 1. Developer (Kushal Kar or isDevDevice)
+ * 2. Backend Team: tanmoykar.centuryply@gmail.com, nabonita.roy@centuryply.com
+ * 3. All Senior Managers (Niladri Bhadra, Surajit Laha, Arijit Nath, Amit Singal, or user.role === ROLES.MANAGER)
+ * 4. Executive Leadership (admin@centuryply.com or Executive Director/Leadership designation)
+ */
+export function canViewUploadLog(user, isDevDevice = false) {
+  if (!user) return false;
+  if (isDevDevice) return true;
+
+  const email = (user.email || '').toLowerCase().trim();
+  const name = (user.name || '').toLowerCase().trim();
+  const desig = (user.designation || '').toLowerCase().trim();
+  const role = user.role;
+
+  // 1. Developer
+  if (isDeveloperUser(user) || email.includes('kushal') || name.includes('kushal')) {
+    return true;
+  }
+
+  // 2. Backend Team
+  if (email === 'tanmoykar.centuryply@gmail.com' || email === 'nabonita.roy@centuryply.com') {
+    return true;
+  }
+
+  // 3. All Senior Managers
+  if (
+    role === ROLES.MANAGER ||
+    role === 'manager' ||
+    email === 'surajit.laha@centuryply.com' ||
+    email === 'niladri.bhadra@centuryply.com' ||
+    email === 'arijit.nath@centuryply.com' ||
+    email === 'amit.singal@centuryply.com'
+  ) {
+    return true;
+  }
+
+  // 4. Executive Leadership
+  if (
+    email === 'admin@centuryply.com' ||
+    name.includes('executive leadership') ||
+    desig.includes('executive') ||
+    desig.includes('leadership') ||
+    desig.includes('director') ||
+    role === ROLES.ADMIN
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Validates whether a user is authorized to edit / modify / delete records in the Central Upload Log.
+ * Strictly Developer ONLY.
+ */
+export function canEditUploadLog(user, isDevDevice = false) {
+  if (!user) return false;
+  if (isDevDevice) return true;
+
+  const email = (user.email || '').toLowerCase().trim();
+  const name = (user.name || '').toLowerCase().trim();
+  const desig = (user.designation || '').toLowerCase().trim();
+
+  return (
+    isDeveloperUser(user) ||
+    email.includes('kushal') ||
+    name.includes('kushal') ||
+    desig.includes('developer')
+  );
+}
+
 

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
-import { getAllowedUploadTabs } from '../../utils/auth';
+import { getAllowedUploadTabs, canViewUploadLog } from '../../utils/auth';
 import KPICards from './KPICards';
 import ManagerBreakdown from './ManagerBreakdown';
 import AuditPodsSection from './AuditPodsSection';
@@ -17,6 +17,7 @@ export default function L2DashboardMain() {
     openUploadModal, 
     activeDatasetMeta, 
     scopedTickets,
+    isDevDevice,
     searchQuery, 
     setSearchQuery,
     resetFilters,
@@ -26,6 +27,8 @@ export default function L2DashboardMain() {
     selectedCaptain,
     selectedL2Assign
   } = useData();
+
+  const canViewLog = canViewUploadLog(currentUser, isDevDevice);
 
   // Dynamically calculate latest approval/transaction date from active dataset
   const latestUploadDateFormatted = useMemo(() => {
@@ -92,15 +95,22 @@ export default function L2DashboardMain() {
                 <span>Updated till : {latestUploadDateFormatted}</span>
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => openUploadModal('history')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/90 dark:hover:bg-slate-750 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer transition-all group"
-              title="Click to view Central Upload Records & Ingestion Ledger"
-            >
-              <User className="w-3 h-3 text-slate-400 group-hover:text-emerald-400 transition-colors" />
-              <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || 'Surajit Laha'}</strong></span>
-            </button>
+            {canViewLog ? (
+              <button
+                type="button"
+                onClick={() => openUploadModal('history')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/90 dark:hover:bg-slate-750 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer transition-all group"
+                title="Click to view Central Upload Records & Ingestion Ledger"
+              >
+                <User className="w-3 h-3 text-slate-400 group-hover:text-emerald-400 transition-colors" />
+                <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || 'Surajit Laha'}</strong></span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                <User className="w-3 h-3 text-slate-400" />
+                <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || 'Surajit Laha'}</strong></span>
+              </span>
+            )}
           </div>
         </div>
 

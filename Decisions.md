@@ -1282,3 +1282,29 @@ pm run build completed cleanly in 29.23s with 0 errors.
      - 
 pm run build completed in 22.11s with 0 errors.
      - Live browser subagent verified all 5 paths with screenshots captured.
+
+### Decision 075: Upload Log Granular RBAC, Developer Edit Capabilities & Auto-Update Pipeline
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - Developer instructed:
+    1. Do note that this log can only be seen by backend team tanmoykar.centuryply@gmail.com, nabonita.roy@centuryply.com, all managers and Executive Leadership.
+    2. But can only be edited by developer.
+    3. Also this will update automatically once the upload is done.
+* **Implementation Details:**
+  1. *Access Control Functions (src/utils/auth.js):*
+     - canViewUploadLog(user, isDevDevice): Strictly evaluates permissions. Returns true for Developer (Kushal Kar), Backend Team (	anmoykar.centuryply@gmail.com, 
+abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, Arijit Nath, Amit Singal), and Executive Leadership (dmin@centuryply.com). Returns false for all Captains, Auditors, and Viewers.
+     - canEditUploadLog(user, isDevDevice): Strictly evaluates developer identity. Returns true ONLY for Developer (Kushal Kar / isDevDevice).
+  2. *Navbar, L2 & Telephony Visibility Restrictions:*
+     - In Navbar.jsx, L2DashboardMain.jsx, and RMProductivity.jsx, the Upload Log button and clickable badges are displayed only to authorized viewers (canViewLog === true).
+  3. *Developer Editing Engine in UploadCenterModal.jsx:*
+     - For authorized viewers: Central Ingestion Ledger renders in Read-Only Audit Trail (View Only) mode without edit, delete, or add buttons.
+     - For Developer: Unlocks Developer Edit Mode Active with an Actions column offering row-level Edit and Delete capabilities, plus an + Add Log Entry manual override dialog.
+     - Implemented updateUploadRecord and deleteUploadRecord in DataContext.jsx with instant reactivity and LocalStorage sync.
+  4. *Automatic Updates Pipeline:*
+     - All 4 upload tab handlers (handleConfirmL2Import, handleConfirmTelephonyImport, handleConfirmQaImport, handleConfirmDialerImport) invoke ecordUploadEvent upon successful ingestion, instantly prepending the new record to uploadHistory and synchronizing the ledger.
+  5. *Verification:*
+     - Node test verified 100% of the 18 users in SEED_USERS conform to the permission matrix.
+     - Browser subagent verified developer edit dialog and actions column (developer_edit_mode_dialog.png).

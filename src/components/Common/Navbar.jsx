@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
-import { ROLE_DEFINITIONS, ROLES, getPermittedModules, getAllowedUploadTabs } from '../../utils/auth';
+import { ROLE_DEFINITIONS, ROLES, getPermittedModules, getAllowedUploadTabs, canViewUploadLog } from '../../utils/auth';
 import CenturyJoyLogo from './CenturyJoyLogo';
 import { 
   LayoutDashboard, 
@@ -89,6 +89,7 @@ export default function Navbar() {
   const permittedModules = getPermittedModules(currentUser);
   const allowedUploadTabs = getAllowedUploadTabs(currentUser);
   const canUpload = allowedUploadTabs.length > 0;
+  const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const roleConfig = ROLE_DEFINITIONS[currentUser.role] || ROLE_DEFINITIONS[ROLES.VIEWER];
 
   // Auto-redirect if current active module is restricted under the user's supervisory scope
@@ -334,15 +335,17 @@ export default function Navbar() {
               </button>
             )}
 
-            {/* Central Upload History & Ingestion Ledger Button */}
-            <button
-              onClick={() => openUploadModal('history')}
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 group"
-              title="View Central Ingestion Ledger & Upload Records History"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform shrink-0" />
-              <span className="hidden xl:inline">Upload Log</span>
-            </button>
+            {/* Central Upload History & Ingestion Ledger Button - Restricted to Backend Team, Managers & Executive Leadership */}
+            {canViewLog && (
+              <button
+                onClick={() => openUploadModal('history')}
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 group"
+                title="View Central Ingestion Ledger & Upload Records History"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform shrink-0" />
+                <span className="hidden xl:inline">Upload Log</span>
+              </button>
+            )}
 
             {/* Hard Refresh App Button */}
             <button

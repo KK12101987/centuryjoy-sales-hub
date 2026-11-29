@@ -11,7 +11,13 @@ import {
   Download,
   Headphones,
   Check,
-  Eye
+  Eye,
+  Edit2,
+  Trash2,
+  Plus,
+  ShieldCheck,
+  Search,
+  Save
 } from 'lucide-react';
 import { 
   CANONICAL_FIELDS, 
@@ -19,7 +25,7 @@ import {
   transformUploadedData 
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
-import { getAllowedUploadTabs } from '../../utils/auth';
+import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog } from '../../utils/auth';
 import rosterSeed from '../../data/rosterSeed.json';
 
 export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }) {
@@ -32,15 +38,21 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     updateRmMapping,
     hierarchy,
     currentUser,
-    uploadHistory
+    uploadHistory,
+    updateUploadRecord,
+    deleteUploadRecord,
+    addUploadRecord,
+    isDevDevice
   } = useData();
 
   const allowedTabs = getAllowedUploadTabs(currentUser);
+  const canViewLog = canViewUploadLog(currentUser, isDevDevice);
+  const isDeveloper = canEditUploadLog(currentUser, isDevDevice);
 
   // Initialize activeTab to requested tab only if allowed, else first allowed tab
   const getInitialTab = () => {
-    if (initialTab && (allowedTabs.includes(initialTab) || initialTab === 'history')) return initialTab;
-    return allowedTabs[0] || 'history';
+    if (initialTab && (allowedTabs.includes(initialTab) || (initialTab === 'history' && canViewLog))) return initialTab;
+    return allowedTabs[0] || (canViewLog ? 'history' : 'l2');
   };
 
   const [activeTab, setActiveTab] = useState(getInitialTab); // 'l2' | 'telephony' | 'qa' | 'dialer' | 'history'
@@ -48,19 +60,19 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   // Sync activeTab when modal opens or initialTab changes
   React.useEffect(() => {
     if (isOpen && initialTab) {
-      if (allowedTabs.includes(initialTab) || initialTab === 'history') {
+      if (allowedTabs.includes(initialTab) || (initialTab === 'history' && canViewLog)) {
         setActiveTab(initialTab);
       }
     }
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, canViewLog]);
 
-  // Sync activeTab when allowedTabs changes (allow 'history' tab for all authenticated users)
+  // Sync activeTab when allowedTabs changes (allow 'history' tab only if canViewLog)
   React.useEffect(() => {
-    if (activeTab === 'history') return;
+    if (activeTab === 'history' && canViewLog) return;
     if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
-      setActiveTab(allowedTabs[0] || 'history');
+      setActiveTab(allowedTabs[0] || (canViewLog ? 'history' : 'l2'));
     }
-  }, [allowedTabs, activeTab]);
+  }, [allowedTabs, activeTab, canViewLog]);
   
   // Shared state
   const fileInputRef = useRef(null);
@@ -88,7 +100,21 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   // Tab 4: Dialer Ingestion State
   const [dialerRows, setDialerRows] = useState([]);
   const [dialerMode, setDialerMode] = useState('append');
+  // Tab 5: Universal Upload Records Log State
   const [historyFilter, setHistoryFilter] = useState('all');
+  const [historySearch, setHistorySearch] = useState('');
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [isAddingManual, setIsAddingManual] = useState(false);
+  const [manualForm, setManualForm] = useState({
+    domain: 'l2',
+    systemName: 'L2 Financial Approvals & Payouts',
+    fileName: '',
+    uploaderName: currentUser?.name || 'Surajit Laha',
+    uploaderRole: currentUser?.role || 'Divisional Head (Finance & L2 Ops)',
+    recordsCount: '',
+    mode: 'replace',
+    status: 'VERIFIED'
+  });
 
   if (!isOpen) return null;
 
@@ -659,24 +685,26 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             </button>
           )}
 
-          <button
-            onClick={() => handleTabSwitch('history')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'history'
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-            <span>Upload Records &amp; History Log</span>
-          </button>
+          {canViewLog && (
+            <button
+              onClick={() => handleTabSwitch('history')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'history'
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <span>Upload Records &amp; History Log</span>
+            </button>
+          )}
         </div>
 
-        {allowedTabs.length === 0 && activeTab !== 'history' && (
+        {allowedTabs.length === 0 && (!canViewLog || activeTab !== 'history') && (
           <div className="p-8 text-center bg-slate-950/40 border-b border-slate-800 text-slate-400 text-xs">
             <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-2" />
             <p className="font-bold text-white text-sm">Upload Ingestion Restricted</p>
-            <p className="mt-1 max-w-md mx-auto">Your current user role ({currentUser?.designation || currentUser?.role}) operates in read-only review mode without data upload privileges. You can view the central upload records in the history tab.</p>
+            <p className="mt-1 max-w-md mx-auto">Your current user role ({currentUser?.designation || currentUser?.role}) operates in read-only review mode without data upload privileges.</p>
           </div>
         )}
 
@@ -1204,84 +1232,409 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           {/* TAB 5: UNIVERSAL APP-WIDE UPLOAD RECORDS & AUDIT TRAIL LOG */}
           {activeTab === 'history' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
-                <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <span>Central Ingestion Ledger &amp; Upload History</span>
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                      Persistent LocalStorage Log
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Immutable audit record of all dataset uploads performed in Century Joy across all operational domains.
+              {!canViewLog ? (
+                <div className="p-8 text-center bg-slate-900/60 border border-slate-800 rounded-2xl space-y-2">
+                  <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-1" />
+                  <h4 className="text-base font-bold text-white">Central Ingestion Ledger Restricted</h4>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Access to the Central Upload Log is restricted to backend team, Senior Managers, and Executive Leadership.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-400 text-[11px]">Filter Domain:</span>
-                  <select
-                    value={historyFilter}
-                    onChange={(e) => setHistoryFilter(e.target.value)}
-                    className="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
-                  >
-                    <option value="all">All Operational Domains</option>
-                    <option value="l2">L2 Financial Approvals</option>
-                    <option value="telephony">RM Outbound Telephony</option>
-                    <option value="qa">QA Evaluations (7 QC Tools)</option>
-                    <option value="dialer">Dialer CDR Audio Stream</option>
-                    <option value="governance">User Roster Governance</option>
-                  </select>
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <span>Central Ingestion Ledger &amp; Upload History</span>
+                        {isDeveloper ? (
+                          <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                            <ShieldCheck className="w-3 h-3 text-amber-400" />
+                            Developer Edit Mode Active
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                            <Eye className="w-3 h-3 text-emerald-400" />
+                            Read-Only Audit Trail (View Only)
+                          </span>
+                        )}
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {isDeveloper
+                          ? 'Immutable audit record of all dataset uploads. Developer privileges active: edit attributes, prune entries, or insert manual logs.'
+                          : 'Immutable audit record of all dataset uploads performed in Century Joy across all operational domains. Access granted to Backend Team, Senior Managers & Executive Leadership.'}
+                      </p>
+                    </div>
 
-              {/* Upload Log Table */}
-              <div className="overflow-x-auto rounded-xl border border-slate-800 max-h-[460px] overflow-y-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3">Upload ID</th>
-                      <th className="py-2.5 px-3">Domain</th>
-                      <th className="py-2.5 px-3">Ingested File</th>
-                      <th className="py-2.5 px-3">Uploaded By (Name &amp; Role)</th>
-                      <th className="py-2.5 px-3">Timestamp (IST)</th>
-                      <th className="py-2.5 px-3 text-right">Records</th>
-                      <th className="py-2.5 px-3">Mode</th>
-                      <th className="py-2.5 px-3 text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/80 font-medium text-slate-200">
-                    {(uploadHistory || [])
-                      .filter((r) => historyFilter === 'all' || r.domain === historyFilter)
-                      .map((rec, rIdx) => (
-                        <tr key={rIdx} className="hover:bg-slate-800/30 transition-colors">
-                          <td className="py-2.5 px-3 font-mono text-purple-400 font-bold">{rec.id}</td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-bold text-white">{rec.systemName || rec.domain}</div>
-                            <div className="text-[10px] text-slate-500 capitalize">{rec.domain} Domain</div>
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-300 max-w-[160px] truncate">{rec.fileName}</td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-bold text-emerald-300">{rec.uploaderName}</div>
-                            <div className="text-[10px] text-slate-400 truncate">{rec.uploaderRole}</div>
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">{rec.timestamp}</td>
-                          <td className="py-2.5 px-3 font-mono text-right font-bold text-white">
-                            {rec.recordsCount?.toLocaleString()} {rec.recordsUnit || 'recs'}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-bold px-2 py-0.5 rounded capitalize">
-                              {rec.mode}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-center">
-                            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                              ● {rec.status || 'VERIFIED'}
-                            </span>
-                          </td>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {/* Search Input */}
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          placeholder="Search file, uploader, ID..."
+                          value={historySearch}
+                          onChange={(e) => setHistorySearch(e.target.value)}
+                          className="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg pl-8 pr-3 py-1.5 focus:outline-none placeholder-slate-500 w-44 sm:w-56"
+                        />
+                      </div>
+
+                      {/* Domain Filter Dropdown */}
+                      <select
+                        value={historyFilter}
+                        onChange={(e) => setHistoryFilter(e.target.value)}
+                        className="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
+                      >
+                        <option value="all">All Operational Domains</option>
+                        <option value="l2">L2 Financial Approvals</option>
+                        <option value="telephony">RM Outbound Telephony</option>
+                        <option value="qa">QA Evaluations (7 QC Tools)</option>
+                        <option value="dialer">Dialer CDR Audio Stream</option>
+                        <option value="governance">User Roster Governance</option>
+                      </select>
+
+                      {/* Developer Add Button */}
+                      {isDeveloper && (
+                        <button
+                          type="button"
+                          onClick={() => setIsAddingManual(true)}
+                          className="px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg flex items-center gap-1.5 shadow-sm cursor-pointer transition-all shrink-0"
+                          title="Developer: Insert manual upload log entry"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Log Entry</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Upload Log Table */}
+                  <div className="overflow-x-auto rounded-xl border border-slate-800 max-h-[460px] overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <tr>
+                          <th className="py-2.5 px-3">Upload ID</th>
+                          <th className="py-2.5 px-3">Domain</th>
+                          <th className="py-2.5 px-3">Ingested File</th>
+                          <th className="py-2.5 px-3">Uploaded By (Name &amp; Role)</th>
+                          <th className="py-2.5 px-3">Timestamp (IST)</th>
+                          <th className="py-2.5 px-3 text-right">Records</th>
+                          <th className="py-2.5 px-3">Mode</th>
+                          <th className="py-2.5 px-3 text-center">Status</th>
+                          {isDeveloper && <th className="py-2.5 px-3 text-center">Actions</th>}
                         </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/80 font-medium text-slate-200">
+                        {(uploadHistory || [])
+                          .filter((r) => {
+                            const matchesDomain = historyFilter === 'all' || r.domain === historyFilter;
+                            if (!matchesDomain) return false;
+                            if (!historySearch) return true;
+                            const q = historySearch.toLowerCase();
+                            return (
+                              (r.id && r.id.toLowerCase().includes(q)) ||
+                              (r.fileName && r.fileName.toLowerCase().includes(q)) ||
+                              (r.uploaderName && r.uploaderName.toLowerCase().includes(q)) ||
+                              (r.systemName && r.systemName.toLowerCase().includes(q)) ||
+                              (r.uploaderRole && r.uploaderRole.toLowerCase().includes(q))
+                            );
+                          })
+                          .map((rec, rIdx) => (
+                            <tr key={rec.id || rIdx} className="hover:bg-slate-800/30 transition-colors">
+                              <td className="py-2.5 px-3 font-mono text-purple-400 font-bold">{rec.id}</td>
+                              <td className="py-2.5 px-3">
+                                <div className="font-bold text-white">{rec.systemName || rec.domain}</div>
+                                <div className="text-[10px] text-slate-500 capitalize">{rec.domain} Domain</div>
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-slate-300 max-w-[160px] truncate" title={rec.fileName}>
+                                {rec.fileName}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className="font-bold text-emerald-300">{rec.uploaderName}</div>
+                                <div className="text-[10px] text-slate-400 truncate">{rec.uploaderRole}</div>
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">{rec.timestamp}</td>
+                              <td className="py-2.5 px-3 font-mono text-right font-bold text-white">
+                                {Number(rec.recordsCount || 0).toLocaleString()} {rec.recordsUnit || 'recs'}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-bold px-2 py-0.5 rounded capitalize">
+                                  {rec.mode}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                  ● {rec.status || 'VERIFIED'}
+                                </span>
+                              </td>
+                              {isDeveloper && (
+                                <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingRecord({ ...rec })}
+                                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-blue-600/30 text-blue-400 hover:text-blue-300 border border-slate-700 hover:border-blue-500/50 transition-colors cursor-pointer"
+                                      title="Edit Record Metadata (Developer only)"
+                                    >
+                                      <Edit2 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (window.confirm(`Delete upload record ${rec.id} (${rec.fileName})? This action cannot be undone.`)) {
+                                          deleteUploadRecord(rec.id);
+                                        }
+                                      }}
+                                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-600/30 text-red-400 hover:text-red-300 border border-slate-700 hover:border-red-500/50 transition-colors cursor-pointer"
+                                      title="Delete Record (Developer only)"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Developer Inline Edit Dialog */}
+                  {isDeveloper && editingRecord && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+                      <div className="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                            <Edit2 className="w-4 h-4 text-blue-400" />
+                            <span>Edit Upload Record — {editingRecord.id}</span>
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => setEditingRecord(null)}
+                            className="text-slate-400 hover:text-white p-1"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-3 text-xs">
+                          <div>
+                            <label className="block text-slate-400 mb-1 font-semibold">Uploader Name</label>
+                            <input
+                              type="text"
+                              value={editingRecord.uploaderName || ''}
+                              onChange={(e) => setEditingRecord({ ...editingRecord, uploaderName: e.target.value })}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-slate-400 mb-1 font-semibold">Uploader Role</label>
+                            <input
+                              type="text"
+                              value={editingRecord.uploaderRole || ''}
+                              onChange={(e) => setEditingRecord({ ...editingRecord, uploaderRole: e.target.value })}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-slate-400 mb-1 font-semibold">Ingested File Name</label>
+                            <input
+                              type="text"
+                              value={editingRecord.fileName || ''}
+                              onChange={(e) => setEditingRecord({ ...editingRecord, fileName: e.target.value })}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-slate-400 mb-1 font-semibold">Records Count</label>
+                              <input
+                                type="number"
+                                value={editingRecord.recordsCount || ''}
+                                onChange={(e) => setEditingRecord({ ...editingRecord, recordsCount: Number(e.target.value) })}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-slate-400 mb-1 font-semibold">Mode</label>
+                              <select
+                                value={editingRecord.mode || 'replace'}
+                                onChange={(e) => setEditingRecord({ ...editingRecord, mode: e.target.value })}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                              >
+                                <option value="replace">replace</option>
+                                <option value="append">append</option>
+                                <option value="patch">patch</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-slate-400 mb-1 font-semibold">Status</label>
+                              <select
+                                value={editingRecord.status || 'VERIFIED'}
+                                onChange={(e) => setEditingRecord({ ...editingRecord, status: e.target.value })}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                              >
+                                <option value="VERIFIED">VERIFIED</option>
+                                <option value="FLAGGED">FLAGGED</option>
+                                <option value="AUDITED">AUDITED</option>
+                                <option value="ARCHIVED">ARCHIVED</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-slate-400 mb-1 font-semibold">Timestamp (IST)</label>
+                              <input
+                                type="text"
+                                value={editingRecord.timestamp || ''}
+                                onChange={(e) => setEditingRecord({ ...editingRecord, timestamp: e.target.value })}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white font-mono"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setEditingRecord(null)}
+                            className="px-3 py-1.5 text-xs text-slate-300 hover:text-white bg-slate-800 rounded-lg"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateUploadRecord(editingRecord.id, editingRecord);
+                              setEditingRecord(null);
+                            }}
+                            className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-lg shadow-sm flex items-center gap-1.5"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>Save Changes</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Developer Add Manual Record Dialog */}
+                  {isDeveloper && isAddingManual && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+                      <div className="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                            <Plus className="w-4 h-4 text-emerald-400" />
+                            <span>Add Manual Ingestion Record (Developer Override)</span>
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => setIsAddingManual(false)}
+                            className="text-slate-400 hover:text-white p-1"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-3 text-xs">
+                          <div>
+                            <label className="block text-slate-400 mb-1 font-semibold">Domain</label>
+                            <select
+                              value={manualForm.domain}
+                              onChange={(e) => {
+                                const d = e.target.value;
+                                const s = d === 'l2' ? 'L2 Financial Approvals & Payouts' : d === 'telephony' ? 'RM Outbound Telephony Calling' : d === 'qa' ? 'QA Evaluations (7 QC Tools)' : d === 'dialer' ? 'RM Dialer CDR Audio Stream' : 'User Accounts & Scope Governance';
+                                setManualForm({ ...manualForm, domain: d, systemName: s });
+                              }}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                            >
+                              <option value="l2">L2 Financial Approvals</option>
+                              <option value="telephony">RM Outbound Telephony</option>
+                              <option value="qa">QA Evaluations (7 QC Tools)</option>
+                              <option value="dialer">Dialer CDR Audio Stream</option>
+                              <option value="governance">User Roster Governance</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-slate-400 mb-1 font-semibold">Ingested File Name</label>
+                            <input
+                              type="text"
+                              placeholder="e.g. Nov26_Final_Approvals.xlsx"
+                              value={manualForm.fileName}
+                              onChange={(e) => setManualForm({ ...manualForm, fileName: e.target.value })}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-slate-400 mb-1 font-semibold">Uploader Name</label>
+                              <input
+                                type="text"
+                                value={manualForm.uploaderName}
+                                onChange={(e) => setManualForm({ ...manualForm, uploaderName: e.target.value })}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-slate-400 mb-1 font-semibold">Records Count</label>
+                              <input
+                                type="number"
+                                placeholder="e.g. 326"
+                                value={manualForm.recordsCount}
+                                onChange={(e) => setManualForm({ ...manualForm, recordsCount: e.target.value })}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-slate-400 mb-1 font-semibold">Uploader Role</label>
+                            <input
+                              type="text"
+                              value={manualForm.uploaderRole}
+                              onChange={(e) => setManualForm({ ...manualForm, uploaderRole: e.target.value })}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setIsAddingManual(false)}
+                            className="px-3 py-1.5 text-xs text-slate-300 hover:text-white bg-slate-800 rounded-lg"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!manualForm.fileName) {
+                                alert('Please provide a file name.');
+                                return;
+                              }
+                              addUploadRecord({
+                                ...manualForm,
+                                recordsCount: Number(manualForm.recordsCount || 0)
+                              });
+                              setIsAddingManual(false);
+                            }}
+                            className="px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm flex items-center gap-1.5"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Insert Record</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
 

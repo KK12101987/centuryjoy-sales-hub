@@ -1060,3 +1060,30 @@ pm run build in 29.23s with 0 errors).
      - upload_log_l2_click.png
      - upload_log_telephony_ribbon.png
      - upload_log_telephony_click.png
+
+---
+
+## 62. Upload Log Granular RBAC, Developer Edit Capabilities & Auto-Update Pipeline (Implemented & Live Verified)
+- **Developer Request:**
+  - Do note that this log can only be seen by backend team tanmoykar.centuryply@gmail.com, nabonita.roy@centuryply.com, all managers and Executive Leadership.
+  - But can only be edited by developer.
+  - Also this will update automatically once the upload is done.
+- **Implementation & Structure:**
+  1. *Access Control (src/utils/auth.js):*
+     - canViewUploadLog: Whitelists Backend Team (	anmoykar.centuryply@gmail.com, 
+abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Developer. Blocks all Captains, Auditors, and Viewers.
+     - canEditUploadLog: Restricts modification strictly to Developer (Kushal Kar / isDevDevice).
+  2. *Visibility Enforced Across UI:*
+     - Navbar.jsx: Upload Log button hidden for non-authorized roles.
+     - L2DashboardMain.jsx: Uploaded by badge clickable only for authorized roles.
+     - RMProductivity.jsx: Both Uploaded by badges clickable only for authorized roles.
+     - UploadCenterModal.jsx: History tab hidden for non-authorized roles.
+  3. *Developer Editing Engine (UploadCenterModal.jsx & DataContext.jsx):*
+     - Developer unlocks Actions column with Edit (pencil) and Delete (trash) dialogs.
+     - + Add Log Entry dialog for manual overrides.
+     - updateUploadRecord & deleteUploadRecord functions in DataContext.jsx.
+     - Non-developers see Read-Only Audit Trail (View Only) with no modification controls.
+  4. *Automatic Update Pipeline:*
+     - Successful ingestions in L2, Telephony, QA, and Dialer immediately call ecordUploadEvent, automatically prepending the entry to uploadHistory and updating localStorage.
+  5. *Live Verification & Evidence Captured:*
+     - developer_edit_mode_dialog.png

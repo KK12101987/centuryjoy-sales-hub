@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../../context/DataContext';
-import { getAllowedUploadTabs } from '../../utils/auth';
+import { getAllowedUploadTabs, canViewUploadLog } from '../../utils/auth';
 import { verifyWatermarkIntegrity } from '../../utils/integrity';
 import { 
   Search, 
@@ -175,9 +175,12 @@ export default function RMProductivity() {
     selectMonth,
     openUploadModal,
     currentUser,
+    isDevDevice,
     scopeFilter,
     latestUploaders
   } = useData();
+
+  const canViewLog = canViewUploadLog(currentUser, isDevDevice);
 
   // Rule 22 Watermark Integrity Verification
   useEffect(() => {
@@ -604,15 +607,22 @@ export default function RMProductivity() {
             <Clock className="w-3.5 h-3.5 text-slate-400" />
             <span>Updated till : 29/11/2026</span>
           </span>
-          <button
-            type="button"
-            onClick={() => openUploadModal('history')}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/50 shadow-sm cursor-pointer transition-all group"
-            title="Click to view Central Upload Records & Ingestion Ledger"
-          >
-            <User className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform" />
-            <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
-          </button>
+          {canViewLog ? (
+            <button
+              type="button"
+              onClick={() => openUploadModal('history')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/50 shadow-sm cursor-pointer transition-all group"
+              title="Click to view Central Upload Records & Ingestion Ledger"
+            >
+              <User className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform" />
+              <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/50 shadow-sm">
+              <User className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+            </span>
+          )}
         </div>
 
         {canUploadTelephony && (
@@ -909,15 +919,22 @@ export default function RMProductivity() {
                 Click a row to expand/focus. Click column headers to sort.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => openUploadModal('history')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer transition-all"
-              title="Click to view Central Upload Records & Ingestion Ledger"
-            >
-              <User className="w-3 h-3 text-slate-400" />
-              <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
-            </button>
+            {canViewLog ? (
+              <button
+                type="button"
+                onClick={() => openUploadModal('history')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer transition-all"
+                title="Click to view Central Upload Records & Ingestion Ledger"
+              >
+                <User className="w-3 h-3 text-slate-400" />
+                <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                <User className="w-3 h-3 text-slate-400" />
+                <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

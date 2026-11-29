@@ -1069,6 +1069,33 @@ export function DataProvider({ children }) {
     return newEntry;
   };
 
+  const updateUploadRecord = (id, updatedFields) => {
+    verifyWatermarkIntegrity();
+    setUploadHistory((prev) => {
+      const updated = (prev || []).map((r) => (r.id === id ? { ...r, ...updatedFields } : r));
+      try {
+        localStorage.setItem('century_upload_records_log', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+  };
+
+  const deleteUploadRecord = (id) => {
+    verifyWatermarkIntegrity();
+    setUploadHistory((prev) => {
+      const updated = (prev || []).filter((r) => r.id !== id);
+      try {
+        localStorage.setItem('century_upload_records_log', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+  };
+
+  const addUploadRecord = (recordData) => {
+    verifyWatermarkIntegrity();
+    return recordUploadEvent(recordData);
+  };
+
   const latestUploaders = useMemo(() => {
     const map = {
       l2: 'Surajit Laha',
@@ -2193,6 +2220,9 @@ export function DataProvider({ children }) {
     closeUploadModal,
     uploadHistory,
     recordUploadEvent,
+    updateUploadRecord,
+    deleteUploadRecord,
+    addUploadRecord,
     latestUploaders,
     teamEmailChains,
     updateTeamEmailChain,
