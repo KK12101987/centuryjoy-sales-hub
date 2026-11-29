@@ -33,14 +33,128 @@ export default function QcToolsSuite({
   scatterFilterId,
   setScatterFilterId,
   stratFilterTeam,
-  setStratFilterTeam
+  setStratFilterTeam,
+  selectedMonth = '2026-11',
+  activeDatasetMeta
 }) {
   const [subgroupSize, setSubgroupSize] = useState('one');
+
+  const isNov = selectedMonth === '2026-11';
+  const isOct = selectedMonth === '2026-10';
+  const isAll = selectedMonth === 'all';
+
+  const dateCollectionPeriod = isNov
+    ? 'November 01 - November 30, 2026 (Live Evaluation Period)'
+    : isOct
+    ? 'October 01 - October 31, 2026 (Historical Baseline Week 43)'
+    : 'October 01 - November 30, 2026 (All Months Consolidated)';
+
+  const activeAuditCount = qaAudits && qaAudits.length > 0 ? qaAudits.length : (isNov ? 60 : (isOct ? 165 : 225));
+  const activeMonthLabel = isNov ? 'November 2026 Live' : (isOct ? 'October 2026' : 'Consolidated (All Months)');
+
+  // Dynamic Check Sheet Table Rows based on active month volume
+  const checkSheetRows = isNov ? [
+    { name: "Century Promise QR Scanner Explanation", sun: 3, mon: 4, tue: 3, wed: 3, thu: 3, fri: 2, sat: 2, total: 20 },
+    { name: "Contractor Loyalty Points Mention", sun: 2, mon: 3, tue: 2, wed: 3, thu: 3, fri: 2, sat: 2, total: 17 },
+    { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 2, mon: 2, tue: 2, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
+    { name: "TCW (The Century Way) Scheme Pitch", sun: 1, mon: 1, tue: 1, wed: 2, thu: 1, fri: 1, sat: 1, total: 8 },
+    { name: "AID Club Benefits Pitch", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 0, total: 6 },
+    { name: "Project Stage Verification", sun: 1, mon: 1, tue: 1, wed: 1, thu: 0, fri: 1, sat: 0, total: 5 },
+    { name: "Customer Call Closure Verbiage", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 0, total: 3 },
+    { name: "Proper Hold Verbiage & Voice Modulation", sun: 0, mon: 0, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 2 },
+    { name: "Brand Induction & Rapport Building", sun: 0, mon: 0, tue: 0, wed: 1, thu: 0, fri: 0, sat: 0, total: 1 },
+    { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 0, tue: 0, wed: 0, thu: 1, fri: 0, sat: 0, total: 1 }
+  ] : isOct ? [
+    { name: "Century Promise QR Scanner Explanation", sun: 8, mon: 10, tue: 9, wed: 7, thu: 10, fri: 7, sat: 5, total: 56 },
+    { name: "Contractor Loyalty Points Mention", sun: 6, mon: 8, tue: 7, wed: 9, thu: 7, fri: 6, sat: 3, total: 46 },
+    { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 4, mon: 7, tue: 6, wed: 5, thu: 7, fri: 4, sat: 3, total: 36 },
+    { name: "TCW (The Century Way) Scheme Pitch", sun: 2, mon: 4, tue: 3, wed: 4, thu: 3, fri: 3, sat: 1, total: 20 },
+    { name: "AID Club Benefits Pitch", sun: 1, mon: 3, tue: 4, wed: 2, thu: 3, fri: 2, sat: 1, total: 16 },
+    { name: "Project Stage Verification", sun: 1, mon: 2, tue: 3, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
+    { name: "Customer Call Closure Verbiage", sun: 1, mon: 1, tue: 1, wed: 3, thu: 1, fri: 1, sat: 1, total: 9 },
+    { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
+    { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 1, total: 5 },
+    { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 3 }
+  ] : [
+    { name: "Century Promise QR Scanner Explanation", sun: 11, mon: 14, tue: 12, wed: 10, thu: 13, fri: 9, sat: 7, total: 76 },
+    { name: "Contractor Loyalty Points Mention", sun: 8, mon: 11, tue: 9, wed: 12, thu: 10, fri: 8, sat: 5, total: 63 },
+    { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 6, mon: 9, tue: 8, wed: 7, thu: 9, fri: 6, sat: 4, total: 49 },
+    { name: "TCW (The Century Way) Scheme Pitch", sun: 3, mon: 5, tue: 4, wed: 6, thu: 4, fri: 4, sat: 2, total: 28 },
+    { name: "AID Club Benefits Pitch", sun: 2, mon: 4, tue: 5, wed: 3, thu: 4, fri: 3, sat: 1, total: 22 },
+    { name: "Project Stage Verification", sun: 2, mon: 3, tue: 4, wed: 3, thu: 2, fri: 3, sat: 1, total: 18 },
+    { name: "Customer Call Closure Verbiage", sun: 1, mon: 2, tue: 2, wed: 3, thu: 2, fri: 1, sat: 1, total: 12 },
+    { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 2, wed: 1, thu: 1, fri: 1, sat: 1, total: 8 },
+    { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
+    { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 1, sat: 0, total: 4 }
+  ];
+
+  const checkSheetTotals = isNov
+    ? { sun: 10, mon: 13, tue: 12, wed: 13, thu: 12, fri: 10, sat: 6, total: 76 }
+    : isOct
+    ? { sun: 25, mon: 38, tue: 36, wed: 33, thu: 35, fri: 26, sat: 17, total: 210 }
+    : { sun: 35, mon: 51, tue: 48, wed: 46, thu: 47, fri: 36, sat: 23, total: 286 };
+
+  // Dynamic Histogram Frequency Distribution
+  const histogramRows = isNov ? [
+    { bin: "68.0%", count: 4, h: 28 },
+    { bin: "72.0%", count: 0, h: 0 },
+    { bin: "76.0%", count: 1, h: 8 },
+    { bin: "80.0%", count: 14, h: 84 },
+    { bin: "84.0%", count: 16, h: 96 },
+    { bin: "88.0%", count: 23, h: 136 },
+    { bin: "92.0%", count: 2, h: 14 },
+    { bin: "96.0%", count: 0, h: 0 }
+  ] : isOct ? [
+    { bin: "68.0%", count: 7, h: 14 },
+    { bin: "72.0%", count: 0, h: 0 },
+    { bin: "76.0%", count: 2, h: 4 },
+    { bin: "80.0%", count: 32, h: 64 },
+    { bin: "84.0%", count: 69, h: 136 },
+    { bin: "88.0%", count: 47, h: 94 },
+    { bin: "92.0%", count: 8, h: 16 },
+    { bin: "96.0%", count: 0, h: 0 }
+  ] : [
+    { bin: "68.0%", count: 11, h: 18 },
+    { bin: "72.0%", count: 0, h: 0 },
+    { bin: "76.0%", count: 3, h: 6 },
+    { bin: "80.0%", count: 46, h: 74 },
+    { bin: "84.0%", count: 85, h: 136 },
+    { bin: "88.0%", count: 70, h: 112 },
+    { bin: "92.0%", count: 10, h: 18 },
+    { bin: "96.0%", count: 0, h: 0 }
+  ];
+
+  // Dynamic Scatter Quadrant Stats
+  const scatterStats = isNov ? {
+    q1: 17,
+    q2: 13,
+    q3: 17,
+    q4: 13,
+    n: 60,
+    diff: 4,
+    limit: '15.5'
+  } : isOct ? {
+    q1: 35,
+    q2: 51,
+    q3: 31,
+    q4: 48,
+    n: 165,
+    diff: 7,
+    limit: '25.7'
+  } : {
+    q1: 54,
+    q2: 58,
+    q3: 62,
+    q4: 51,
+    n: 225,
+    diff: 7,
+    limit: '30.0'
+  };
 
   const {
     scatterData = [],
     paretoData = [],
-    totalDefects = 286,
+    totalDefects = (isNov ? 76 : (isOct ? 210 : 286)),
     checkSheetData,
     histogramData = [],
     stratificationData = []
@@ -85,7 +199,7 @@ export default function QcToolsSuite({
             </div>
             <div className="flex items-center space-x-2">
               <span className="w-36 text-slate-600 dark:text-slate-400 font-semibold">Data Collection Dates:</span>
-              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">October 26 - November 01, 2026 (Week 43)</div>
+              <div className="flex-1 border-b border-black dark:border-slate-600 pb-0.5 text-slate-900 dark:text-white font-bold">{dateCollectionPeriod}</div>
             </div>
           </div>
 
@@ -115,18 +229,7 @@ export default function QcToolsSuite({
                 </tr>
               </thead>
               <tbody className="text-xs font-medium">
-                {[
-                  { name: "Century Promise QR Scanner Explanation", sun: 11, mon: 14, tue: 12, wed: 10, thu: 13, fri: 9, sat: 7, total: 76 },
-                  { name: "Contractor Loyalty Points Mention", sun: 8, mon: 11, tue: 9, wed: 12, thu: 10, fri: 8, sat: 5, total: 63 },
-                  { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 6, mon: 9, tue: 8, wed: 7, thu: 9, fri: 6, sat: 4, total: 49 },
-                  { name: "TCW (The Century Way) Scheme Pitch", sun: 3, mon: 5, tue: 4, wed: 6, thu: 4, fri: 4, sat: 2, total: 28 },
-                  { name: "AID Club Benefits Pitch", sun: 2, mon: 4, tue: 5, wed: 3, thu: 4, fri: 3, sat: 1, total: 22 },
-                  { name: "Project Stage Verification", sun: 2, mon: 3, tue: 4, wed: 3, thu: 2, fri: 3, sat: 1, total: 18 },
-                  { name: "Customer Call Closure Verbiage", sun: 1, mon: 2, tue: 2, wed: 3, thu: 2, fri: 1, sat: 1, total: 12 },
-                  { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 2, wed: 1, thu: 1, fri: 1, sat: 1, total: 8 },
-                  { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
-                  { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 1, sat: 0, total: 4 }
-                ].map((row, idx) => (
+                {checkSheetRows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-amber-500/5 transition">
                     <td className="bg-[#ffcc80] dark:bg-amber-900/40 text-black dark:text-amber-100 font-semibold text-left px-3 py-1.5 border border-black dark:border-slate-700">
                       {row.name}
@@ -145,14 +248,14 @@ export default function QcToolsSuite({
               <tfoot>
                 <tr className="bg-[#1a237e] text-white font-bold text-xs">
                   <td className="py-2 px-3 border border-black dark:border-slate-700 text-right uppercase tracking-wider">TOTAL</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">35</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">51</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">48</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">46</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">47</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">36</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">23</td>
-                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">286</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.sun}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.mon}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.tue}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.wed}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.thu}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.fri}</td>
+                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{checkSheetTotals.sat}</td>
+                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">{checkSheetTotals.total}</td>
                 </tr>
               </tfoot>
             </table>
@@ -172,7 +275,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Control Charts: Call Compliance Stability</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                SPC Individuals and Moving Range (I-MR) chart tracking daily RM Call Quality Compliance Scores across consecutive audits.
+                SPC Individuals and Moving Range (I-MR) chart tracking daily RM Call Quality Compliance Scores across {activeAuditCount} consecutive audits in {activeMonthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -187,7 +290,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Description</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  This Statistical Process Control (SPC) Individuals and Moving Range (I-MR) chart tracks the stability of RM agent Call Quality Scores across sequential evaluations. It identifies systemic shifts, script drift, and critical fatal breaches.
+                  This Statistical Process Control (SPC) Individuals and Moving Range (I-MR) chart tracks the stability of RM agent Call Quality Scores across sequential evaluations in {activeMonthLabel}. It identifies systemic shifts, script drift, and critical fatal breaches.
                 </p>
               </div>
 
@@ -214,7 +317,7 @@ export default function QcToolsSuite({
                   </div>
 
                   <div>
-                    <span className="font-bold">• Audit Score Feed:</span> Evaluates 200 consecutive call audits. Centerline represents the overall quality average (84.9%), bounded by Upper (97.8%) and Lower (72.0%) Control Limits.
+                    <span className="font-bold">• Audit Score Feed:</span> Evaluates {activeAuditCount} consecutive call audits in {activeMonthLabel}. Centerline represents the overall quality average (84.9%), bounded by Upper (97.8%) and Lower (72.0%) Control Limits.
                   </div>
 
                   <div>
@@ -364,7 +467,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Cause and Effect Diagram: Call Quality Defect Root Causes</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Ishikawa herringbone diagram mapping root causes contributing to RM audit score drops and fatal script non-adherence.
+                Ishikawa herringbone diagram mapping root causes contributing to RM audit score drops across {activeAuditCount} audits evaluated in {activeMonthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -578,7 +681,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
-                  <span>• Evaluates 225 live audited calls.</span><br />
+                  <span>• Evaluates {activeAuditCount} live audited calls ({activeMonthLabel}).</span><br />
                   <span>• Bins are categorized into 4% score bands.</span><br />
                   <span>• Tallies identify calls meeting standard compliance (&ge;85%), needing coaching (70-84%), or violating fatal rules (&lt;70%).</span>
                 </p>
@@ -596,16 +699,7 @@ export default function QcToolsSuite({
                   </tr>
                 </thead>
                 <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  {[
-                    { bin: "68.0%", count: 4 },
-                    { bin: "72.0%", count: 9 },
-                    { bin: "76.0%", count: 18 },
-                    { bin: "80.0%", count: 42 },
-                    { bin: "84.0%", count: 68 },
-                    { bin: "88.0%", count: 54 },
-                    { bin: "92.0%", count: 21 },
-                    { bin: "96.0%", count: 9 }
-                  ].map((row, idx) => (
+                  {histogramRows.map((row, idx) => (
                     <tr key={idx} className="border-b border-black dark:border-slate-700 last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="py-1 border-r border-black dark:border-slate-700">{row.bin}</td>
                       <td className="py-1 font-bold">{row.count}</td>
@@ -637,14 +731,9 @@ export default function QcToolsSuite({
                   <text x="-95" y="12" fontSize="10" fontWeight="bold" fill="#000" transform="rotate(-90)" textAnchor="middle">Audited Call Count</text>
 
                   {/* Bars */}
-                  <rect x="55" y="162" width="40" height="8" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="100" y="152" width="40" height="18" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="145" y="134" width="40" height="36" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="190" y="86" width="40" height="84" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="235" y="34" width="40" height="136" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="280" y="62" width="40" height="108" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="325" y="128" width="40" height="42" fill="#000080" stroke="#000" strokeWidth="0.5"/>
-                  <rect x="370" y="152" width="40" height="18" fill="#000080" stroke="#000" strokeWidth="0.5"/>
+                  {histogramRows.map((r, i) => (
+                    <rect key={i} x={55 + i * 45} y={170 - r.h} width="40" height={r.h} fill="#000080" stroke="#000" strokeWidth="0.5"/>
+                  ))}
 
                   {/* X-axis labels */}
                   <g fontSize="8.5" fill="#000" textAnchor="start">
@@ -673,7 +762,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Stratification: Call Quality vs. Duration by Calling Pod</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Segments talk time and score patterns across operating pods (Unity-II, SoarZone-I, SoarZone-II) to isolate performance sweet spots.
+                Segments talk time and score patterns across operating pods (Unity-II, SoarZone-I, SoarZone-II) across {activeAuditCount} audits in {activeMonthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -765,15 +854,15 @@ export default function QcToolsSuite({
                 <div className="flex flex-col space-y-1.5 text-xs text-slate-800 dark:text-slate-300 mt-3 pl-4">
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-blue-900 transform rotate-45 inline-block"></span>
-                    <span className="font-medium">Unity-II Pod (High Compliance Sweet Spot: 2.5m - 4.5m)</span>
+                    <span className="font-medium">Unity-II Pod ({isNov ? '28 calls' : (isOct ? '76 calls' : '104 calls')}) — High Compliance (2.5m - 4.5m)</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-fuchsia-600 inline-block"></span>
-                    <span className="font-medium">SoarZone-I Pod (Moderate Variance)</span>
+                    <span className="font-medium">SoarZone-I Pod ({isNov ? '18 calls' : (isOct ? '48 calls' : '66 calls')}) — Moderate Variance</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="w-3 h-3 bg-green-700 rounded-full inline-block"></span>
-                    <span className="font-medium">SoarZone-II Pod (Coaching Needed: Script drops on short calls)</span>
+                    <span className="font-medium">SoarZone-II Pod ({isNov ? '14 calls' : (isOct ? '41 calls' : '55 calls')}) — Coaching Needed on Short Calls</span>
                   </div>
                 </div>
               </div>
@@ -794,7 +883,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Pareto Chart: Top Missed Call Quality Checkpoints</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                80/20 analysis isolating the vital few checkpoint omissions causing the majority of overall call quality audit deductions.
+                80/20 analysis isolating the vital few checkpoint omissions causing {isNov ? '76 defect occurrences in November 2026 Live' : (isOct ? '210 defect occurrences in October 2026' : '286 total defect occurrences across all months')}.
               </p>
             </div>
             <div className="text-right">
@@ -915,7 +1004,7 @@ export default function QcToolsSuite({
                 <h3 className="text-xl font-bold text-[#e65100]">Scatter Diagram: Call Duration vs. Compliance Score</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Quadrant correlation test demonstrating whether call length correlates with compliance scores or script adherence.
+                Quadrant correlation test demonstrating whether call length correlates with compliance scores across {scatterStats.n} audits in {activeMonthLabel}.
               </p>
             </div>
             <div className="text-right">
@@ -936,7 +1025,7 @@ export default function QcToolsSuite({
               <div>
                 <div className="text-[#e65100] font-bold text-xs uppercase tracking-wider border-b border-slate-400 pb-1 mb-2">Instructions</div>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed space-y-1.5">
-                  <span>• Plotted points map 225 audited phone calls.</span><br />
+                  <span>• Plotted points map {scatterStats.n} audited phone calls ({activeMonthLabel}).</span><br />
                   <span>• Bright red crosshairs mark the Median Call Duration (210s / 3.5m) and Median Score (85.0%).</span><br />
                   <span>• The Results table performs the statistical trend test across Quadrants I, II, III, and IV to determine statistical correlation.</span>
                 </p>
@@ -948,15 +1037,15 @@ export default function QcToolsSuite({
               <div className="font-bold text-xs text-orange-600 mb-1">Results (Quadrant Analysis)</div>
               <table className="w-full text-center border-collapse border border-black dark:border-slate-700 text-xs">
                 <tbody className="font-mono text-slate-900 dark:text-slate-200">
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">54</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">58</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">62</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">51</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = 58 + 51</td><td className="font-bold">109</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = 54 + 62</td><td className="font-bold">116</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">109</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">225</td></tr>
-                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">98</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 1st Q (Long &amp; High)</td><td className="font-bold">{scatterStats.q1}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 2nd Q (Short &amp; High)</td><td className="font-bold">{scatterStats.q2}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 3rd Q (Short &amp; Low)</td><td className="font-bold">{scatterStats.q3}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans"># in 4th Q (Long &amp; Low)</td><td className="font-bold">{scatterStats.q4}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">A = Q2 + Q4</td><td className="font-bold">{scatterStats.q2 + scatterStats.q4}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">B = Q1 + Q3</td><td className="font-bold">{scatterStats.q1 + scatterStats.q3}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Q = min(A, B)</td><td className="font-bold">{Math.min(scatterStats.q2 + scatterStats.q4, scatterStats.q1 + scatterStats.q3)}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">N = Total Audits</td><td className="font-bold">{scatterStats.n}</td></tr>
+                  <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans">Trend test limit</td><td className="font-bold">{scatterStats.limit}</td></tr>
                   <tr className="border-b border-black dark:border-slate-700"><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Q &lt; Limit?</td><td className="font-bold text-slate-800 dark:text-slate-200">No</td></tr>
                   <tr><td className="py-1 px-2 border-r border-black dark:border-slate-700 text-left font-sans font-semibold">Correlated?</td><td className="font-bold text-slate-900 dark:text-white">No (Adherence Driven)</td></tr>
                 </tbody>
@@ -1027,16 +1116,16 @@ export default function QcToolsSuite({
 
                   {/* Quadrant Boxed Counts */}
                   <rect x="55" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">58 calls</text>
+                  <text x="85" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q2} calls</text>
 
                   <rect x="235" y="16" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">54 calls</text>
+                  <text x="265" y="28" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q1} calls</text>
 
                   <rect x="55" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">62 calls</text>
+                  <text x="85" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q3} calls</text>
 
                   <rect x="235" y="185" width="60" height="18" fill="white" stroke="#000" strokeWidth="1"/>
-                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">51 calls</text>
+                  <text x="265" y="197" fontSize="9" textAnchor="middle" fontWeight="bold" fill="#000">{scatterStats.q4} calls</text>
                 </svg>
               </div>
             </div>

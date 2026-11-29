@@ -348,8 +348,16 @@ export function DataProvider({ children }) {
     return DEFAULT_ALL_TICKETS;
   });
 
-  // Selected Month for L2: '2026-10' | '2026-11' | 'all'
-  const [selectedMonth, setSelectedMonth] = useState('2026-10');
+  // Selected Month: Always default to current live operational month ('2026-11' / November 2026)
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    try {
+      const now = new Date();
+      const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      return currentYm || '2026-11';
+    } catch {
+      return '2026-11';
+    }
+  });
   const selectMonth = (monthKey) => {
     setSelectedMonth(monthKey);
   };

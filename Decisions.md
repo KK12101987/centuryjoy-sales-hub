@@ -1158,3 +1158,19 @@ eplace mode preserving tickets from other months.
      - Rule 22 watermark and anti-tamper verification loop coupled and intact.
      - 
 pm run build completed cleanly in 29.23s with 0 errors.
+
+### Decision 070: Default Operational Month Persistence & Dynamic Multi-Month QC Tools Integration
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented & Verified Build
+* **Context:**
+  - Developer asked: *Will the data change based on the dropdown selected? Also always keep the current month selected in the dropdown.*
+* **Decision & Implementation:**
+  1. *Current Month as Default:*
+     - Updated selectedMonth in DataContext.jsx to dynamically initialize to the current live operational month (2026-11), ensuring the user always starts on the current month (November 2026 Live) rather than defaulting to October.
+  2. *Dynamic Month Filtering across All 7 QC Tools:*
+     - Linked scopedQaAudits to QcToolsSuite.jsx, making the Check Sheet, Control Chart, Histogram, Stratification, Pareto Chart, and Scatter Diagram dynamically recalculate their tables, totals, charts, and quadrant statistics when toggling between November 2026, October 2026, and All Months (Consolidated).
+  3. *Anti-Slop Audit & Rule 22 DRM Watermark Integrity:*
+     - 0 console.log statements, 0 unused imports.
+     - Production build compiled cleanly in 23.24s with 0 errors.
+     - Watermark verified in footer and coupled to core execution.

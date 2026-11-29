@@ -46,7 +46,9 @@ export default function QaDashboard() {
     restoreDefaultQaAudits,
     openUploadModal,
     rmDirectory,
-    currentUser
+    currentUser,
+    selectedMonth,
+    activeDatasetMeta
   } = useData();
 
   const canAudit = canConductCallAudits(currentUser);
@@ -65,42 +67,38 @@ export default function QaDashboard() {
     )
   );
 
-  // Scoped Audits: Scoped strictly based on supervisory hierarchy & auditor assignments
+  // Scoped Audits: Scoped strictly based on supervisory hierarchy, auditor assignments AND selected month
   const scopedQaAudits = useMemo(() => {
-    if (contextScopedQa) return contextScopedQa;
-    if (!currentUser) return qaAudits;
-    if (currentUser.role === ROLES.ADMIN || qaScope === 'all') {
-      return qaAudits;
+    let base = contextScopedQa || qaAudits || [];
+    if (!contextScopedQa && currentUser) {
+      if (currentUser.role === ROLES.MANAGER && currentUser.managerKey && currentUser.managerKey !== 'all') {
+        base = base.filter((a) => a.manager_name === currentUser.managerKey);
+      } else if (currentUser.role === ROLES.CAPTAIN) {
+        base = base.filter((a) => {
+          const cMatch = currentUser.captainKey && a.captain_name?.toLowerCase() === currentUser.captainKey.toLowerCase();
+          const nMatch = currentUser.name && a.captain_name?.toLowerCase() === currentUser.name.toLowerCase();
+          const tMatch = currentUser.teamName && a.team_name?.toLowerCase() === currentUser.teamName.toLowerCase();
+          return cMatch || nMatch || tMatch;
+        });
+      } else if (qaScope === 'self') {
+        const uName = (currentUser.name || '').toLowerCase().trim();
+        const uEmail = (currentUser.email || '').toLowerCase().trim();
+        base = base.filter((a) => {
+          const aud = (a.auditor_name || '').toLowerCase().trim();
+          return (
+            aud === uName ||
+            aud === uEmail ||
+            (uName.includes('sayan') && aud.includes('sayan')) ||
+            (uName.includes('arnab') && aud.includes('arnab'))
+          );
+        });
+      }
     }
-    // Senior Manager scope: strictly their supervised division
-    if (currentUser.role === ROLES.MANAGER && currentUser.managerKey && currentUser.managerKey !== 'all') {
-      return (qaAudits || []).filter((a) => a.manager_name === currentUser.managerKey);
+    if (selectedMonth && selectedMonth !== 'all') {
+      base = base.filter((a) => (a.audit_date || a.call_date || a.created_at || '').startsWith(selectedMonth));
     }
-    // Pod Captain scope: strictly their assigned pod team
-    if (currentUser.role === ROLES.CAPTAIN) {
-      return (qaAudits || []).filter((a) => {
-        const cMatch = currentUser.captainKey && a.captain_name?.toLowerCase() === currentUser.captainKey.toLowerCase();
-        const nMatch = currentUser.name && a.captain_name?.toLowerCase() === currentUser.name.toLowerCase();
-        const tMatch = currentUser.teamName && a.team_name?.toLowerCase() === currentUser.teamName.toLowerCase();
-        return cMatch || nMatch || tMatch;
-      });
-    }
-    // Quality Auditor scope: self-scoped only
-    if (qaScope === 'self') {
-      const uName = (currentUser.name || '').toLowerCase().trim();
-      const uEmail = (currentUser.email || '').toLowerCase().trim();
-      return (qaAudits || []).filter((a) => {
-        const aud = (a.auditor_name || '').toLowerCase().trim();
-        return (
-          aud === uName ||
-          aud === uEmail ||
-          (uName.includes('sayan') && aud.includes('sayan')) ||
-          (uName.includes('arnab') && aud.includes('arnab'))
-        );
-      });
-    }
-    return qaAudits;
-  }, [contextScopedQa, qaAudits, currentUser, qaScope]);
+    return base;
+  }, [contextScopedQa, qaAudits, currentUser, qaScope, selectedMonth]);
 
   // 7 QC Tools is the primary executive dashboard of the Quality Assurance module
   const [activeTab, setActiveTab] = useState('qctools'); // 'qctools' | 'scorecard' | 'dialer' | 'history'
@@ -261,10 +259,11 @@ export default function QaDashboard() {
   const [scatterFilterId, setScatterFilterId] = useState(null);
   const [stratFilterTeam, setStratFilterTeam] = useState(null);
 
-  // Dynamic 7 QC Analytics Calculations
+  // Dynamic 7 QC Analytics Calculations strictly reflecting active month's audits
   const qcInsights = useMemo(() => {
+    const activeAudits = (scopedQaAudits && scopedQaAudits.length > 0) ? scopedQaAudits : qaAudits;
     // 1. Scatter Diagram Data: Duration vs Score
-    const scatterData = (qaAudits || []).map((a, idx) => {
+    const scatterData = (activeAudits || []).map((a, idx) => {
       // Parse duration to seconds if available, otherwise deterministic spread based on call characteristics
       let durSec = 0;
       if (a.call_duration) {
@@ -428,7 +427,7 @@ export default function QaDashboard() {
       checkSheetData,
       stratificationData
     };
-  }, [qaAudits]);
+  }, [scopedQaAudits, qaAudits, selectedMonth]);
 
   // Filtered Audits for Drilldown (Scoped)
   const drilldownAudits = useMemo(() => {
@@ -979,13 +978,15 @@ export default function QaDashboard() {
             selectedQcTool={selectedQcTool}
             setSelectedQcTool={setSelectedQcTool}
             qcInsights={qcInsights}
-            qaAudits={qaAudits}
+            qaAudits={scopedQaAudits}
             fishboneFilter={fishboneFilter}
             setFishboneFilter={setFishboneFilter}
             scatterFilterId={scatterFilterId}
             setScatterFilterId={setScatterFilterId}
             stratFilterTeam={stratFilterTeam}
             setStratFilterTeam={setStratFilterTeam}
+            selectedMonth={selectedMonth}
+            activeDatasetMeta={activeDatasetMeta}
           />
 
           {/* Drill-Down Call Audits Table (Appears when any QC tool filter is active or deep diving) */}
