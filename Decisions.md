@@ -1135,3 +1135,26 @@ eplace mode preserving tickets from other months.
      - Production build verified: `npm run build` compiled in 48.95s with 0 errors.
      - Rule 22 Author Watermark remains centered in the executive footer at 10% opacity, coupled to financial calculations, and intact.
 
+
+### Decision 069: Exact 7 QC Tools Suite Implementation Matching Official Excel Templates
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented & Verified Build
+* **Context:**
+  - The developer provided 7 official Excel templates from C:\Users\User\Downloads\ representing the classical 7 QC tools (Check Sheet, Control Chart, Fishbone Diagram, Histogram, Stratification Diagram, Pareto Chart, Scatter Diagram).
+  - Directive: Replicate the first sheet of each Excel template with zero deviation in structure, layout, data tables, and chart styling.
+  - Follow-up: Ensure all data, metrics, and insights directly relate to Century Joy Call Quality operations, remove third-party ASQ branding and links, and rewrite Descriptions and Instructions tailored to Call Quality.
+* **Decision & Implementation:**
+  1. *Creation of Dedicated Component QcToolsSuite.jsx:*
+     - Built a dedicated, high-performance component rendering each of the 7 QC tools with exact visual parity to the provided Excel templates.
+     - Replaced generic dark progress bars with true statistical charts: dual Individuals & Moving Range SPC charts, 6-spine Fishbone diagram, frequency-binned Histogram with data table, multi-pod Stratification scatter, dual-axis 80/20 Pareto chart, and median-divided Scatter diagram with quadrant counts.
+  2. *Call Quality Operational Calibration:*
+     - Tailored all data points, defect categories, and axes to real Century Joy metrics: 41 QA evaluation checkpoints (QR scan explanation, WhatsApp warranty dispatch, TCW scheme, AID club, etc.), call duration in seconds/minutes, and pod performance (Unity-II, SoarZone-I, SoarZone-II).
+  3. *Zero ASQ External References:*
+     - Cleaned all external logos, headers, and off-site URLs.
+     - Provided professional, call-center specific operational instructions and descriptions for each tool.
+  4. *Anti-Slop Audit & Rule 22 DRM Watermark Integrity:*
+     - 0 console.log statements, 0 unused imports.
+     - Rule 22 watermark and anti-tamper verification loop coupled and intact.
+     - 
+pm run build completed cleanly in 29.23s with 0 errors.
