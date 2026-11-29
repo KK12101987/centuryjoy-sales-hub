@@ -13,7 +13,11 @@ import {
   AlertCircle,
   TrendingUp,
   CheckCircle2,
-  Info
+  Info,
+  UploadCloud,
+  FileEdit,
+  RotateCcw,
+  ClipboardX
 } from 'lucide-react';
 
 /**
@@ -35,7 +39,11 @@ export default function QcToolsSuite({
   stratFilterTeam,
   setStratFilterTeam,
   selectedMonth = '2026-11',
-  activeDatasetMeta
+  activeDatasetMeta,
+  onOpenUploadModal,
+  onNavigateToScorecard,
+  onRestoreDefault,
+  isDev
 }) {
   const [subgroupSize, setSubgroupSize] = useState('one');
 
@@ -857,7 +865,7 @@ export default function QcToolsSuite({
       const filtered = selectedMonth === 'all' 
         ? qaAudits 
         : qaAudits.filter(a => (a.audit_date || a.date || '').startsWith(selectedMonth));
-      if (filtered.length >= 10) {
+      if (filtered.length >= 1) {
         rawScores = filtered.map(a => Number(a.overall_score || 0));
       }
     }
@@ -1089,6 +1097,89 @@ export default function QcToolsSuite({
   }, [subgroupSize, selectedMonth, qaAudits, p, isNov, isOct]);
 
   const cc = computedControlChart;
+
+  const hasAudits = Array.isArray(qaAudits) && qaAudits.length > 0;
+
+  if (!hasAudits) {
+    return (
+      <div className="bg-white dark:bg-[#0e1320] border-2 border-dashed border-slate-300 dark:border-slate-800 rounded-2xl p-8 sm:p-12 text-center transition-all shadow-sm">
+        <div className="max-w-xl mx-auto flex flex-col items-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20 shadow-sm">
+            <ClipboardX className="w-8 h-8" />
+          </div>
+
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 mb-2">
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>Historical Audit Data Purged</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              No Audit Records in Active Scope
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-lg">
+              All call audit records have been purged (0 evaluations found in active scope for {isAll ? 'All Months (Consolidated)' : p.monthLabel}). The <strong>7 QC Analytics Suite</strong> and <strong>ACPT Root Cause Engine</strong> dynamically derive their statistical control limits, defect frequencies, and pod stratifications from evaluated calls.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full pt-4">
+            <button
+              type="button"
+              onClick={onOpenUploadModal}
+              className="p-4 rounded-xl border-2 border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-500 transition-all text-left flex flex-col justify-between group cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-bold text-xs text-amber-900 dark:text-amber-200">Ingest Call Audit Report</span>
+                  <UploadCloud className="w-4 h-4 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                  Upload an Excel or CSV audit file (including flat legacy score sheets without sub-sections).
+                </p>
+              </div>
+              <div className="mt-3 text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                <span>Open Upload Center</span>
+                <span>→</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onNavigateToScorecard}
+              className="p-4 rounded-xl border-2 border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/20 hover:border-indigo-500 transition-all text-left flex flex-col justify-between group cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-bold text-xs text-indigo-900 dark:text-indigo-200">Conduct New Audit</span>
+                  <FileEdit className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                  Evaluate a pending call from the dialer queue or create a new 41-parameter QA evaluation.
+                </p>
+              </div>
+              <div className="mt-3 text-[11px] font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1">
+                <span>Open QA Scorecard</span>
+                <span>→</span>
+              </div>
+            </button>
+          </div>
+
+          {isDev && onRestoreDefault && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={onRestoreDefault}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 transition-all cursor-pointer shadow-xs"
+                title="Developer Only: Restore the default 225 calibrated enterprise audits"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore Default Calibrated Benchmark Dataset (225 Audits)</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

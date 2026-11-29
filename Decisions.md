@@ -1447,3 +1447,41 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
     - All charts show high contrast with bright, crisp markers.
     - Tool 8 ACPT Analysis renders cleanly with proportional distribution bar and 4 diagnostic cards.
     - Evidence captured: `step_10_shot_1_stratification_verified.png`, `step_14_shot_1_pareto_verified.png`, `step_16_shot_1_scatter_verified.png`, `step_18_shot_1_acpt_analysis_verified.png`.
+
+---
+
+### Decision 081: Elimination of Phantom Values on Audit Purge & True Zero-State Implementation for QA & 7 QC Analytics Suite
+* **Date:** 2026-11-29
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - When the user purged historical call audit data, the History tab showed 0 records (`History (0)`), but:
+    1. Overall QA Compliance still showed `85.3% Benchmark Met` with `+0.3% Margin`.
+    2. Compliance Pass Rate still showed `91.7% Passing`.
+    3. The 7 QC Analytics Suite continued to render all 7 QC tools (Check Sheet, Control Charts, Fishbone, Histogram, Stratification, Pareto, Scatter, ACPT) populated with 60 evaluations / 76 defects as if the data had not been purged.
+  - Root Cause Analysis:
+    1. In `src/components/QaDashboard/QaDashboard.jsx`, `qaKpiMetrics` had static fallback values `'85.3'` for `avgScore` and `'91.7'` for `passRate` when `list.length === 0`.
+    2. In `src/components/QaDashboard/QcToolsSuite.jsx`, `QcToolsSuite` lacked a zero-state guard and unconditionally fell back to rendering static profiles (`profiles[activeKey]`), displaying mock baseline data instead of recognizing that the active audit dataset was empty.
+* **Implementation Details:**
+  1. *Dynamic KPI Metrics Zeroing (`QaDashboard.jsx`):*
+     - Corrected `qaKpiMetrics` so that when `total === 0`, `avgScore` evaluates to `'0.0'` and `passRate` evaluates to `'0.0'`.
+     - Card 1 (Overall QA Compliance): Displays `0.0%` with neutral badge `No Audits Logged` and subtitle `Benchmark: 85.0% • Awaiting Ingestion`.
+     - Card 3 (Compliance Pass Rate): Displays `0.0%` with subtitle `0 Benchmark Met • 0 Coaching`.
+     - Card 4 (Critical Fatalities): Displays `0.0%` with badge `Process Inactive`.
+  2. *True Zero-State in 7 QC Tools Suite (`QcToolsSuite.jsx`):*
+     - Added `hasAudits` guard (`Array.isArray(qaAudits) && qaAudits.length > 0`).
+     - When `hasAudits === false`: Displays an executive empty-state banner (`"Historical Audit Data Purged"`, `"No Audit Records in Active Scope"`) with zero phantom charts.
+     - Provides three action buttons:
+       a) **Ingest Call Audit Report (Excel / CSV):** Launches the upload center modal to ingest old or new call audit reports.
+       b) **Conduct New Audit:** Navigates to the QA Scorecard to audit a live or recorded call.
+       c) **Restore Default Calibrated Benchmark Dataset (225 Audits):** Allows developer/admin to instantly toggle back to the full calibrated benchmark dataset.
+  3. *Dynamic Control Chart Score Filtering (`QcToolsSuite.jsx`):*
+     - Lowered dynamic evaluation threshold from `filtered.length >= 10` to `filtered.length >= 1` so that even small or freshly ingested batches immediately drive real scores.
+* **Verification & Evidence:**
+  - `npm run build` compiled in 51.99s with 0 errors.
+  - Automated security suite `scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Browser subagent verified on `http://localhost:4173/`:
+    - After purge: All 4 KPI cards show `0.0%`, `No Audits Logged`, `0 Evaluations`, `Awaiting Audits`, `Process Inactive`.
+    - 7 QC Suite displays the empty state with 0 phantom charts and all 3 action buttons.
+    - Clicking "Restore Default Dataset (225 Audits)" immediately updates KPI cards to 60 evaluations and re-renders all 7 QC tools and Tool 8 ACPT Analysis.
+    - Evidence captured: `step_22_shot_1_purged_zero_state_verified.png` and `step_24_shot_1_restored_active_state_verified.png`.

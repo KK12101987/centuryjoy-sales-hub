@@ -111,15 +111,15 @@ export default function QaDashboard() {
     const list = scopedQaAudits || [];
     const total = list.length;
     const nonFatal = list.filter(a => !a.is_fatal);
-    const avgScore = nonFatal.length > 0 
+    const avgScore = total > 0 && nonFatal.length > 0 
       ? (nonFatal.reduce((sum, a) => sum + (Number(a.overall_score) || 0), 0) / nonFatal.length).toFixed(1)
-      : '85.3';
+      : '0.0';
     const fatalList = list.filter(a => a.is_fatal);
     const fatalCount = fatalList.length;
     const fatalRate = total > 0 ? ((fatalCount / total) * 100).toFixed(1) : '0.0';
     const passingList = list.filter(a => !a.is_fatal && Number(a.overall_score) >= 85);
     const passingCount = passingList.length;
-    const passRate = total > 0 ? ((passingCount / total) * 100).toFixed(1) : '91.7';
+    const passRate = total > 0 ? ((passingCount / total) * 100).toFixed(1) : '0.0';
     const coachingCount = list.filter(a => !a.is_fatal && Number(a.overall_score) < 85).length;
 
     return {
@@ -757,14 +757,26 @@ export default function QaDashboard() {
                 </span>
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-baseline gap-2">
-                <span>{qaKpiMetrics.avgScore}%</span>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  Benchmark Met
-                </span>
+                <span>{qaKpiMetrics.total === 0 ? '0.0%' : `${qaKpiMetrics.avgScore}%`}</span>
+                {qaKpiMetrics.total === 0 ? (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                    No Audits Logged
+                  </span>
+                ) : Number(qaKpiMetrics.avgScore) >= 85 ? (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    Benchmark Met
+                  </span>
+                ) : (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    Coaching Needed
+                  </span>
+                )}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
                 <span>Benchmark: 85.0%</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">+0.3% Margin</span>
+                <span className={`font-semibold ${qaKpiMetrics.total === 0 ? 'text-slate-400' : Number(qaKpiMetrics.avgScore) >= 85 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'}`}>
+                  {qaKpiMetrics.total === 0 ? 'Awaiting Ingestion' : `${Number(qaKpiMetrics.avgScore) >= 85 ? '+' : ''}${(Number(qaKpiMetrics.avgScore) - 85.0).toFixed(1)}% Margin`}
+                </span>
               </div>
             </div>
 
@@ -799,8 +811,10 @@ export default function QaDashboard() {
                 </span>
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-baseline gap-2">
-                <span>{qaKpiMetrics.passRate}%</span>
-                <span className="text-xs font-semibold text-slate-400">Passing</span>
+                <span>{qaKpiMetrics.total === 0 ? '0.0%' : `${qaKpiMetrics.passRate}%`}</span>
+                <span className="text-xs font-semibold text-slate-400">
+                  {qaKpiMetrics.total === 0 ? 'Awaiting Audits' : 'Passing'}
+                </span>
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
                 <span>{qaKpiMetrics.passingCount} Benchmark Met</span>
@@ -819,9 +833,9 @@ export default function QaDashboard() {
                 </span>
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-baseline gap-2">
-                <span>{qaKpiMetrics.fatalRate}%</span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${qaKpiMetrics.fatalCount === 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800'}`}>
-                  {qaKpiMetrics.fatalCount === 0 ? 'Process Secure' : `${qaKpiMetrics.fatalCount} Breaches`}
+                <span>{qaKpiMetrics.total === 0 ? '0.0%' : `${qaKpiMetrics.fatalRate}%`}</span>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${qaKpiMetrics.total === 0 ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700' : qaKpiMetrics.fatalCount === 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800'}`}>
+                  {qaKpiMetrics.total === 0 ? 'Process Inactive' : qaKpiMetrics.fatalCount === 0 ? 'Process Secure' : `${qaKpiMetrics.fatalCount} Breaches`}
                 </span>
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
@@ -988,10 +1002,18 @@ export default function QaDashboard() {
             setStratFilterTeam={setStratFilterTeam}
             selectedMonth={selectedMonth}
             activeDatasetMeta={activeDatasetMeta}
+            onOpenUploadModal={() => openUploadModal('qa')}
+            onNavigateToScorecard={() => setActiveTab('scorecard')}
+            onRestoreDefault={() => {
+              restoreDefaultQaAudits();
+              setPurgeNotification('Default 225 historical audits restored successfully.');
+              setTimeout(() => setPurgeNotification(''), 4000);
+            }}
+            isDev={isDev}
           />
 
-          {/* Drill-Down Call Audits Table (Appears when any QC tool filter is active or deep diving) */}
-          {(fishboneFilter || scatterFilterId || stratFilterTeam || selectedQcTool !== 'all') && (
+          {/* Drill-Down Call Audits Table (Appears when any QC tool filter is active or deep diving and audits exist) */}
+          {scopedQaAudits.length > 0 && (fishboneFilter || scatterFilterId || stratFilterTeam || selectedQcTool !== 'all') && (
             <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div>
