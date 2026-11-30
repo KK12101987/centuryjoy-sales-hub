@@ -587,11 +587,13 @@ OVERALL QUALITY SCORE: 0.00% (FATAL BREACH OVERRIDE)
 BREACHED FATAL PARAMETER(S):
 ${violations.map(v => `- 🚨 ${v}`).join('\n')}
 
-MISSED CHECKLIST POINTERS:
+Auto-Populated Missed Pointers:
 ${payload.pointer_missed || 'None recorded'}
 
-AUDITOR DIRECTIVES & OBSERVATIONS:
+Overall Auditor Observation / Summary:
 ${payload.observation || 'Immediate structured coaching required within 24 hours.'}
+
+[📎 Official QA Scorecard PDF attached to the SMTP email version]
 
 --------------------------------------------------
 Confidential • Century Joy Quality Assurance Division`;
@@ -601,6 +603,173 @@ Confidential • Century Joy Quality Assurance Division`;
     return `mailto:${encodeURIComponent(toStr)}?cc=${encodeURIComponent(ccStr)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
+  const buildGmailWebUrl = (payload, toList, ccList, violations) => {
+    if (!payload) return "#";
+    const subject = `🚨 CRITICAL QA FATAL BREACH ALERT: ${payload.rm_name || 'RM'} (Audit #${payload.id || 'N/A'})`;
+    const body = `CENTURY PLYBOARDS (INDIA) LIMITED
+CENTURY JOY EXECUTIVE OPERATIONS SUITE - OFFICIAL QA CALL EVALUATION SCORECARD
+
+AUDIT #${payload.id || 'N/A'}
+Audit Date: ${payload.audit_date || 'N/A'}
+Call Date: ${payload.call_date || 'N/A'}
+Call Duration: ${payload.call_duration || 'N/A'}
+
+RELATIONSHIP MANAGER: ${payload.rm_name || 'N/A'}
+POD / TEAM: ${payload.team_name || 'N/A'}
+POD CAPTAIN: ${payload.captain_name || 'N/A'}
+SENIOR MANAGER: ${payload.manager_name || 'N/A'}
+QUALITY AUDITOR: ${payload.auditor_name || 'N/A'}
+
+OVERALL QUALITY SCORE: 0.00% (FATAL BREACH OVERRIDE)
+
+BREACHED FATAL PARAMETER(S):
+${violations.map(v => `- 🚨 ${v}`).join('\n')}
+
+Auto-Populated Missed Pointers:
+${payload.pointer_missed || 'None recorded'}
+
+Overall Auditor Observation / Summary:
+${payload.observation || 'Immediate structured coaching required within 24 hours.'}
+
+[📎 Official QA Scorecard PDF attached to the SMTP email version]
+
+--------------------------------------------------
+Confidential • Century Joy Quality Assurance Division`;
+
+    const toStr = (toList || []).join(',');
+    const ccStr = (ccList || []).join(',');
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toStr)}&cc=${encodeURIComponent(ccStr)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  // ── PDF Generation via CDN jsPDF (avoids Vite/Rollup bundle conflicts) ──
+  const generateScorecardPdfBase64 = async (payload, violations) => {
+    try {
+      // Load jsPDF 2.x from CDN if not already loaded
+      if (!window.jspdf) {
+        await new Promise((resolve, reject) => {
+          if (document.getElementById('jspdf-cdn')) { resolve(); return; }
+          const s = document.createElement('script');
+          s.id = 'jspdf-cdn';
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const margin = 16;
+      let y = 18;
+
+      // Red header bar
+      doc.setFillColor(224, 17, 72);
+      doc.rect(0, 0, pageW, 10, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(6.5);
+      doc.setFont('helvetica', 'bold');
+      doc.text('CENTURY PLYBOARDS (INDIA) LIMITED  -  CENTURY JOY EXECUTIVE OPERATIONS SUITE  -  OFFICIAL QA CALL EVALUATION SCORECARD', margin, 6.5);
+
+      // Title
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(14);
+      doc.text('CRITICAL QA FATAL BREACH ALERT', margin, y + 4);
+      y += 12;
+
+      // Audit ID badge area
+      doc.setFillColor(255, 225, 230);
+      doc.roundedRect(margin, y, 80, 7, 2, 2, 'F');
+      doc.setTextColor(159, 18, 57);
+      doc.setFontSize(8);
+      doc.text('AUDIT #' + (payload.id || 'N/A') + '   |   ' + (payload.audit_date || 'N/A'), margin + 3, y + 5);
+      y += 12;
+
+      // Details rows
+      const rows = [
+        ['Relationship Manager', payload.rm_name || 'N/A'],
+        ['Pod / Team', payload.team_name || 'N/A'],
+        ['Pod Captain', payload.captain_name || 'N/A'],
+        ['Senior Manager', payload.manager_name || 'N/A'],
+        ['Quality Auditor', payload.auditor_name || 'N/A'],
+        ['Call Date', payload.call_date || 'N/A'],
+        ['Call Duration', payload.call_duration || 'N/A'],
+        ['Overall Quality Score', '0.00% (FATAL BREACH OVERRIDE)'],
+      ];
+      doc.setFontSize(9);
+      rows.forEach(([label, val], i) => {
+        const ry = y + i * 8;
+        doc.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
+        doc.rect(margin, ry, pageW - margin * 2, 7, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.rect(margin, ry, pageW - margin * 2, 7, 'S');
+        doc.setTextColor(100, 116, 139);
+        doc.setFont('helvetica', 'bold');
+        doc.text(label, margin + 2, ry + 5);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'normal');
+        doc.text(String(val), margin + 68, ry + 5);
+      });
+      y += rows.length * 8 + 6;
+
+      // Breached Parameters
+      doc.setFillColor(255, 241, 242);
+      doc.rect(margin, y, pageW - margin * 2, 7, 'F');
+      doc.setTextColor(159, 18, 57);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('Breached Fatal Parameter(s):', margin + 2, y + 5);
+      y += 10;
+      violations.forEach(v => {
+        doc.setTextColor(185, 28, 28);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text('  - ' + v, margin + 2, y);
+        y += 6;
+      });
+      y += 4;
+
+      // Auto-Populated Missed Pointers
+      doc.setFillColor(248, 250, 252);
+      doc.rect(margin, y, pageW - margin * 2, 6, 'F');
+      doc.setTextColor(71, 85, 105);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text('AUTO-POPULATED MISSED POINTERS:', margin + 2, y + 4.5);
+      y += 8;
+      doc.setTextColor(51, 65, 85);
+      doc.setFont('helvetica', 'normal');
+      const missedLines = doc.splitTextToSize(payload.pointer_missed || 'None recorded', pageW - margin * 2 - 4);
+      doc.text(missedLines, margin + 2, y);
+      y += missedLines.length * 5 + 6;
+
+      // Overall Auditor Observation / Summary
+      doc.setFillColor(254, 252, 232);
+      doc.rect(margin, y, pageW - margin * 2, 6, 'F');
+      doc.setTextColor(146, 64, 14);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text('OVERALL AUDITOR OBSERVATION / SUMMARY:', margin + 2, y + 4.5);
+      y += 8;
+      doc.setTextColor(120, 53, 15);
+      doc.setFont('helvetica', 'normal');
+      const obsLines = doc.splitTextToSize(payload.observation || 'Immediate structured coaching required within 24 hours.', pageW - margin * 2 - 4);
+      doc.text(obsLines, margin + 2, y);
+      y += obsLines.length * 5 + 10;
+
+      // Footer rule
+      doc.setDrawColor(226, 232, 240);
+      doc.line(margin, y, pageW - margin, y);
+      y += 5;
+      doc.setTextColor(148, 163, 184);
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Confidential  -  Century Joy Quality Assurance Division  -  All Rights Reserved', margin, y);
+
+      return doc.output('datauristring');
+    } catch {
+      return null;
+    }
+  };
   const handleConfirmFatalDispatch = async () => {
     if (!pendingPayload || isDispatching) return;
     const teamKey = pendingPayload.team_name || "Unity-II";
@@ -641,7 +810,9 @@ Confidential • Century Joy Quality Assurance Division`;
       updateDialerCall(auditTarget.phone_no, { status: 'Disposed - Audited (Fatal)' });
     }
 
-    // 5. Transmit Real Fatal Alert Email via Serverless Endpoint
+    // 5. Generate scorecard PDF and transmit Fatal Alert Email
+    const pdfBase64 = await generateScorecardPdfBase64(pendingPayload, fatalViolations);
+
     try {
       const response = await secureFetch('/api/send-fatal-alert', {
         method: 'POST',
@@ -660,7 +831,8 @@ Confidential • Century Joy Quality Assurance Division`;
           observation: pendingPayload.observation,
           auditDate: pendingPayload.audit_date,
           callDate: pendingPayload.call_date,
-          duration: pendingPayload.call_duration
+          duration: pendingPayload.call_duration,
+          pdfBase64: pdfBase64 || null
         })
       });
 
@@ -669,16 +841,16 @@ Confidential • Century Joy Quality Assurance Division`;
       if (response.ok && result.delivered) {
         setMsg(`🚨 Fatal audit logged & Alert email dispatched to ${modalTo.join(', ')}!`);
       } else {
-        // SMTP credentials pending or test fallback: trigger direct mail client launcher fallback
-        const mailtoUrl = buildFatalMailtoUrl(pendingPayload, modalTo, modalCc, fatalViolations);
-        window.open(mailtoUrl, '_self');
-        setMsg(`🚨 Fatal audit logged! (Server SMTP pending: opened mail client pre-filled to ${modalTo.join(', ')})`);
+        // SMTP credentials pending or test fallback: trigger direct Gmail Web launcher fallback
+        const gmailUrl = buildGmailWebUrl(pendingPayload, modalTo, modalCc, fatalViolations);
+        window.open(gmailUrl, '_blank');
+        setMsg(`🚨 Fatal audit logged! (Server SMTP pending: launched Gmail composer for ${modalTo.join(', ')})`);
       }
     } catch {
-      // Network or API failure fallback: open in client mailer
-      const mailtoUrl = buildFatalMailtoUrl(pendingPayload, modalTo, modalCc, fatalViolations);
-      window.open(mailtoUrl, '_self');
-      setMsg(`🚨 Fatal audit logged! (Opened pre-filled email in default mail client for ${modalTo.join(', ')})`);
+      // Network or API failure fallback: open in Gmail Web
+      const gmailUrl = buildGmailWebUrl(pendingPayload, modalTo, modalCc, fatalViolations);
+      window.open(gmailUrl, '_blank');
+      setMsg(`🚨 Fatal audit logged! (Launched pre-filled Gmail composer for ${modalTo.join(', ')})`);
     } finally {
       setIsDispatching(false);
       setIsFatalModalOpen(false);
@@ -1699,6 +1871,21 @@ Confidential • Century Joy Quality Assurance Division`;
                 >
                   Submit Without Email
                 </button>
+                <a
+                  href={buildGmailWebUrl(
+                    pendingPayload,
+                    modalTo,
+                    modalCc,
+                    PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label)
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-rose-300 border border-rose-800/60 font-semibold text-xs cursor-pointer transition-all flex items-center gap-1.5"
+                  title="Open pre-filled fatal breach notification in Gmail Web composer"
+                >
+                  <Mail className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Launch Gmail Web</span>
+                </a>
                 <a
                   href={buildFatalMailtoUrl(
                     pendingPayload,

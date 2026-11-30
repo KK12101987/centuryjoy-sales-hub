@@ -1,4 +1,4 @@
-// api/send-fatal-alert.js
+﻿// api/send-fatal-alert.js
 // Vercel Serverless Function to dispatch Critical Fatal QA Audit Alert Emails
 // Hardened with Strict Rate Limiting, Anti-IP-Spoofing, HTML Escaping & Zero Stack Trace Leakage
 
@@ -64,7 +64,8 @@ export default async function handler(req, res) {
     observation,
     auditDate,
     callDate,
-    duration
+    duration,
+    pdfBase64
   } = sanitizedBody;
 
   // 4. Validate & Normalize Recipients (CWE-20)
@@ -209,12 +210,21 @@ export default async function handler(req, res) {
           </tbody>
         </table>
 
-        <!-- Missed Pointers & Observations -->
-        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 20px;">
-          <h3 style="margin: 0 0 6px 0; font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569;">Missed Checklist Pointers:</h3>
-          <p style="margin: 0 0 12px 0; font-size: 12px; color: #334155; line-height: 1.5; white-space: pre-wrap;">${safePointerMissed}</p>
-          <h3 style="margin: 0 0 6px 0; font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569;">Auditor Remarks & Directives:</h3>
-          <p style="margin: 0; font-size: 12px; color: #334155; line-height: 1.5; white-space: pre-wrap;">${safeObservation}</p>
+        <!-- Auto-Populated Missed Pointers -->
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 12px;">
+          <h3 style="margin: 0 0 8px 0; font-size: 12px; font-weight: 800; text-transform: uppercase; color: #475569; letter-spacing: 0.5px;">Auto-Populated Missed Pointers:</h3>
+          <p style="margin: 0; font-size: 12px; color: #334155; line-height: 1.6; white-space: pre-wrap;">${safePointerMissed}</p>
+        </div>
+
+        <!-- Overall Auditor Observation / Summary -->
+        <div style="background-color: #fefce8; border: 1px solid #fde68a; border-radius: 8px; padding: 14px; margin-bottom: 12px;">
+          <h3 style="margin: 0 0 8px 0; font-size: 12px; font-weight: 800; text-transform: uppercase; color: #92400e; letter-spacing: 0.5px;">Overall Auditor Observation / Summary:</h3>
+          <p style="margin: 0; font-size: 12px; color: #78350f; line-height: 1.6; white-space: pre-wrap;">${safeObservation}</p>
+        </div>
+
+        <!-- PDF Attachment Note -->
+        <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 14px; margin-bottom: 20px;">
+          <p style="margin: 0; font-size: 12px; color: #1e40af; font-weight: 600;">📎 The official QA Call Evaluation Scorecard (PDF) is attached to this email for reference and records.</p>
         </div>
 
         <!-- Footer -->
@@ -225,12 +235,24 @@ export default async function handler(req, res) {
       </div>
     `;
 
+    // Build PDF attachment if base64 data was provided by the client
+    const attachments = [];
+    if (pdfBase64 && typeof pdfBase64 === 'string' && pdfBase64.length > 100) {
+      const base64Data = pdfBase64.replace(/^data:application\/pdf;base64,/, '');
+      attachments.push({
+        filename: `QA_Scorecard_Audit_${safeAuditId}.pdf`,
+        content: Buffer.from(base64Data, 'base64'),
+        contentType: 'application/pdf'
+      });
+    }
+
     const mailOptions = {
       from: fromSender,
       to: validTo,
       cc: validCc.length > 0 ? validCc : undefined,
       subject: `🚨 CRITICAL QA FATAL BREACH ALERT: ${safeRmName} (Audit #${safeAuditId})`,
-      html: htmlContent
+      html: htmlContent,
+      attachments: attachments.length > 0 ? attachments : undefined
     };
 
     await transporter.sendMail(mailOptions);
