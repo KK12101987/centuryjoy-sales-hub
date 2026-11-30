@@ -1306,4 +1306,34 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
   - Custom endpoint test suite `node scripts/testFatalAlertEndpoint.cjs` passed all 3 tests (DRM verification, input validation, and safe fallback mode).
   - Verified `C:\Users\User\Downloads\aa.pdf` contains the Century Joy logo.
 
+---
+
+## 71. Scorecard PDF Layout Refinement & Clean Brand Heroing (Nov 30, 2026)
+- **User Feedback & Image Annotations on `C:\Users\User\Downloads\aa.pdf`:**
+  1. Image 0 (Top Browser Print Header: `30/11/2026, 10:47 Century Joy - Complete Executive Operations Portal`): *"remove this"*
+  2. Image 1 (`CENTURY PLYBOARDS (INDIA) LIMITED` & subtitle): *"Also remove this"*
+  3. Image 2 (Century Joy Logo Card): *"make it in center and hero it"*
+  4. Image 3 (Bottom Right Sign-Off Block: `Acknowledged By: Nasima Banu`): *"remove it"*
+- **Resolution & Implementation:**
+  1. *PDF Modification (`C:\Users\User\Downloads\aa.pdf`):*
+     - Used PyMuPDF (`pymupdf`) vector redaction to wipe out:
+       - The top browser timestamp / title line.
+       - The `CENTURY PLYBOARDS (INDIA) LIMITED` header and subtext.
+       - The previous offset logo placement.
+       - The secondary `Acknowledged By: Nasima Banu` sign-off block and its overlying divider line.
+     - Centered and hero-positioned the Century Joy logo card (`w = 80, y0 = 5, h = 49.4`) prominently at the top center.
+     - Preserved `Audit #1796015132037` and `Printed: 30 Nov 2026` on the top right.
+     - Preserved the single authoritative sign-off block `Evaluated By: Kushal Kar` on the bottom left.
+     - Applied and verified directly in `C:\Users\User\Downloads\aa.pdf`.
+  2. *Application Template Synchronization (`src/components/QaDashboard/QaScorecard.jsx`):*
+     - Updated `.printable-scorecard-root` header: replaced the two-column title layout with a centered hero brand container (`<img src="/century-joy-logo-card.png" className="h-14 w-auto object-contain rounded-xl" />`), with balanced spacers and the Audit ID / Printed Date block on the right.
+     - Updated `.printable-scorecard-root` sign-off block: removed the `Acknowledged By: ...` column so only the primary `Evaluated By: {auditorName}` sign-off appears.
+     - Updated `public/century-joy-logo-card.png` with the antialiased clean rounded logo asset.
+- **Verification & Evidence:**
+  - Rendered `aa_pdf_final_verified.png` and confirmed all 4 requests are satisfied.
+  - `npm run build` compiled in 34.31s with 0 errors.
+  - `node scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - `node scripts/testFatalAlertEndpoint.cjs` passed 3/3 tests.
+
+
 

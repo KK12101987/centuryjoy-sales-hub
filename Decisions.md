@@ -1566,4 +1566,39 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
   - Custom endpoint test suite `node scripts/testFatalAlertEndpoint.cjs` passed all 3 tests (DRM verification, input validation, and safe fallback mode).
   - Verified `C:\Users\User\Downloads\aa.pdf` contains the Century Joy logo.
 
+---
+
+### Decision 084: Scorecard PDF Header Refinement (Removal of Browser Header & Company Text, Centered Hero Century Joy Logo) and Removal of Secondary Sign-Off Block
+* **Date:** 2026-11-30
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  - The user reviewed the updated scorecard PDF `C:\Users\User\Downloads\aa.pdf` and provided 4 precise visual annotations/comments:
+    1. Image 0 (Top Browser Print Header: `30/11/2026, 10:47 Century Joy - Complete Executive Operations Portal`): *"remove this"*
+    2. Image 1 (`CENTURY PLYBOARDS (INDIA) LIMITED` & subtitle): *"Also remove this"*
+    3. Image 2 (Century Joy Logo Card): *"make it in center and hero it"*
+    4. Image 3 (Bottom Right Sign-Off Block: `Acknowledged By: Nasima Banu`): *"remove it"*
+* **Architectural & Design Implementation:**
+  1. *PDF Transformation on `C:\Users\User\Downloads\aa.pdf`:*
+     - Used PyMuPDF (`pymupdf`) vector redaction (`page.add_redact_annot` with `apply_redactions()`):
+       a) Redacted `[x: 0..396, y: 5..25]` removing the browser timestamp and page title banner.
+       b) Redacted `[x: 10..210, y: 30..55]` removing `CENTURY PLYBOARDS (INDIA) LIMITED` and its executive subtext.
+       c) Redacted the previous offset logo location `[x: 210..300, y: 24..56]`.
+       d) Redacted `[x: 195..390, y: 308..335]` removing the `Acknowledged By: Nasima Banu / Pod Captain / Senior Management • Signature & Date` block and its overlying signature line.
+     - Generated high-resolution antialiased clean rounded logo asset `card_rounded_clean.png` (golden ratio 1.618 aspect).
+     - Hero-positioned the Century Joy logo directly in the center horizontally (`x0 = (396 - 80)/2 = 158, w = 80, y0 = 5, h = 49.4`), elevated as the prominent brand centerpiece above the horizontal divider.
+     - Preserved `Audit #1796015132037` and `Printed: 30 Nov 2026` on the top right.
+     - Preserved the single authoritative sign-off block `Evaluated By: Kushal Kar` with signature line on the bottom left.
+     - Directly updated and verified `C:\Users\User\Downloads\aa.pdf`.
+  2. *Application Printable Scorecard Template Synchronization (`src/components/QaDashboard/QaScorecard.jsx`):*
+     - Updated `.printable-scorecard-root` header: removed `CENTURY PLYBOARDS (INDIA) LIMITED` and subtext; replaced with a 3-zone flex layout featuring a balanced left spacer, a centered hero `<img src="/century-joy-logo-card.png" ... className="h-14 w-auto object-contain rounded-xl" />`, and the Audit ID / Printed Date block on the right.
+     - Updated `.printable-scorecard-root` sign-off block: removed the `Acknowledged By: ...` column so only the primary `Evaluated By: {auditorName}` sign-off appears.
+     - Updated `public/century-joy-logo-card.png` with the new antialiased rounded hero asset.
+* **Verification & Evidence:**
+  - `aa_pdf_final_verified.png` verified visually against all 4 user comments.
+  - `npm run build` compiled cleanly in 34.31s with 0 errors.
+  - `node scripts/testSecurityHardening.cjs` passed 13/13 security tests.
+  - `node scripts/testFatalAlertEndpoint.cjs` passed all 3 endpoint tests.
+
+
 

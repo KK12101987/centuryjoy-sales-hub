@@ -1786,23 +1786,18 @@ Confidential • Century Joy Quality Assurance Division`;
       <div className="hidden print:block printable-scorecard-root">
         {/* Printable Header */}
         <div className="border-b-2 border-slate-900 pb-2 mb-2.5">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h1 className="text-xl font-black tracking-tight text-slate-900 uppercase">
-                CENTURY PLYBOARDS (INDIA) LIMITED
-              </h1>
-              <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-                Century Joy Executive Operations Suite • Official QA Call Evaluation Scorecard
-              </p>
-            </div>
-            <div className="flex items-center justify-center shrink-0">
+          <div className="relative flex items-center justify-between min-h-[58px]">
+            <div className="w-32"></div>
+
+            <div className="flex-1 flex justify-center items-center">
               <img
                 src="/century-joy-logo-card.png"
                 alt="Century Joy"
-                className="h-10 w-auto object-contain rounded-md"
+                className="h-14 w-auto object-contain rounded-xl"
               />
             </div>
-            <div className="text-right">
+
+            <div className="w-32 text-right">
               <div className="text-[11px] font-mono font-bold text-slate-900">
                 Audit #{auditTarget?.id || 'NEW'}
               </div>
@@ -1919,11 +1914,6 @@ Confidential • Century Joy Quality Assurance Division`;
             <div className="border-b border-slate-400 pb-8"></div>
             <div className="mt-1 font-bold text-slate-900">Evaluated By: {auditorName || "Designated QA Auditor"}</div>
             <div className="text-[9px] text-slate-600">Quality Assurance Department • Signature & Date</div>
-          </div>
-          <div>
-            <div className="border-b border-slate-400 pb-8"></div>
-            <div className="mt-1 font-bold text-slate-900">Acknowledged By: {activeCaptain || currentManager || "Supervisory Authority"}</div>
-            <div className="text-[9px] text-slate-600">Pod Captain / Senior Management • Signature & Date</div>
           </div>
         </div>
 
