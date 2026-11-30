@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { isAuthorizedAuditor } from '../../utils/auth';
+import { secureFetch } from '../../utils/integrity';
 import { 
   Award, 
   CheckSquare, 
@@ -12,7 +13,8 @@ import {
   Send,
   X,
   Plus,
-  AlertTriangle
+  AlertTriangle,
+  Loader2
 } from 'lucide-react';
 
 export const PARAMETERS = [
@@ -166,6 +168,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
   // Fatal Parameter Alert Modal States
   const [isFatalModalOpen, setIsFatalModalOpen] = useState(false);
+  const [isDispatching, setIsDispatching] = useState(false);
   const [pendingPayload, setPendingPayload] = useState(null);
   const [modalTo, setModalTo] = useState([]);
   const [modalCc, setModalCc] = useState([]);
@@ -562,9 +565,48 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     setModalCc(modalCc.filter(e => e !== email));
   };
 
-  const handleConfirmFatalDispatch = () => {
-    if (!pendingPayload) return;
+  const buildFatalMailtoUrl = (payload, toList, ccList, violations) => {
+    if (!payload) return "#";
+    const subject = `🚨 CRITICAL QA FATAL BREACH ALERT: ${payload.rm_name || 'RM'} (Audit #${payload.id || 'N/A'})`;
+    const body = `CENTURY PLYBOARDS (INDIA) LIMITED
+CENTURY JOY EXECUTIVE OPERATIONS SUITE - OFFICIAL QA CALL EVALUATION SCORECARD
+
+AUDIT #${payload.id || 'N/A'}
+Audit Date: ${payload.audit_date || 'N/A'}
+Call Date: ${payload.call_date || 'N/A'}
+Call Duration: ${payload.call_duration || 'N/A'}
+
+RELATIONSHIP MANAGER: ${payload.rm_name || 'N/A'}
+POD / TEAM: ${payload.team_name || 'N/A'}
+POD CAPTAIN: ${payload.captain_name || 'N/A'}
+SENIOR MANAGER: ${payload.manager_name || 'N/A'}
+QUALITY AUDITOR: ${payload.auditor_name || 'N/A'}
+
+OVERALL QUALITY SCORE: 0.00% (FATAL BREACH OVERRIDE)
+
+BREACHED FATAL PARAMETER(S):
+${violations.map(v => `- 🚨 ${v}`).join('\n')}
+
+MISSED CHECKLIST POINTERS:
+${payload.pointer_missed || 'None recorded'}
+
+AUDITOR DIRECTIVES & OBSERVATIONS:
+${payload.observation || 'Immediate structured coaching required within 24 hours.'}
+
+--------------------------------------------------
+Confidential • Century Joy Quality Assurance Division`;
+
+    const toStr = (toList || []).join(',');
+    const ccStr = (ccList || []).join(',');
+    return `mailto:${encodeURIComponent(toStr)}?cc=${encodeURIComponent(ccStr)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const handleConfirmFatalDispatch = async () => {
+    if (!pendingPayload || isDispatching) return;
     const teamKey = pendingPayload.team_name || "Unity-II";
+    const fatalViolations = PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label);
+
+    setIsDispatching(true);
 
     // 1. Permanently update team email chain in DataContext & localStorage
     if (updateTeamEmailChain) {
@@ -572,7 +614,6 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     }
 
     // 2. Log fatal email in DataContext & localStorage
-    const fatalViolations = PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label);
     if (logFatalEmail) {
       logFatalEmail({
         auditId: pendingPayload.id,
@@ -600,10 +641,50 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
       updateDialerCall(auditTarget.phone_no, { status: 'Disposed - Audited (Fatal)' });
     }
 
-    setIsFatalModalOpen(false);
-    setPendingPayload(null);
-    setMsg(`🚨 Fatal audit logged & Alert email dispatched to ${modalTo.length} recipients!`);
-    setTimeout(() => setMsg(""), 5000);
+    // 5. Transmit Real Fatal Alert Email via Serverless Endpoint
+    try {
+      const response = await secureFetch('/api/send-fatal-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: modalTo,
+          cc: modalCc,
+          auditId: pendingPayload.id,
+          rmName: pendingPayload.rm_name,
+          teamName: teamKey,
+          captainName: pendingPayload.captain_name,
+          managerName: pendingPayload.manager_name,
+          auditorName: pendingPayload.auditor_name,
+          breachedParams: fatalViolations,
+          pointerMissed: pendingPayload.pointer_missed,
+          observation: pendingPayload.observation,
+          auditDate: pendingPayload.audit_date,
+          callDate: pendingPayload.call_date,
+          duration: pendingPayload.call_duration
+        })
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (response.ok && result.delivered) {
+        setMsg(`🚨 Fatal audit logged & Alert email dispatched to ${modalTo.join(', ')}!`);
+      } else {
+        // SMTP credentials pending or test fallback: trigger direct mail client launcher fallback
+        const mailtoUrl = buildFatalMailtoUrl(pendingPayload, modalTo, modalCc, fatalViolations);
+        window.open(mailtoUrl, '_self');
+        setMsg(`🚨 Fatal audit logged! (Server SMTP pending: opened mail client pre-filled to ${modalTo.join(', ')})`);
+      }
+    } catch {
+      // Network or API failure fallback: open in client mailer
+      const mailtoUrl = buildFatalMailtoUrl(pendingPayload, modalTo, modalCc, fatalViolations);
+      window.open(mailtoUrl, '_self');
+      setMsg(`🚨 Fatal audit logged! (Opened pre-filled email in default mail client for ${modalTo.join(', ')})`);
+    } finally {
+      setIsDispatching(false);
+      setIsFatalModalOpen(false);
+      setPendingPayload(null);
+      setTimeout(() => setMsg(""), 6000);
+    }
   };
 
   const handleSkipFatalDispatch = () => {
@@ -1609,7 +1690,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
                 Cancel / Keep Editing
               </button>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
                 <button
                   type="button"
                   onClick={handleSkipFatalDispatch}
@@ -1618,13 +1699,36 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
                 >
                   Submit Without Email
                 </button>
+                <a
+                  href={buildFatalMailtoUrl(
+                    pendingPayload,
+                    modalTo,
+                    modalCc,
+                    PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label)
+                  )}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-rose-300 border border-rose-800/60 font-semibold text-xs cursor-pointer transition-all flex items-center gap-1.5"
+                  title="Open pre-filled fatal breach notification directly in your email app (Gmail / Outlook)"
+                >
+                  <Mail className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Open in Mail App</span>
+                </a>
                 <button
                   type="button"
+                  disabled={isDispatching}
                   onClick={handleConfirmFatalDispatch}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs cursor-pointer shadow-lg shadow-rose-900/30 flex items-center gap-2 transition-all"
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-bold text-xs cursor-pointer shadow-lg shadow-rose-900/30 flex items-center gap-2 transition-all"
                 >
-                  <Send className="w-4 h-4" />
-                  <span>Confirm & Send Dispatch</span>
+                  {isDispatching ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Dispatching...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Confirm & Send Dispatch</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -1682,7 +1786,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
       <div className="hidden print:block printable-scorecard-root">
         {/* Printable Header */}
         <div className="border-b-2 border-slate-900 pb-2 mb-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-900 uppercase">
                 CENTURY PLYBOARDS (INDIA) LIMITED
@@ -1690,6 +1794,13 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
               <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
                 Century Joy Executive Operations Suite • Official QA Call Evaluation Scorecard
               </p>
+            </div>
+            <div className="flex items-center justify-center shrink-0">
+              <img
+                src="/century-joy-logo-card.png"
+                alt="Century Joy"
+                className="h-10 w-auto object-contain rounded-md"
+              />
             </div>
             <div className="text-right">
               <div className="text-[11px] font-mono font-bold text-slate-900">

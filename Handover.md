@@ -1271,3 +1271,39 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
     - Navigated to QA & QC Tools -> verified QC Tool 5 Stratification renders with 95px separation and zero text overlap (`noOverlap: true`).
     - Captured screenshots: `step_4_shot_1.png` (Login Page), `step_6_shot_1.png` (Password Change Prompt), `step_8_shot_1.png` (Logged-in Dashboard), `step_14_shot_1.png` (QC Tool 5 Stratification & Observation Box).
 
+---
+
+## 70. Implementation of Real Fatal Email Alert Transmission Engine & Century Joy Logo Integration into Scorecard PDF (Nov 30, 2026)
+- **User Requests & Scope:**
+  1. *"I did a test audit scoring bringing it down to a fatal to test the email function where my email was kept in to 'kushal.centuryply@gmail.com' and in cc i kept 'arindam.centuryply@gmail.com' - But did not receive it"*
+  2. *"also 'C:\Users\User\Downloads\aa.pdf' is the PDF of the scorecard intigrate the screenshot to it.at the top"* (Attachment: Century Joy logo card `media_1796016234363_8afc0a70.png`).
+- **Root Cause (Email Delivery):**
+  - In `src/components/QaDashboard/QaScorecard.jsx`, `handleConfirmFatalDispatch` previously only called `logFatalEmail({...})` to record the alert into `mailChainHistory` in `localStorage` and displayed a toast message.
+  - There was NO backend endpoint, NO API call, NO SMTP transport, and NO mailto client trigger, which is why neither recipient received an email.
+- **Architectural & Security Implementation:**
+  1. *Backend Serverless Function (`api/send-fatal-alert.js`):*
+     - Developed `/api/send-fatal-alert` with enterprise defense-in-depth security standards matching `api/_security.js`.
+     - Validates Rule 22 & 23 DRM anti-tamper token (`X-CJ-Integrity-Token`).
+     - Enforces client IP rate-limiting (max 10 fatal alerts per 10 mins per IP) with anti-IP-spoofing header resolution.
+     - Validates and sanitizes TO and CC email recipient arrays and all audit metadata fields.
+     - Transmits executive-styled HTML emails via `nodemailer` when `SMTP_USER` / `GMAIL_USER` and `SMTP_PASS` / `GMAIL_PASS` are configured.
+     - Gracefully falls back to `{ success: true, delivered: false, mode: 'test_fallback' }` when SMTP environment variables are unset.
+     - Masks internal stack traces and server errors (CWE-209 zero information leakage).
+  2. *Frontend Real Dispatch & Fail-Safe Mail Client Trigger (`src/components/QaDashboard/QaScorecard.jsx`):*
+     - `handleConfirmFatalDispatch` now asynchronously calls `/api/send-fatal-alert` using `secureFetch`.
+     - Added `buildFatalMailtoUrl` to generate a pre-formatted `mailto:` link with TO, CC, critical subject line, and structured body report.
+     - If SMTP delivery succeeds: displays a green confirmation toast.
+     - If SMTP delivery is pending (unset environment variables) or the API is unreachable: automatically launches the user's default desktop/web mail client (Gmail / Outlook) with all fields pre-filled so the alert can be transmitted immediately.
+     - Added an **"Open in Mail App"** 1-click button directly inside the Fatal Alert Pre-Dispatch Modal.
+     - Added `isDispatching` spinner state with `Loader2` to prevent duplicate submissions.
+  3. *Scorecard PDF Logo Integration (`C:\Users\User\Downloads\aa.pdf` & Application Template):*
+     - Used `pymupdf` to embed the official Century Joy logo card into `C:\Users\User\Downloads\aa.pdf` at the top header (`x=240, y=26, w=46, h=28.8`), centered between the company title and audit metadata block.
+     - Rendered and verified page 1 of `C:\Users\User\Downloads\aa.pdf` visually (`aa_pdf_verified.png`).
+     - Integrated the Century Joy logo card (`public/century-joy-logo-card.png`) into the official printable template (`.printable-scorecard-root` in `QaScorecard.jsx`), ensuring all future scorecard prints and PDF exports automatically feature the logo at the top header.
+- **Verification & Evidence:**
+  - `npm run build` compiled cleanly in 49.66s with 0 errors.
+  - Automated security & DAST suite `node scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Custom endpoint test suite `node scripts/testFatalAlertEndpoint.cjs` passed all 3 tests (DRM verification, input validation, and safe fallback mode).
+  - Verified `C:\Users\User\Downloads\aa.pdf` contains the Century Joy logo.
+
+

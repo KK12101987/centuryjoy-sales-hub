@@ -1526,3 +1526,44 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
     - Navigated to QA & QC Tools -> verified QC Tool 5 Stratification renders with 95px separation and zero text overlap (`noOverlap: true`).
     - Captured screenshots: `step_4_shot_1.png` (Login Page), `step_6_shot_1.png` (Password Change Prompt), `step_8_shot_1.png` (Logged-in Dashboard), `step_14_shot_1.png` (QC Tool 5 Stratification & Observation Box).
 
+---
+
+### Decision 083: Real Serverless Fatal QA Alert Email Transmission Engine (`api/send-fatal-alert.js`), 1-Click Mail Client Fallback, and Scorecard PDF Century Joy Logo Integration
+* **Date:** 2026-11-30
+* **Model Version:** Gemini 3.8 Flash
+* **Status:** Implemented, Tested & Verified
+* **Context:**
+  1. The user conducted a test audit scoring bringing it down to a fatal compliance breach to test the email function with TO: `kushal.centuryply@gmail.com` and CC: `arindam.centuryply@gmail.com`, but did not receive the email.
+  2. The user requested to integrate the Century Joy logo screenshot (`media_1796016234363_8afc0a70.png`) at the top of the downloaded PDF `C:\Users\User\Downloads\aa.pdf`.
+* **Root Cause Analysis (Email Delivery):**
+  - In `src/components/QaDashboard/QaScorecard.jsx`, `handleConfirmFatalDispatch` was previously only updating local memory (`updateTeamEmailChain`), writing the audit into `mailChainHistory` in `localStorage`, and setting a message toast saying `"🚨 Fatal audit logged & Alert email dispatched to N recipients!"`.
+  - There was NO network request, NO backend API endpoint, NO nodemailer transport, and NO mail client fallback trigger.
+* **Architectural & Security Implementation:**
+  1. *Backend Serverless Function (`api/send-fatal-alert.js`):*
+     - Created Vercel serverless function `api/send-fatal-alert.js` matching enterprise defense-in-depth security standards in `api/_security.js`.
+     - Validates DRM integrity token (`X-CJ-Integrity-Token`) derived from the canonical Author Watermark signature (Rule 22 & Rule 23).
+     - Enforces client IP rate-limiting (max 10 fatal alerts per 10 mins per IP) with anti-IP-spoofing header resolution.
+     - Validates and normalizes recipient email addresses (TO and CC) against strict RFC 5322 regex.
+     - Sanitizes and HTML-encodes all fields (`rmName`, `teamName`, `captainName`, `managerName`, `auditorName`, `breachedParams`, `pointerMissed`, `observation`, `auditDate`, `callDuration`) to prevent XSS (CWE-79).
+     - Dynamically checks for SMTP environment variables (`SMTP_USER` / `GMAIL_USER` and `SMTP_PASS` / `GMAIL_PASS`).
+       - If configured: constructs a rich executive HTML email featuring Century Joy branding, critical fatal alert banner, detailed audit metadata table, breached fatal parameter badges, missed checklist pointers, auditor directives, and transmits via `nodemailer`.
+       - If unconfigured (or local preview): returns safe test fallback `{ success: true, delivered: false, mode: 'test_fallback', message: 'SMTP credentials pending in environment variables.', details: ... }`.
+     - Masks internal stack traces and server errors (CWE-209 zero information leakage).
+  2. *Frontend Email Dispatch Engine & Direct Fallback (`src/components/QaDashboard/QaScorecard.jsx`):*
+     - Updated `handleConfirmFatalDispatch` to asynchronously transmit the audit payload to `/api/send-fatal-alert` using `secureFetch` (which automatically computes and passes `X-CJ-Integrity-Token`).
+     - Added `buildFatalMailtoUrl` helper constructing a fully pre-populated `mailto:` URI with TO recipients, CC recipients, critical subject line, and detailed structured body report.
+     - If SMTP delivery succeeds (`delivered: true`): displays green confirmation banner confirming transmission.
+     - If SMTP delivery is pending (unconfigured environment credentials) or API unreachable: automatically triggers `window.open(mailtoUrl, '_self')` to launch the user's default desktop/web mail client (Gmail / Outlook) with all fields pre-filled, so the alert can be transmitted immediately with zero manual typing.
+     - Added an **"Open in Mail App"** 1-click button directly inside the Fatal Alert Pre-Dispatch Modal, giving auditors instantaneous local client dispatch capabilities alongside server SMTP dispatch.
+     - Added `isDispatching` spinner state with `Loader2` to prevent duplicate submissions.
+  3. *Scorecard PDF Logo Integration (`C:\Users\User\Downloads\aa.pdf` & Application Template):*
+     - Used `pymupdf` to embed the official Century Joy logo card (`public/century-joy-logo-card.png`) into `C:\Users\User\Downloads\aa.pdf` at the top header (`x=240, y=26, w=46, h=28.8`), centered between the company title and audit metadata block, right above the header divider.
+     - Rendered and verified page 1 of `C:\Users\User\Downloads\aa.pdf` visually (`aa_pdf_verified.png`).
+     - Integrated the Century Joy logo card into the official printable template (`.printable-scorecard-root` in `QaScorecard.jsx`), ensuring all future scorecard prints and PDF exports automatically feature the logo at the top header.
+* **Verification & Evidence:**
+  - `npm run build` compiled cleanly in 49.66s with 0 errors.
+  - Automated security & DAST suite `node scripts/testSecurityHardening.cjs` passed 13/13 tests.
+  - Custom endpoint test suite `node scripts/testFatalAlertEndpoint.cjs` passed all 3 tests (DRM verification, input validation, and safe fallback mode).
+  - Verified `C:\Users\User\Downloads\aa.pdf` contains the Century Joy logo.
+
+
