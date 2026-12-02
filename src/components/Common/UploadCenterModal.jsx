@@ -273,7 +273,20 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
-        const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        let headerRowIdx = 0;
+        for (let i = 0; i < Math.min(10, matrix.length); i++) {
+          const upperCells = (matrix[i] || []).map((c) => String(c || '').trim().toUpperCase());
+          if (
+            upperCells.includes('AGENT ID') ||
+            upperCells.includes('FULL NAME') ||
+            (upperCells.includes('DATE') && (upperCells.includes('TOTAL CALLS') || upperCells.includes('LOGGED IN DURATION')))
+          ) {
+            headerRowIdx = i;
+            break;
+          }
+        }
+        const rawData = XLSX.utils.sheet_to_json(ws, { range: headerRowIdx, defval: '' });
 
         if (!rawData || rawData.length === 0) {
           setStatusMsg({ type: 'error', text: 'Spreadsheet has no rows.' });
@@ -290,7 +303,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           const rawName = String(row['FULL NAME'] || row['Full Name'] || row['RM Name'] || row['Agent Name'] || '').trim();
           const rawProcess = String(row['PROCESS'] || row['Process'] || '').trim();
           const rawCaptain = String(row['RM CAPTAIN'] || row['RM Captain'] || row['Captain'] || '').trim();
-          const rawManager = String(row['MANAGER NAME'] || row['Manager Name'] || row['Manager'] || '').trim();
+          const rawManager = String(row['MANAGER'] || row['MANAGER NAME'] || row['Manager Name'] || row['Manager'] || '').trim();
 
           // Guard against empty rows, grand totals, and testing rows
           if (!agentId && !rawName) return;
@@ -410,6 +423,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmTelephonyImport = async () => {
+    if (!telRows || telRows.length === 0) {
+      setStatusMsg({ type: 'error', text: '0 telephony records parsed. Please check the file headers and try again.' });
+      return;
+    }
     const rmMappings = missingRMs.map((rmName) => {
       const assign = rmAssignments[rmName] || { captain: 'Nasima Banu', manager: 'Surajit Laha', process: 'Telephony' };
       return { rmName, captain: assign.captain, manager: assign.manager, teamName: assign.process };
