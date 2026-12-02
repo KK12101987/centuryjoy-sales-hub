@@ -105,17 +105,13 @@ export const PARAMETERS = [
     ]
   },
   {
-    id: "redemption",
-    label: "Redemption",
-    max: 10,
-    medium: 5,
-    subWeights: [2, 2, 2, 2, 2],
+    id: "softskill",
+    label: "Soft Skill",
+    max: 2,
+    medium: 1,
+    subWeights: [2],
     subParameters: [
-      "Informed about Joy Gratitude points.",
-      "Joy Gratitude points redemption process if eligible",
-      "WhatsApp Bot interaction",
-      "If the scheme - Kind - New Acquisition - Convince the AID to use Century Product.",
-      "If he is in FTS scheme - RM needs to take a call back"
+      "Professionalism - Any unprofessionalism behaviour found on call."
     ]
   },
   {
@@ -126,6 +122,21 @@ export const PARAMETERS = [
     subWeights: [2],
     subParameters: [
       "Proper closing of the call found"
+    ]
+  },
+  {
+    id: "redemption",
+    label: "Redemption",
+    max: 10,
+    medium: 5,
+    fatal: true,
+    subWeights: [2, 2, 2, 2, 2],
+    subParameters: [
+      "Informed about Joy Gratitude points.",
+      "Joy Gratitude points redemption process if eligible",
+      "WhatsApp Bot interaction",
+      "If the scheme - Kind - New Acquisition - Convince the AID to use Century Product.",
+      "If he is in FTS scheme - RM needs to take a call back"
     ]
   },
   {
@@ -150,17 +161,6 @@ export const PARAMETERS = [
     subParameters: [
       "Proper meeting info update",
       "Incorrect / no meeting info update will be marked as fatal"
-    ]
-  },
-  {
-    id: "softskill",
-    label: "Soft Skill",
-    max: 2,
-    medium: 1,
-    fatal: true,
-    subWeights: [2],
-    subParameters: [
-      "Professionalism - Any unprofessionalism behaviour found on call. Call would be marked as fatal"
     ]
   },
 ];
@@ -262,11 +262,11 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
         manufacturing_excellence: cap(auditTarget.manufacturing_excellence ?? Math.round(10 * ratio * 10) / 10, 10),
         value_based_selling: cap(auditTarget.value_based_selling ?? Math.round(5 * ratio * 10) / 10, 5),
         marketing_benefit: cap(auditTarget.marketing_benefit ?? pMap.marketing_benefit ?? Math.round(15 * ratio * 10) / 10, 15),
-        redemption: cap(auditTarget.redemption ?? Math.round(10 * ratio * 10) / 10, 10),
+        softskill: cap(auditTarget.softskill ?? pMap.softskills ?? Math.round(2 * ratio * 10) / 10, 2),
         call_closure: cap(auditTarget.call_closure ?? pMap.call_closure ?? Math.round(2 * ratio * 10) / 10, 2),
+        redemption: auditTarget.redemption ?? (auditTarget.is_fatal ? 0 : 10),
         gtm_adherence: auditTarget.gtm_adherence ?? (auditTarget.is_fatal ? 0 : 10),
         crm_update: auditTarget.crm_update ?? (auditTarget.is_fatal ? 0 : 10),
-        softskill: auditTarget.softskill ?? (auditTarget.is_fatal ? 0 : 2),
       };
       setScores(initialScores);
     } else {
