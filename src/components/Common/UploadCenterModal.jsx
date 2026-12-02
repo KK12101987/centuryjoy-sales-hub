@@ -566,6 +566,17 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         });
 
         setQaRows(parsedAudits);
+        if (parsedAudits.length === 0 && rawData.length > 0) {
+          const cols = Object.keys(rawData[0] || {}).map((k) => k.toLowerCase());
+          if (cols.some((c) => c.includes('phone') || c.includes('talk sec') || c.includes('call start') || c.includes('dialer'))) {
+            setStatusMsg({
+              type: 'error',
+              text: 'This file looks like a Dialer CDR Report, not a Historical QA Audit sheet. Please switch to the "Dialer Call Recordings Log" tab to upload it.'
+            });
+          } else {
+            setStatusMsg({ type: 'error', text: '0 QA audit records matched. Expected columns like RM Name, Score, Audit Date.' });
+          }
+        }
         setIsProcessing(false);
       } catch (err) {
         console.error('QA parse error:', err);
@@ -577,6 +588,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmQaImport = async () => {
+    if (!qaRows || qaRows.length === 0) {
+      setStatusMsg({ type: 'error', text: '0 QA evaluations parsed. Please check the file or switch to the Dialer Call Recordings Log tab.' });
+      return;
+    }
     try {
       setIsProcessing(true);
       await addQaAuditsBulk(qaRows, qaMode, {
@@ -620,12 +635,23 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         const seenDialer = new Set();
         const parsedCalls = rawData.map((row, idx) => {
           const phone = String(row['Phone No'] || row['phone_no'] || row['Phone Number'] || row['Customer Phone'] || row['Mobile'] || row['Mobile Number'] || row['Customer Mobile'] || '').trim();
-          const ag = String(row['Agent ID'] || row['agent_id'] || row['Agent'] || row['RM Name'] || row['Agent Name'] || 'agent_01').trim();
-          const rawDt = row['Call Date'] || row['call_date'] || row['Date'] || row['Timestamp'] || '';
+          const ag = String(row['Agent ID'] || row['Agent Id'] || row['agent_id'] || row['Agent'] || row['RM Name'] || row['Agent Name'] || 'agent_01').trim();
+          const rawDt = row['Call Date'] || row['call_date'] || row['Call Start Time'] || row['Start Time'] || row['Date'] || row['Timestamp'] || '';
           const normDate = parseDate(rawDt);
-          const timePart = typeof rawDt === 'string' && /\d{2}:\d{2}(:\d{2})?/.test(rawDt) ? rawDt.match(/\d{2}:\d{2}(:\d{2})?/)[0] : '00:00:00';
+          let timePart = '00:00:00';
+          if (typeof rawDt === 'number' && rawDt > 10000) {
+            const frac = rawDt - Math.floor(rawDt);
+            const totalSecs = Math.round(frac * 86400) % 86400;
+            const hh = String(Math.floor(totalSecs / 3600)).padStart(2, '0');
+            const mm = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, '0');
+            const ss = String(totalSecs % 60).padStart(2, '0');
+            timePart = `${hh}:${mm}:${ss}`;
+          } else if (typeof rawDt === 'string' && /\d{2}:\d{2}(:\d{2})?/.test(rawDt)) {
+            const m = rawDt.match(/\d{2}:\d{2}(:\d{2})?/)[0];
+            timePart = m.length === 5 ? `${m}:00` : m;
+          }
           const callDateStr = normDate ? `${normDate} ${timePart}` : new Date().toISOString().replace('T', ' ').slice(0, 19);
-          const rawDur = row['Duration'] ?? row['duration'] ?? row['Talk Time'] ?? '00:01:00';
+          const rawDur = row['Duration'] ?? row['duration'] ?? row['Talk Time'] ?? row['Talk Sec'] ?? row['Talk Duration'] ?? '00:01:00';
           const durStr = (rawDur === 0 || rawDur === '0' || rawDur === '00:00:00') ? '00:00:00' : formatDurationHMS(rawDur);
           const rmMatch = (rmDirectory || []).find((r) =>
             (r.dialer_id && r.dialer_id.toLowerCase() === ag.toLowerCase()) ||
@@ -638,10 +664,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             agent_id: ag,
             rm_name: rmMatch?.rm_name || row['RM Name'] || ag,
             duration: durStr,
-            status: String(row['Status'] || row['status'] || 'Completed'),
+            status: String(row['Status'] || row['status'] || row['Dialer Status'] || 'Completed'),
             call_date: callDateStr,
             recording_file: String(row['Recording File'] || row['recording_file'] || row['Audio URL'] || ''),
-            process: String(row['Process'] || row['process'] || rmMatch?.team_name || 'CenturyJoy'),
+            process: String(row['Process'] || row['process'] || row['Process Name'] || rmMatch?.team_name || 'CenturyJoy'),
             discarded: 0
           };
         }).filter((c) => {
@@ -653,6 +679,9 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         });
 
         setDialerRows(parsedCalls);
+        if (parsedCalls.length === 0) {
+          setStatusMsg({ type: 'error', text: '0 valid dialer call records found. Check that Phone Number / Agent Id columns exist.' });
+        }
         setIsProcessing(false);
       } catch (err) {
         console.error('Dialer parse error:', err);
@@ -664,6 +693,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmDialerImport = async () => {
+    if (!dialerRows || dialerRows.length === 0) {
+      setStatusMsg({ type: 'error', text: '0 dialer call records parsed. Please check the file headers and try again.' });
+      return;
+    }
     try {
       setIsProcessing(true);
       await addDialerCalls(dialerRows, dialerMode, {
