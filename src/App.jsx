@@ -7,6 +7,7 @@ import UploadCenterModal from './components/Common/UploadCenterModal';
 import DevModuleControlModal from './components/Common/DevModuleControlModal';
 import ChangeDefaultPasswordModal from './components/Common/ChangeDefaultPasswordModal';
 import ErrorBoundary from './components/Common/ErrorBoundary';
+import { getPermittedModules } from './utils/auth';
 
 // Route-Based Code Splitting (React.lazy) for Optimal Bundle Delivery
 const ConsolidatedDashboard = lazy(() => import('./components/ConsolidatedDashboard/ConsolidatedDashboard'));
@@ -28,21 +29,22 @@ function ModuleLoadingFallback() {
 }
 
 function AppContent() {
-  const { 
-    currentUser, 
-    activeModule, 
-    isUploadModalOpen, 
-    closeUploadModal, 
-    uploadModalTab, 
+  const {
+    currentUser,
+    authBootstrapping,
+    activeModule,
+    isUploadModalOpen,
+    closeUploadModal,
+    uploadModalTab,
     effectiveZoom,
-    isDevDevice,
-    previewPublicMode,
+    publicModulesConfig,
     isDevModuleModalOpen,
-    setIsDevModuleModalOpen
+    setIsDevModuleModalOpen,
+    cloudError,
   } = useData();
 
-  // Staging / Public Lock Gate: Outside devices (and developer preview mode) can strictly ONLY view L2 Approvals
-  const isPublicDeviceLocked = !isDevDevice || previewPublicMode;
+  const permittedModules = currentUser ? getPermittedModules(currentUser, publicModulesConfig) : [];
+  const effectiveModule = permittedModules.includes(activeModule) ? activeModule : (permittedModules[0] || null);
 
   return (
     <div 
@@ -59,8 +61,12 @@ function AppContent() {
         }
       `}</style>
 
-      {/* Viewport Content: Login Page or Authenticated Dashboard */}
-      {!currentUser ? (
+      {/* Viewport Content: Session Restore Loader, Login Page, or Authenticated Dashboard */}
+      {authBootstrapping ? (
+        <main className="flex-1 w-full flex flex-col items-center justify-center">
+          <ModuleLoadingFallback />
+        </main>
+      ) : !currentUser ? (
         <main className="flex-1 w-full flex flex-col justify-center">
           <LoginPage />
         </main>
@@ -68,6 +74,12 @@ function AppContent() {
         <>
           {/* Global Navigation Header */}
           <Navbar />
+
+          {cloudError && (
+            <div className="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-medium">
+              Cloud Synchronization Notice: {cloudError}
+            </div>
+          )}
 
           {/* Universal Upload Center Modal */}
           <UploadCenterModal 
@@ -88,12 +100,25 @@ function AppContent() {
           {/* Main Content Viewport with Suspense Code Splitting */}
           <main className="flex-1 w-full px-4 sm:px-6 py-5">
             <Suspense fallback={<ModuleLoadingFallback />}>
-              {(isPublicDeviceLocked || activeModule === 'l2') && <L2DashboardMain />}
-              {!isPublicDeviceLocked && activeModule === 'consolidated' && <ConsolidatedDashboard />}
-              {!isPublicDeviceLocked && activeModule === 'divisions' && <ManagerHub />}
-              {!isPublicDeviceLocked && activeModule === 'productivity' && <RMProductivity />}
-              {!isPublicDeviceLocked && activeModule === 'qa' && <QaDashboard />}
-              {!isPublicDeviceLocked && activeModule === 'users' && <UserManagement />}
+              {!effectiveModule ? (
+                <div className="max-w-lg mx-auto mt-12 p-6 rounded-2xl bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-2">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    Module Access Pending Public Release
+                  </h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Your assigned modules are not yet enabled in the public release controller for external devices. Please ask the Super Admin to enable your module gate.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {effectiveModule === 'l2' && <L2DashboardMain />}
+                  {effectiveModule === 'consolidated' && <ConsolidatedDashboard />}
+                  {effectiveModule === 'divisions' && <ManagerHub />}
+                  {effectiveModule === 'productivity' && <RMProductivity />}
+                  {effectiveModule === 'qa' && <QaDashboard />}
+                  {effectiveModule === 'users' && <UserManagement />}
+                </>
+              )}
             </Suspense>
           </main>
         </>

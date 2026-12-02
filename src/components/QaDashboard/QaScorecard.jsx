@@ -650,7 +650,7 @@ Confidential • Century Joy Quality Assurance Division`;
           if (document.getElementById('jspdf-cdn')) { resolve(); return; }
           const s = document.createElement('script');
           s.id = 'jspdf-cdn';
-          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
+          s.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
           s.onload = resolve;
           s.onerror = reject;
           document.head.appendChild(s);

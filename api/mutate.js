@@ -1,0 +1,707 @@
+// api/mutate.js
+// Unified Hardened Cloud Mutation Gateway (Private Vercel Blob + RBAC + Rule 22/23)
+
+import fs from 'fs';
+import path from 'path';
+import { createRequire } from 'module';
+import {
+  applyCorsHeaders,
+  checkRateLimit,
+  getTrustedClientIp,
+  verifyWatermarkIntegrityHeader,
+  sanitizePayload,
+  sendSanitizedError,
+  verifySessionCookie,
+  verifyAdminAuthorization,
+  hashPassword,
+  escapeHtml
+} from './_security.js';
+import {
+  readDomain,
+  updateDomain,
+  decompressGzipJson,
+  sanitizeUserForClient
+} from './_store.js';
+
+const require = createRequire(import.meta.url);
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'auditor', 'viewer'];
+const AUTHORIZED_AUDITOR_EMAILS = [
+  'nabonita.roy@centuryply.com',
+  'arindam.centuryply@gmail.com',
+  'sayanbanik.centuryply@gmail.com',
+  'arnabcenturyply2024@gmail.com'
+];
+
+function isDevUser(u) {
+  if (!u) return false;
+  const email = (u.email || '').toLowerCase();
+  const desig = (u.designation || '').toLowerCase();
+  return email === 'kushal.centuryply@gmail.com' || email.includes('kushal') || desig.includes('developer');
+}
+
+function canConductAudits(u) {
+  if (!u) return false;
+  if (u.role === 'manager' || u.role === 'captain' || u.role === 'viewer') return false;
+  if (u.role === 'admin') return true;
+  return AUTHORIZED_AUDITOR_EMAILS.includes((u.email || '').toLowerCase().trim());
+}
+
+function normalizeTeamName(name) {
+  if (!name) return name;
+  const clean = String(name).trim();
+  if (/^unity[-_\s]*2$/i.test(clean) || /^unity[-_\s]*ii$/i.test(clean)) return 'Unity-II';
+  if (/^unity[-_\s]*1$/i.test(clean) || /^unity[-_\s]*i$/i.test(clean)) return 'Unity-I';
+  return clean;
+}
+
+function buildUploadLogEntry(meta, fallbackUser) {
+  const now = new Date();
+  // Format IST timestamp (UTC+05:30)
+  const ist = new Date(now.getTime() + 330 * 60000);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const timestamp = `${ist.getUTCFullYear()}-${p2(ist.getUTCMonth() + 1)}-${p2(ist.getUTCDate())} ${p2(ist.getUTCHours())}:${p2(ist.getUTCMinutes())}:${p2(ist.getUTCSeconds())}`;
+  const id = `UP-${ist.getUTCFullYear()}${p2(ist.getUTCMonth() + 1)}${p2(ist.getUTCDate())}-${Math.floor(Math.random() * 900 + 100)}`;
+  const domain = meta?.domain || 'l2';
+  const defaultSys =
+    domain === 'l2' ? 'L2 Financial Approvals & Payouts'
+    : domain === 'telephony' ? 'RM Outbound Telephony Calling'
+    : domain === 'qa' ? 'QA Evaluations (7 QC Tools)'
+    : domain === 'dialer' ? 'RM Dialer CDR Audio Stream'
+    : 'Enterprise Ingestion';
+
+  return {
+    id,
+    domain,
+    systemName: meta?.systemName || defaultSys,
+    fileName: String(meta?.fileName || 'Uploaded_Dataset.xlsx').slice(0, 180),
+    uploaderName: meta?.uploaderName || fallbackUser?.name || 'Authorized User',
+    uploaderRole: meta?.uploaderRole || fallbackUser?.designation || fallbackUser?.role || 'Authorized Uploader',
+    timestamp,
+    recordsCount: Number(meta?.recordsCount || 0),
+    recordsUnit: meta?.recordsUnit || (domain === 'l2' ? 'tickets' : domain === 'telephony' ? 'calls' : domain === 'qa' ? 'audits' : 'records'),
+    mode: meta?.mode || 'append',
+    status: meta?.status || 'SUCCESS'
+  };
+}
+
+function parseRowsInput(body) {
+  if (body.gzRows) {
+    const parsed = decompressGzipJson(body.gzRows);
+    if (!Array.isArray(parsed)) throw new Error('Compressed payload must resolve to an array.');
+    return parsed;
+  }
+  if (Array.isArray(body.rows)) {
+    return body.rows;
+  }
+  throw new Error('Expected rows array or compressed gzRows payload.');
+}
+
+function loadSeedQaAudits() {
+  const fullPath = path.join(process.cwd(), 'src', 'data', 'seedQaAudits.json');
+  try {
+    return require(fullPath);
+  } catch {
+    return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+  }
+}
+
+export default async function handler(req, res) {
+  applyCorsHeaders(req, res);
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  if (req.method !== 'POST') {
+    return sendSanitizedError(res, 405, `Method ${req.method} not allowed.`);
+  }
+
+  if (!verifyWatermarkIntegrityHeader(req)) {
+    return sendSanitizedError(
+      res,
+      403,
+      'Security Exception: Access denied. Digital rights anti-tamper signature missing or invalid.'
+    );
+  }
+
+  const clientIp = getTrustedClientIp(req);
+  const rateLimit = checkRateLimit(`mutate_ip_${clientIp}`, 80, 60000);
+  if (!rateLimit.allowed) {
+    res.setHeader('Retry-After', String(rateLimit.retryAfter));
+    return sendSanitizedError(res, 429, 'Too many write requests. Please retry shortly.');
+  }
+
+  // Authenticate caller via signed HttpOnly cookie OR ADMIN_KEY
+  const session = verifySessionCookie(req);
+  const hasAdminKey = verifyAdminAuthorization(req);
+
+  let actor = null;
+  const { data: govInitial } = await readDomain('governance');
+
+  if (session && session.purpose === 'session' && session.email) {
+    actor = (govInitial.users || []).find(
+      (u) => (u.email || '').toLowerCase() === session.email.toLowerCase()
+    );
+    if (!actor || actor.status === 'suspended') {
+      return sendSanitizedError(res, 401, 'Authenticated user is suspended or no longer registered.');
+    }
+  } else if (hasAdminKey) {
+    actor = { name: 'System Admin Key', email: 'admin@centuryply.com', role: 'admin', isProtected: true };
+  } else {
+    return sendSanitizedError(res, 401, 'Authentication required to perform mutations.');
+  }
+
+  // Extract raw compressed string before depth-bounded sanitization so large gzRows string stays intact
+  const rawBody = req.body || {};
+  const rawGzRows = typeof rawBody.gzRows === 'string' ? rawBody.gzRows : null;
+  const bodyInput = rawGzRows ? { ...rawBody, gzRows: '[COMPRESSED]' } : rawBody;
+  const body = sanitizePayload(bodyInput);
+  if (rawGzRows) body.gzRows = rawGzRows;
+
+  const { action } = body;
+  if (!action || typeof action !== 'string') {
+    return sendSanitizedError(res, 400, 'Mutation action is required.');
+  }
+
+  const actorEmail = (actor.email || '').toLowerCase();
+  const isAdmin = actor.role === 'admin';
+
+  try {
+    // ------------------------------------------------------------------------
+    // 1. L2 FINANCIAL TICKETS INGESTION (+ ATOMIC UPLOAD LOG)
+    // ------------------------------------------------------------------------
+    if (action === 'import_tickets') {
+      const canUploadL2 = isAdmin || actor.canUploadL2 || actorEmail === 'kushal.centuryply@gmail.com' || actorEmail.includes('tanmoy');
+      if (!canUploadL2) {
+        return sendSanitizedError(res, 403, 'You do not have permission to upload L2 financial data.');
+      }
+
+      const newRecords = parseRowsInput(body);
+      if (newRecords.length > 50000) {
+        return sendSanitizedError(res, 413, 'Upload exceeds maximum 50,000 rows per batch.');
+      }
+
+      const mode = body.mode === 'append' ? 'append' : 'replace';
+      let resultTickets = [];
+
+      const { manifest } = await updateDomain('tickets', (existingTickets) => {
+        const list = Array.isArray(existingTickets) ? existingTickets : [];
+        if (mode === 'replace') {
+          const tagged = newRecords.map((r, i) => ({
+            ...r,
+            _uid: r._uid || `upload-${Date.now()}-${i}-${r.ticketNo || i}`
+          }));
+          const uploadedMonths = new Set(
+            tagged.map((t) => (t.l2ApprovedDate || t.createdDate || '').slice(0, 7)).filter((m) => m.length === 7)
+          );
+          const otherMonths = list.filter((t) => {
+            const m = (t.l2ApprovedDate || t.createdDate || '').slice(0, 7);
+            return !uploadedMonths.has(m);
+          });
+          resultTickets = [...otherMonths, ...tagged];
+          return resultTickets;
+        } else {
+          const existingMap = new Map(list.map((t) => [t._uid || t.ticketNo, t]));
+          for (let i = 0; i < newRecords.length; i++) {
+            const nr = newRecords[i];
+            const uid = nr._uid || `upload-${Date.now()}-${i}-${nr.ticketNo || i}`;
+            existingMap.set(nr.ticketNo || uid, { ...nr, _uid: uid });
+          }
+          resultTickets = Array.from(existingMap.values());
+          return resultTickets;
+        }
+      });
+
+      let latestManifest = manifest;
+      let logEntry = null;
+      if (body.uploadMeta) {
+        logEntry = buildUploadLogEntry(
+          { ...body.uploadMeta, domain: 'l2', recordsCount: newRecords.length, mode },
+          actor
+        );
+        const qaRes = await updateDomain('qaOps', (cur) => ({
+          ...cur,
+          uploadHistory: [logEntry, ...(cur.uploadHistory || [])]
+        }));
+        latestManifest = qaRes.manifest;
+      }
+
+      return res.status(200).json({
+        success: true,
+        versions: latestManifest.versions,
+        count: resultTickets.length,
+        uploadEntry: logEntry
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. TELEPHONY INGESTION (+ OPTIONAL RM MAPPINGS + UPLOAD LOG)
+    // ------------------------------------------------------------------------
+    if (action === 'import_telephony') {
+      const canUploadTel = isAdmin || actor.canUploadTelephony || actorEmail === 'arindam.centuryply@gmail.com';
+      if (!canUploadTel) {
+        return sendSanitizedError(res, 403, 'You do not have permission to upload telephony data.');
+      }
+
+      const newRows = parseRowsInput(body);
+      if (newRows.length > 50000) {
+        return sendSanitizedError(res, 413, 'Telephony batch exceeds 50,000 rows limit.');
+      }
+      const mode = body.mode === 'replace' ? 'replace' : 'append';
+
+      const { data: updatedTel, manifest } = await updateDomain('telephony', (prev) => {
+        const list = Array.isArray(prev) ? prev : [];
+        if (mode === 'replace') {
+          const uploadDates = new Set(newRows.map((r) => r.d));
+          return [...newRows, ...list.filter((r) => !uploadDates.has(r.d))];
+        }
+        const newKeys = new Set(newRows.map((r) => `${r.r}__${r.d}`));
+        return [...newRows, ...list.filter((r) => !newKeys.has(`${r.r}__${r.d}`))];
+      });
+
+      let latestManifest = manifest;
+      let logEntry = null;
+      if (body.uploadMeta) {
+        logEntry = buildUploadLogEntry(
+          { ...body.uploadMeta, domain: 'telephony', recordsCount: newRows.length, mode },
+          actor
+        );
+        const qaRes = await updateDomain('qaOps', (cur) => ({
+          ...cur,
+          uploadHistory: [logEntry, ...(cur.uploadHistory || [])]
+        }));
+        latestManifest = qaRes.manifest;
+      }
+
+      return res.status(200).json({
+        success: true,
+        versions: latestManifest.versions,
+        count: updatedTel.length,
+        uploadEntry: logEntry
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. QA AUDITS & DIALER OPERATIONS
+    // ------------------------------------------------------------------------
+    if (action === 'add_qa_audit') {
+      if (!canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Only authorized QA auditors or admins can log call evaluations.');
+      }
+      if (!body.audit || typeof body.audit !== 'object') {
+        return sendSanitizedError(res, 400, 'Audit payload object is required.');
+      }
+
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const qaAudits = [body.audit, ...(cur.qaAudits || [])];
+        let dialerCalls = cur.dialerCalls || [];
+        if (body.dialerPhone) {
+          dialerCalls = dialerCalls.map((c) =>
+            c.phone_no === body.dialerPhone ? { ...c, status: body.dialerStatus || 'Disposed - Audited' } : c
+          );
+        }
+        let mailChainHistory = cur.mailChainHistory || [];
+        if (body.fatalEmailRecord) {
+          mailChainHistory = [{ id: Date.now(), timestamp: new Date().toISOString(), ...body.fatalEmailRecord }, ...mailChainHistory];
+        }
+        let teamEmailChains = cur.teamEmailChains || {};
+        if (body.emailChainUpdate && body.emailChainUpdate.teamName) {
+          teamEmailChains = {
+            ...teamEmailChains,
+            [body.emailChainUpdate.teamName]: {
+              to: body.emailChainUpdate.to || [],
+              cc: body.emailChainUpdate.cc || []
+            }
+          };
+        }
+        return { ...cur, qaAudits, dialerCalls, mailChainHistory, teamEmailChains };
+      });
+
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'import_qa') {
+      if (!(isAdmin || actor.canUploadQA)) {
+        return sendSanitizedError(res, 403, 'Permission denied for QA bulk ingestion.');
+      }
+      const newAudits = parseRowsInput(body);
+      const mode = body.mode === 'replace' ? 'replace' : 'append';
+
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const qaAudits = mode === 'replace' ? newAudits : [...newAudits, ...(cur.qaAudits || [])];
+        let uploadHistory = cur.uploadHistory || [];
+        if (body.uploadMeta) {
+          uploadHistory = [
+            buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: newAudits.length, mode }, actor),
+            ...uploadHistory
+          ];
+        }
+        return { ...cur, qaAudits, uploadHistory };
+      });
+
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'purge_qa_audits' || action === 'restore_qa_audits') {
+      if (!isAdmin) {
+        return sendSanitizedError(res, 403, 'Only Super Admin / Developer can purge or restore QA audits.');
+      }
+      const nextList = action === 'purge_qa_audits' ? [] : loadSeedQaAudits();
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        qaAudits: nextList
+      }));
+      return res.status(200).json({ success: true, versions: manifest.versions, qaAudits: nextList });
+    }
+
+    if (action === 'import_dialer') {
+      if (!(isAdmin || actor.canUploadQA)) {
+        return sendSanitizedError(res, 403, 'Permission denied for Dialer CDR ingestion.');
+      }
+      const newCalls = parseRowsInput(body);
+      const mode = body.mode === 'replace' ? 'replace' : 'append';
+
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const dialerCalls = mode === 'replace' ? newCalls : [...newCalls, ...(cur.dialerCalls || [])];
+        let uploadHistory = cur.uploadHistory || [];
+        if (body.uploadMeta) {
+          uploadHistory = [
+            buildUploadLogEntry({ ...body.uploadMeta, domain: 'dialer', recordsCount: newCalls.length, mode }, actor),
+            ...uploadHistory
+          ];
+        }
+        return { ...cur, dialerCalls, uploadHistory };
+      });
+
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'update_dialer_call') {
+      if (!canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Authorization required to update dialer calls.');
+      }
+      const { phone, updates } = body;
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        dialerCalls: (cur.dialerCalls || []).map((c) => (c.phone_no === phone ? { ...c, ...updates } : c))
+      }));
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'discard_dialer_calls') {
+      if (!canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Authorization required to discard dialer queue.');
+      }
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        dialerCalls: (cur.dialerCalls || []).map((c) => ({ ...c, status: 'Disposed - Discarded' }))
+      }));
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. UPLOAD LOGS, EMAIL CHAINS & COACHING LOGS
+    // ------------------------------------------------------------------------
+    if (action === 'add_upload_record') {
+      const canAnyUpload = isAdmin || actor.canUploadL2 || actor.canUploadQA || actor.canUploadTelephony || actorEmail === 'arindam.centuryply@gmail.com';
+      if (!canAnyUpload) {
+        return sendSanitizedError(res, 403, 'Permission denied.');
+      }
+      const entry = buildUploadLogEntry(body.record || {}, actor);
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        uploadHistory: [entry, ...(cur.uploadHistory || [])]
+      }));
+      return res.status(200).json({ success: true, entry, versions: manifest.versions });
+    }
+
+    if (action === 'update_upload_record' || action === 'delete_upload_record') {
+      if (!isDevUser(actor) && !isAdmin) {
+        return sendSanitizedError(res, 403, 'Developer privileges required to modify upload audit logs.');
+      }
+      const { id, updatedFields } = body;
+      if (!id) return sendSanitizedError(res, 400, 'Record ID required.');
+
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const list = cur.uploadHistory || [];
+        const uploadHistory = action === 'delete_upload_record'
+          ? list.filter((r) => r.id !== id)
+          : list.map((r) => (r.id === id ? { ...r, ...updatedFields } : r));
+        return { ...cur, uploadHistory };
+      });
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'update_team_email_chain') {
+      if (!canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Permission denied.');
+      }
+      const { teamName, chain } = body;
+      if (!teamName) return sendSanitizedError(res, 400, 'teamName required.');
+
+      const toList = Array.isArray(chain?.to) ? chain.to : String(chain?.to || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const ccList = Array.isArray(chain?.cc) ? chain.cc : String(chain?.cc || '').split(',').map((s) => s.trim()).filter(Boolean);
+
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const prevChains = cur.teamEmailChains || {};
+        return {
+          ...cur,
+          teamEmailChains: {
+            ...prevChains,
+            [teamName]: {
+              to: toList.length > 0 ? toList : (prevChains[teamName]?.to || []),
+              cc: ccList
+            }
+          }
+        };
+      });
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'log_fatal_email') {
+      if (!canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Permission denied.');
+      }
+      const entry = {
+        id: Date.now(),
+        timestamp: new Date().toISOString(),
+        ...(body.record || {})
+      };
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        mailChainHistory: [entry, ...(cur.mailChainHistory || [])]
+      }));
+      return res.status(200).json({ success: true, entry, versions: manifest.versions });
+    }
+
+    if (action === 'log_coaching_action') {
+      if (!['admin', 'manager', 'captain', 'auditor'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Permission denied.');
+      }
+      const entry = {
+        id: Date.now(),
+        loggedAt: new Date().toISOString(),
+        ...(body.record || {})
+      };
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        coachingLogs: [entry, ...(cur.coachingLogs || [])]
+      }));
+      return res.status(200).json({ success: true, entry, versions: manifest.versions });
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. GOVERNANCE: PUBLIC MODULE GATES, USERS CRUD, HIERARCHY & RM DIRECTORY
+    // ------------------------------------------------------------------------
+    if (action === 'update_public_modules') {
+      if (!isAdmin) {
+        return sendSanitizedError(res, 403, 'Only Super Admin can change Public Module Release Gates.');
+      }
+      const cfg = body.config || {};
+      const nextConfig = {
+        consolidated: Boolean(cfg.consolidated),
+        divisions: Boolean(cfg.divisions),
+        l2: Boolean(cfg.l2),
+        productivity: Boolean(cfg.productivity),
+        qa: Boolean(cfg.qa)
+      };
+      const { manifest } = await updateDomain('governance', (cur) => ({
+        ...cur,
+        publicModulesConfig: nextConfig
+      }));
+      return res.status(200).json({ success: true, publicModulesConfig: nextConfig, versions: manifest.versions });
+    }
+
+    if (action === 'user_create') {
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      const u = body.user || {};
+      const normalizedEmail = String(u.email || '').trim().toLowerCase();
+      if (!u.name || !EMAIL_REGEX.test(normalizedEmail) || normalizedEmail.length > 254) {
+        return sendSanitizedError(res, 400, 'Valid user name and official email are required.');
+      }
+      const targetRole = String(u.role || 'viewer').toLowerCase().trim();
+      if (!ALLOWED_ROLES.includes(targetRole)) {
+        return sendSanitizedError(res, 400, 'Invalid role selected.');
+      }
+
+      const isManagerOrCaptain = targetRole === 'manager' || targetRole === 'captain';
+      const rawPwd = isManagerOrCaptain ? '123456' : (String(u.initialPassword || '').trim() || 'Century@2026');
+      const cred = hashPassword(rawPwd);
+
+      let created = null;
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const list = cur.users || [];
+        if (list.some((x) => (x.email || '').toLowerCase() === normalizedEmail)) {
+          throw new Error(`A user with email "${normalizedEmail}" already exists.`);
+        }
+        created = {
+          name: escapeHtml(String(u.name).trim().slice(0, 100)),
+          email: normalizedEmail,
+          role: targetRole,
+          managerKey: u.managerKey || 'all',
+          captainKey: u.captainKey || null,
+          teamName: u.teamName || null,
+          qaScope: u.qaScope || (targetRole === 'auditor' ? 'self' : 'all'),
+          canUploadQA: Boolean(u.canUploadQA),
+          canUploadTelephony: Boolean(u.canUploadTelephony),
+          canUploadL2: Boolean(u.canUploadL2),
+          permittedModules: Array.isArray(u.permittedModules) ? u.permittedModules : null,
+          designation: String(u.designation || '').trim() || 'Staff Member',
+          isPhysicalOnly: Boolean(u.isPhysicalOnly),
+          mustChangePassword: isManagerOrCaptain ? true : Boolean(u.mustChangePassword),
+          passwordChanged: !isManagerOrCaptain,
+          passwordSalt: cred.salt,
+          passwordHash: cred.hash,
+          status: 'active',
+          isProtected: false,
+          createdAt: new Date().toISOString()
+        };
+        return { ...cur, users: [...list, created] };
+      });
+
+      return res.status(200).json({
+        success: true,
+        user: sanitizeUserForClient(created),
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: manifest.versions
+      });
+    }
+
+    if (action === 'user_update') {
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      const updates = body.updates || {};
+      if (!targetEmail) return sendSanitizedError(res, 400, 'Target user email required.');
+
+      let updatedUser = null;
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const list = cur.users || [];
+        const idx = list.findIndex((x) => (x.email || '').toLowerCase() === targetEmail);
+        if (idx === -1) throw new Error(`User "${targetEmail}" not found.`);
+
+        const existing = list[idx];
+        if (existing.isProtected && updates.role && updates.role !== 'admin') {
+          throw new Error('Cannot downgrade protected developer / superadmin role.');
+        }
+
+        const { initialPassword, passwordHash, passwordSalt, ...safeUpdates } = updates;
+        let nextCreds = {};
+        if (typeof initialPassword === 'string' && initialPassword.trim().length >= 6) {
+          const pwdTrim = initialPassword.trim();
+          const cred = hashPassword(pwdTrim);
+          nextCreds = {
+            passwordSalt: cred.salt,
+            passwordHash: cred.hash,
+            mustChangePassword: pwdTrim === '123456',
+            passwordChanged: pwdTrim !== '123456',
+            passwordUpdatedAt: new Date().toISOString()
+          };
+        }
+
+        updatedUser = {
+          ...existing,
+          ...safeUpdates,
+          ...nextCreds,
+          updatedAt: new Date().toISOString()
+        };
+        const nextUsers = [...list];
+        nextUsers[idx] = updatedUser;
+        return { ...cur, users: nextUsers };
+      });
+
+      return res.status(200).json({
+        success: true,
+        user: sanitizeUserForClient(updatedUser),
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: manifest.versions
+      });
+    }
+
+    if (action === 'user_delete' || action === 'user_toggle_status') {
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      if (!targetEmail) return sendSanitizedError(res, 400, 'Target email required.');
+
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const list = cur.users || [];
+        const target = list.find((x) => (x.email || '').toLowerCase() === targetEmail);
+        if (!target) throw new Error('User not found.');
+        if (target.isProtected) throw new Error('Protected system accounts cannot be deleted or suspended.');
+
+        if (action === 'user_delete') {
+          return { ...cur, users: list.filter((x) => (x.email || '').toLowerCase() !== targetEmail) };
+        }
+        const nextStatus = target.status === 'active' ? 'suspended' : 'active';
+        return {
+          ...cur,
+          users: list.map((x) => ((x.email || '').toLowerCase() === targetEmail ? { ...x, status: nextStatus } : x))
+        };
+      });
+
+      return res.status(200).json({
+        success: true,
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: manifest.versions
+      });
+    }
+
+    if (action === 'update_hierarchy') {
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      if (!body.hierarchy || typeof body.hierarchy !== 'object') {
+        return sendSanitizedError(res, 400, 'Valid hierarchy object required.');
+      }
+      const { manifest } = await updateDomain('governance', (cur) => ({
+        ...cur,
+        hierarchy: body.hierarchy
+      }));
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    if (action === 'save_governance_snapshot') {
+      // Used cleanly after complex RM mapping, offboarding, promotion, or team creation operations
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      const { patch } = body;
+      if (!patch || typeof patch !== 'object') {
+        return sendSanitizedError(res, 400, 'Governance patch required.');
+      }
+
+      const { manifest } = await updateDomain('governance', (cur) => ({
+        ...cur,
+        ...(patch.hierarchy !== undefined ? { hierarchy: patch.hierarchy } : {}),
+        ...(patch.rmDirectory !== undefined ? { rmDirectory: patch.rmDirectory } : {}),
+        ...(patch.customTeams !== undefined ? { customTeams: patch.customTeams } : {}),
+        ...(patch.removedTeams !== undefined ? { removedTeams: patch.removedTeams } : {}),
+        ...(patch.lastOffboardAction !== undefined ? { lastOffboardAction: patch.lastOffboardAction } : {})
+      }));
+
+      // Also sync QA audit team/captain/manager if an RM reassignment specified rmSync
+      if (patch.qaAuditSync && patch.qaAuditSync.rmName) {
+        const s = patch.qaAuditSync;
+        const normTeam = s.teamName ? normalizeTeamName(s.teamName) : undefined;
+        await updateDomain('qaOps', (cur) => ({
+          ...cur,
+          qaAudits: (cur.qaAudits || []).map((a) =>
+            a.rm_name && a.rm_name.toLowerCase() === s.rmName.toLowerCase()
+              ? {
+                  ...a,
+                  captain_name: s.captainName || a.captain_name,
+                  manager_name: s.managerName || a.manager_name,
+                  team_name: normTeam || a.team_name
+                }
+              : a
+          )
+        }));
+      }
+
+      return res.status(200).json({ success: true, versions: manifest.versions });
+    }
+
+    return sendSanitizedError(res, 400, `Unrecognized mutation action: ${escapeHtml(action)}`);
+  } catch (err) {
+    if (err.message && /already exists|not found|Protected|Cannot downgrade|Maximum|Expected/i.test(err.message)) {
+      return sendSanitizedError(res, 400, err.message);
+    }
+    return sendSanitizedError(res, 500, 'Failed to synchronize changes with cloud database.', err);
+  }
+}

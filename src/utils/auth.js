@@ -74,8 +74,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: true,
     canUploadL2: true,
-    initialPassword: 'Kushal@2026',
-    recoveryPin: 'CP-7777',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -89,13 +89,12 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: true,
-    initialPassword: 'Tanmoy@2026',
-    recoveryPin: 'CP-2026',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-11-20T00:00:00.000Z',
   },
-
   {
     name: 'Niladri Bhadra',
     email: 'niladri.bhadra@centuryply.com',
@@ -105,9 +104,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-1001',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -121,9 +119,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-1002',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -137,9 +134,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-1003',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -153,14 +149,12 @@ export const SEED_USERS = [
     isPhysicalOnly: true,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-1004',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
   },
-  // Captains
   {
     name: 'Arshi Afreen Jamal',
     email: 'arshi.afreen@centuryply.com',
@@ -172,9 +166,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2001',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -190,9 +183,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2002',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -208,9 +200,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2003',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -226,9 +217,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2004',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -244,9 +234,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2005',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -262,9 +251,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2006',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -280,15 +268,12 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: '123456',
     mustChangePassword: true,
-    recoveryPin: 'CP-2007',
+    passwordChanged: false,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
   },
-  // QA Auditors
-  // QA Auditors & Backend Leadership
   {
     name: 'Nabonita Roy',
     email: 'nabonita.roy@centuryply.com',
@@ -302,8 +287,8 @@ export const SEED_USERS = [
     canUploadL2: true,
     canConductAudits: true,
     permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'],
-    initialPassword: 'Nabonita@2026',
-    recoveryPin: 'CP-4001',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-11-23T00:00:00.000Z',
@@ -320,8 +305,8 @@ export const SEED_USERS = [
     canUploadTelephony: true,
     canUploadL2: false,
     permittedModules: ['productivity', 'qa'],
-    initialPassword: 'Arindam@2026',
-    recoveryPin: 'CP-4002',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-11-23T00:00:00.000Z',
@@ -336,8 +321,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Sayan@2026',
-    recoveryPin: 'CP-4003',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-11-23T00:00:00.000Z',
@@ -352,8 +337,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    initialPassword: 'Arnab@2026',
-    recoveryPin: 'CP-4004',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-11-23T00:00:00.000Z',
@@ -367,8 +352,8 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: true,
     canUploadL2: true,
-    initialPassword: 'Century@2026',
-    recoveryPin: 'CP-9999',
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -377,11 +362,7 @@ export const SEED_USERS = [
 
 /**
  * Official QA Auditor Roster & Scoped Visibility Registry
- * Only these designated accounts are permitted to perform call quality evaluations.
- * - Lead Quality and Backend: Nabonita Roy (Can audit all, sees all audits)
- * - Senior Quality Auditor: Arindam Mitra (Can audit all, sees all audits)
- * - Quality Auditor: Sayan Banik (Can audit calls, sees ONLY own audits)
- * - Quality Auditor: Arnab Chakladaar (Can audit calls, sees ONLY own audits)
+ * Credentials are verified exclusively server-side (/api/auth).
  */
 export const AUTHORIZED_AUDITORS = [
   {
@@ -390,7 +371,6 @@ export const AUTHORIZED_AUDITORS = [
     designation: 'Backend Team Lead',
     qaScope: 'all',
     role: ROLES.ADMIN,
-    initialPassword: 'Nabonita@2026',
   },
   {
     name: 'Arindam Mitra',
@@ -398,7 +378,6 @@ export const AUTHORIZED_AUDITORS = [
     designation: 'Senior Quality Auditor',
     qaScope: 'all',
     role: ROLES.AUDITOR,
-    initialPassword: 'Arindam@2026',
   },
   {
     name: 'Sayan Banik',
@@ -406,7 +385,6 @@ export const AUTHORIZED_AUDITORS = [
     designation: 'Quality Auditor',
     qaScope: 'self',
     role: ROLES.AUDITOR,
-    initialPassword: 'Sayan@2026',
   },
   {
     name: 'Arnab Chakladaar',
@@ -414,7 +392,6 @@ export const AUTHORIZED_AUDITORS = [
     designation: 'Quality Auditor',
     qaScope: 'self',
     role: ROLES.AUDITOR,
-    initialPassword: 'Arnab@2026',
   },
 ];
 
@@ -438,15 +415,11 @@ export function getAuditorScope(user) {
 }
 
 // =========================================================================
-// DEVELOPER STAGING DEVICE AUTHORIZATION & PUBLIC L2-ONLY GATING
+// DEVELOPER STAGING DEVICE AUTHORIZATION & CLOUD PUBLIC MODULE GATING
 // =========================================================================
 export const DEV_DEVICE_STORAGE_KEY = 'century_authorized_dev_device_v1';
 export const DEV_PREVIEW_PUBLIC_KEY = 'century_preview_public_mode_v1';
-export const DEV_UNLOCK_SECRET = 'CP-DEV-2026';
 
-// =========================================================================
-// DEVELOPER PUBLIC MODULE RELEASE GATES & CONFIGURATION
-// =========================================================================
 export const DEFAULT_PUBLIC_MODULES = {
   consolidated: false,
   divisions: false,
@@ -457,58 +430,51 @@ export const DEFAULT_PUBLIC_MODULES = {
 
 export const PUBLIC_MODULES_STORAGE_KEY = 'century_public_modules_config_v2';
 
-/**
- * Retrieves the active public module release configuration.
- * Checked in order:
- * 1. URL Query Parameter: ?public=l2,qa,consolidated or ?public_modules=l2,qa
- * 2. Local browser storage (century_public_modules_config_v2)
- * 3. Default Staging Configuration (L2 Only)
- */
+// Cloud-synced authoritative mirror updated from /api/auth, /api/state & /api/mutate
+let _syncedPublicModulesConfig = null;
+
 export function getPublicModulesConfig() {
+  if (_syncedPublicModulesConfig) {
+    return { ...DEFAULT_PUBLIC_MODULES, ..._syncedPublicModulesConfig };
+  }
   if (typeof window === 'undefined') return { ...DEFAULT_PUBLIC_MODULES };
   try {
     const searchParams = new URLSearchParams(window.location.search);
     const query = searchParams.get('public_modules') || searchParams.get('public');
     if (query) {
       const parts = query.split(',').map(s => s.trim().toLowerCase());
-      const configFromQuery = {
+      return {
         consolidated: parts.includes('consolidated'),
         divisions: parts.includes('divisions'),
         l2: parts.includes('l2'),
         productivity: parts.includes('productivity') || parts.includes('telephony'),
         qa: parts.includes('qa') || parts.includes('qctools')
       };
-      try {
-        localStorage.setItem(PUBLIC_MODULES_STORAGE_KEY, JSON.stringify(configFromQuery));
-      } catch (e) {}
-      return configFromQuery;
     }
 
     const saved = localStorage.getItem(PUBLIC_MODULES_STORAGE_KEY);
     if (saved) {
-      const parsed = JSON.parse(saved);
-      return { ...DEFAULT_PUBLIC_MODULES, ...parsed };
+      return { ...DEFAULT_PUBLIC_MODULES, ...JSON.parse(saved) };
     }
   } catch (e) {}
   return { ...DEFAULT_PUBLIC_MODULES };
 }
 
 /**
- * Persists updated public module release flags
+ * Updates both the in-memory cloud mirror and browser cache for public module release flags.
  */
 export function savePublicModulesConfig(newConfig) {
+  const normalized = { ...DEFAULT_PUBLIC_MODULES, ...(newConfig || {}) };
+  _syncedPublicModulesConfig = normalized;
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(PUBLIC_MODULES_STORAGE_KEY, JSON.stringify(newConfig));
+    localStorage.setItem(PUBLIC_MODULES_STORAGE_KEY, JSON.stringify(normalized));
   } catch (e) {}
 }
 
 /**
- * Validates whether the active device/browser has developer test authorization.
- * Web browsers execute inside a security sandbox where hardware MAC addresses are inaccessible.
- * Device authorization is persisted locally in browser localStorage, and can be activated via:
- * 1. URL Query parameter ?dev_unlock=CP-DEV-2026 (or ?dev_key=CP-DEV-2026)
- * 2. Automatic enrollment upon successful login as Developer & Super Admin Kushal Kar
+ * Checks whether developer staging preview UI is enabled on this browser.
+ * Note: Cloud data access & mutations always require an authenticated HttpOnly session cookie.
  */
 export function isDevDeviceAuthorized() {
   if (typeof window === 'undefined') return false;
@@ -518,11 +484,6 @@ export function isDevDeviceAuthorized() {
       localStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
       localStorage.removeItem(DEV_PREVIEW_PUBLIC_KEY);
       return false;
-    }
-    const unlockParam = searchParams.get('dev_unlock') || searchParams.get('dev_key');
-    if (unlockParam === DEV_UNLOCK_SECRET) {
-      localStorage.setItem(DEV_DEVICE_STORAGE_KEY, 'true');
-      return true;
     }
     return localStorage.getItem(DEV_DEVICE_STORAGE_KEY) === 'true';
   } catch (e) {
@@ -609,7 +570,7 @@ export function getRoleStandardModules(user) {
  * Developer Device Mode:
  * - When the device is authorized and not in Public Preview, all role-assigned modules are unlocked.
  */
-export function getPermittedModules(user) {
+export function getPermittedModules(user, publicConfigOverride = null) {
   const standardModules = getRoleStandardModules(user);
   const isDevActive = isDevDeviceAuthorized() && !isPreviewPublicMode();
 
@@ -619,13 +580,15 @@ export function getPermittedModules(user) {
   }
 
   // On Public / Outside Devices (or in Developer Public Preview Mode):
-  // Filter by developer-controlled public release flags
-  const publicConfig = getPublicModulesConfig();
+  // Filter by developer-controlled cloud public release flags
+  const publicConfig = publicConfigOverride
+    ? { ...DEFAULT_PUBLIC_MODULES, ...publicConfigOverride }
+    : getPublicModulesConfig();
   const publicAllowed = Object.keys(publicConfig).filter(k => publicConfig[k]);
 
   // Public users can only view modules that are both role-assigned AND toggled ON publicly
   const permitted = standardModules.filter(mod => publicAllowed.includes(mod));
-  
+
   // 'users' management console is strictly admin/dev-only, never public
   return permitted.filter(mod => mod !== 'users');
 }
@@ -633,12 +596,8 @@ export function getPermittedModules(user) {
 /**
  * Resolves the array of upload tabs permitted in the Universal Ingestion Center.
  * Available tabs: 'l2', 'telephony', 'qa', 'dialer'
- *
- * Staging Lock Policy:
- * On Public / Outside Devices:
- * - Only allowed upload tabs for modules that are toggled ON publicly.
  */
-export function getAllowedUploadTabs(user) {
+export function getAllowedUploadTabs(user, publicConfigOverride = null) {
   if (!user) return [];
 
   const email = (user.email || '').toLowerCase().trim();
@@ -661,7 +620,9 @@ export function getAllowedUploadTabs(user) {
   }
 
   // On Public / Outside Devices:
-  const publicConfig = getPublicModulesConfig();
+  const publicConfig = publicConfigOverride
+    ? { ...DEFAULT_PUBLIC_MODULES, ...publicConfigOverride }
+    : getPublicModulesConfig();
   const allowed = [];
   if (publicConfig.l2 && (email === 'kushal.centuryply@gmail.com' || email.includes('tanmoy') || user.role === ROLES.ADMIN || user.canUploadL2)) {
     allowed.push('l2');
@@ -688,243 +649,8 @@ export function canConductCallAudits(user) {
   return isAuthorizedAuditor(user);
 }
 
-const USERS_STORAGE_KEY = 'century_joy_users_registry_v2';
-const SCOPE_STORAGE_KEY = 'century_joy_supervisory_scope_v2';
-
 export function getAllUsers() {
-  if (typeof window === 'undefined') return SEED_USERS;
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(SEED_USERS));
-      return SEED_USERS;
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(SEED_USERS));
-      return SEED_USERS;
-    }
-    // Ensure all SEED_USERS are present in the registry without overwriting admin modifications
-    let modified = false;
-    for (const seed of SEED_USERS) {
-      const idx = parsed.findIndex((u) => (u.email || '').toLowerCase() === seed.email.toLowerCase());
-      if (idx === -1) {
-        parsed.push(seed);
-        modified = true;
-      } else {
-        // Backfill any missing legacy attributes without overwriting user-customized profile attributes
-        if (parsed[idx].qaScope === undefined && seed.qaScope !== undefined) {
-          parsed[idx].qaScope = seed.qaScope;
-          modified = true;
-        }
-        if (parsed[idx].isProtected === undefined && seed.isProtected !== undefined) {
-          parsed[idx].isProtected = seed.isProtected;
-          modified = true;
-        }
-        if (parsed[idx].canUploadQA === undefined && seed.canUploadQA !== undefined) {
-          parsed[idx].canUploadQA = seed.canUploadQA;
-          modified = true;
-        }
-        if (parsed[idx].canUploadL2 === undefined && seed.canUploadL2 !== undefined) {
-          parsed[idx].canUploadL2 = seed.canUploadL2;
-          modified = true;
-        }
-        if (parsed[idx].teamName === undefined && seed.teamName !== undefined) {
-          parsed[idx].teamName = seed.teamName;
-          modified = true;
-        }
-        if (!parsed[idx].managerKey && seed.managerKey) {
-          parsed[idx].managerKey = seed.managerKey;
-          modified = true;
-        }
-        if (!parsed[idx].captainKey && seed.captainKey) {
-          parsed[idx].captainKey = seed.captainKey;
-          modified = true;
-        }
-        if (parsed[idx].isPhysicalOnly === undefined && seed.isPhysicalOnly !== undefined) {
-          parsed[idx].isPhysicalOnly = seed.isPhysicalOnly;
-          modified = true;
-        }
-        // Ensure Nabonita Roy profile is updated with Backend Team Lead & Executive Leadership View
-        if ((parsed[idx].email || '').toLowerCase() === 'nabonita.roy@centuryply.com') {
-          parsed[idx].designation = 'Backend Team Lead';
-          parsed[idx].reportsTo = 'Executive Leadership';
-          parsed[idx].managerKey = 'all';
-          parsed[idx].role = ROLES.ADMIN;
-          parsed[idx].canUploadQA = true;
-          parsed[idx].canUploadL2 = true;
-          parsed[idx].canConductAudits = true;
-          parsed[idx].qaScope = 'all';
-          parsed[idx].permittedModules = ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
-          modified = true;
-        }
-        // Ensure Arindam Mitra profile has Senior Quality Auditor designation, global qaScope, dialer/telephony/qa permissions, and permittedModules ['productivity', 'qa']
-        if ((parsed[idx].email || '').toLowerCase() === 'arindam.centuryply@gmail.com') {
-          parsed[idx].name = 'Arindam Mitra';
-          parsed[idx].designation = 'Senior Quality Auditor';
-          parsed[idx].qaScope = 'all';
-          parsed[idx].managerKey = 'all';
-          parsed[idx].canUploadQA = true;
-          parsed[idx].canUploadTelephony = true;
-          parsed[idx].permittedModules = ['productivity', 'qa'];
-          modified = true;
-        }
-      }
-    }
-
-    // Ensure all Senior Managers and Pod Captains have default password '123456' and mandatory change prompt unless already updated
-    for (let i = 0; i < parsed.length; i++) {
-      const u = parsed[i];
-      if (u.role === ROLES.MANAGER || u.role === ROLES.CAPTAIN) {
-        if (!u.passwordChanged) {
-          if (u.initialPassword !== '123456' || u.mustChangePassword !== true) {
-            u.initialPassword = '123456';
-            u.mustChangePassword = true;
-            modified = true;
-          }
-        }
-      }
-    }
-
-    if (modified) {
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(parsed));
-      try {
-        const rawAuth = localStorage.getItem('century_joy_auth_user_v2');
-        if (rawAuth) {
-          const authUser = JSON.parse(rawAuth);
-          const matched = parsed.find(
-            (u) => (u.email || '').toLowerCase() === (authUser.email || '').toLowerCase()
-          );
-          if (matched) {
-            localStorage.setItem(
-              'century_joy_auth_user_v2',
-              JSON.stringify({ ...authUser, ...matched })
-            );
-          }
-        }
-      } catch (e) {}
-    }
-    return parsed;
-  } catch (e) {
-    return SEED_USERS;
-  }
-}
-
-export function saveUsersList(users) {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-    window.dispatchEvent(new Event('century_users_updated'));
-  } catch (e) {}
-}
-
-export function createUser(userData) {
-  const users = getAllUsers();
-  const normalizedEmail = (userData.email || '').trim().toLowerCase();
-  if (users.some((u) => (u.email || '').toLowerCase() === normalizedEmail)) {
-    throw new Error(`A user with email "${normalizedEmail}" already exists.`);
-  }
-  const isManagerOrCaptain = userData.role === ROLES.MANAGER || userData.role === ROLES.CAPTAIN;
-  const defaultPassword = isManagerOrCaptain ? '123456' : (userData.initialPassword || 'Century@2026');
-
-  const newUser = {
-    name: userData.name.trim(),
-    email: normalizedEmail,
-    role: userData.role || ROLES.VIEWER,
-    managerKey: userData.managerKey || 'all',
-    captainKey: userData.captainKey || null,
-    teamName: userData.teamName || null,
-    qaScope: userData.qaScope || (userData.role === ROLES.AUDITOR ? 'self' : 'all'),
-    canUploadQA: Boolean(userData.canUploadQA),
-    canUploadTelephony: Boolean(userData.canUploadTelephony),
-    canUploadL2: Boolean(userData.canUploadL2),
-    permittedModules: userData.permittedModules || null,
-    designation: userData.designation?.trim() || ROLE_DEFINITIONS[userData.role]?.label || 'Staff Member',
-    isPhysicalOnly: Boolean(userData.isPhysicalOnly),
-    initialPassword: userData.initialPassword?.trim() || defaultPassword,
-    mustChangePassword: isManagerOrCaptain ? true : Boolean(userData.mustChangePassword),
-    passwordChanged: false,
-    recoveryPin: `CP-${Math.floor(1000 + Math.random() * 9000)}`,
-    status: 'active',
-    isProtected: false,
-    createdAt: new Date().toISOString(),
-  };
-  const updated = [...users, newUser];
-  saveUsersList(updated);
-  return newUser;
-}
-
-export function updateUser(email, updates) {
-  const users = getAllUsers();
-  const normalizedEmail = (email || '').trim().toLowerCase();
-  const index = users.findIndex((u) => (u.email || '').toLowerCase() === normalizedEmail);
-  if (index === -1) {
-    throw new Error(`User with email "${email}" not found.`);
-  }
-  // Prevent removing developer superadmin
-  if (users[index].isProtected && updates.role && updates.role !== ROLES.ADMIN) {
-    throw new Error('Cannot downgrade developer / superadmin role.');
-  }
-  users[index] = { ...users[index], ...updates, updatedAt: new Date().toISOString() };
-  saveUsersList(users);
-
-  // If currently authenticated session matches this email, update active session object as well
-  try {
-    const rawAuth = localStorage.getItem('century_joy_auth_user_v2');
-    if (rawAuth) {
-      const authUser = JSON.parse(rawAuth);
-      if ((authUser.email || '').toLowerCase() === normalizedEmail) {
-        localStorage.setItem('century_joy_auth_user_v2', JSON.stringify({ ...authUser, ...users[index] }));
-      }
-    }
-  } catch (e) {}
-
-  return users[index];
-}
-
-/**
- * Updates a user's password, clearing the mandatory password change flag.
- * Enforces minimum 6 characters and prevents retaining the default '123456'.
- */
-export function updateUserPassword(email, newPassword) {
-  const pwd = (newPassword || '').trim();
-  if (!pwd || pwd.length < 6) {
-    throw new Error('New password must be at least 6 characters in length.');
-  }
-  if (pwd === '123456') {
-    throw new Error('New password cannot be the default password (123456).');
-  }
-  return updateUser(email, {
-    initialPassword: pwd,
-    mustChangePassword: false,
-    passwordChanged: true,
-    passwordUpdatedAt: new Date().toISOString()
-  });
-}
-
-export function deleteUser(email) {
-  const users = getAllUsers();
-  const normalizedEmail = (email || '').trim().toLowerCase();
-  const target = users.find((u) => (u.email || '').toLowerCase() === normalizedEmail);
-  if (!target) {
-    throw new Error(`User with email "${email}" not found.`);
-  }
-  if (target.isProtected) {
-    throw new Error('Protected system accounts cannot be deleted.');
-  }
-  const updated = users.filter((u) => (u.email || '').toLowerCase() !== normalizedEmail);
-  saveUsersList(updated);
-  return true;
-}
-
-export function toggleUserStatus(email) {
-  const users = getAllUsers();
-  const normalizedEmail = (email || '').trim().toLowerCase();
-  const user = users.find((u) => (u.email || '').toLowerCase() === normalizedEmail);
-  if (!user) return false;
-  if (user.isProtected) throw new Error('Protected system accounts cannot be suspended.');
-  const newStatus = user.status === 'active' ? 'suspended' : 'active';
-  return updateUser(email, { status: newStatus });
+  return SEED_USERS;
 }
 
 /**

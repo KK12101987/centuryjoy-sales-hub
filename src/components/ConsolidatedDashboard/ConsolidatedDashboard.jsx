@@ -74,7 +74,11 @@ export default function ConsolidatedDashboard() {
   }, [filteredTickets]);
 
   const auditableTickets = useMemo(() => {
-    return filteredTickets.filter((t) => (t.is_auditable || '').toLowerCase() === 'yes' || t.inv_type?.includes('Auditable'));
+    return filteredTickets.filter((t) => {
+      const inv = (t.invType || t.inv_type || '').toLowerCase();
+      const isAud = (t.isAuditable || t.is_auditable || '').toLowerCase() === 'yes';
+      return isAud || (inv.includes('auditable') && !inv.includes('non'));
+    });
   }, [filteredTickets]);
 
   // 2. Productivity (Telephony)
@@ -204,7 +208,7 @@ export default function ConsolidatedDashboard() {
                 ? `Executive synthesis for ${currentUser.managerKey} Division, reconciling L2 financial disbursements, agent dialer productivity, and QA compliance.`
                 : currentUser?.role === 'captain'
                 ? `Operational pod performance for ${currentUser.teamName || currentUser.captainKey} Pod, tracking disbursements, talk time, and QA audits.`
-                : 'Cross-functional synthesis reconciling ₹45.64 Cr in L2 financial disbursements with 100K+ agent dials and 41-checkpoint quality audits.'}
+                : `Cross-functional synthesis reconciling ${formatINR(totalAmount)} in L2 financial disbursements with ${nf.format(totalDials)} agent dials and 41-checkpoint quality audits.`}
             </p>
           </div>
 

@@ -1600,5 +1600,28 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
   - `node scripts/testSecurityHardening.cjs` passed 13/13 security tests.
   - `node scripts/testFatalAlertEndpoint.cjs` passed all 3 endpoint tests.
 
+---
+
+### Decision 085: Centralized Cloud Persistence via Private Vercel Blob, Server-Side Scrypt Session Auth & RBAC Scoping
+* **Date:** 2026-12-02
+* **Model Version:** Gemini 3.8 Flash / Antigravity
+* **Status:** Implemented, Verified & Ready for Production Deploy
+* **Context:** Uploads (including `L2 Approved_Nov'26.xlsx`) performed in Developer Chrome (`kushal.centuryply@gmail.com`) were persisted solely to browser `localStorage` and never synced to other browsers/devices (such as Tanmoy Kar's Edge session). Password verification and RBAC data scoping also executed purely in client JS.
+* **Decision (Approved as Solution A):**
+  1. **Private Vercel Blob (`centuryjoy-data-store`, Mumbai `bom1`) as Single Authoritative Cloud Store:**
+     - Split data into 4 gzip-compressed domain blobs (`tickets.json.gz`, `telephony.json.gz`, `qa-ops.json.gz`, `governance.json.gz`) plus `state/manifest.json` ETag-checked version index (`api/_store.js`).
+     - Fallback to `.local_cloud_store/` when `BLOB_READ_WRITE_TOKEN` is absent in offline local development (`vite.config.js`).
+  2. **Quota-Conscious Sync Strategy (IndexedDB + Delta Manifest, Zero Polling):**
+     - Syncs on initial load / login, after mutations, and via explicit Navbar Refresh (`GET /api/state?vt=...&vtel=...&vqa=...&vgov=...`), caching scoped payloads in `IndexedDB` (`src/utils/clientCache.js`) to eliminate `localStorage`'s 5 MB `QuotaExceededError`.
+     - Client compresses batch Excel uploads via native browser `CompressionStream('gzip')` (`gzRows` base64) to stay comfortably under Vercel's 4.5 MB Serverless request limit.
+  3. **Zero-Trust Server Auth & Defense-in-Depth RBAC (`api/auth.js`, `api/_security.js`, `api/mutate.js`):**
+     - Replaced plaintext `SEED_USERS` passwords/PINs and client `'admin123'` / `'CP-DEV-2026'` fallbacks with server-side scrypt salted password hashes and `HttpOnly`, `SameSite=Lax`, `Secure` HMAC-SHA256 `cj_session` cookies.
+     - Enforced strict role filtering inside `/api/state` and authorization inside `/api/mutate`.
+  4. **Date & Dashboard Accuracy Fixes:**
+     - Eliminated Excel `-1 day` IST→UTC serial shift (`cellDates: false` + UTC calendar math), fixed empty calendar-month default (`selectedMonth` auto-resolves to latest populated month), fixed snake_case/camelCase auditable ticket filtering, and updated `QaScorecard.jsx` jsPDF CDN host to `cdn.jsdelivr.net`.
+* **Tradeoffs:**
+  - Private Vercel Blob uses optimistic concurrency via ETag (`ifMatch`) + retry instead of SQL row locks; sufficient for periodic executive uploads and infrequent governance/QA mutations while costing zero extra SaaS setup and keeping reads/writes fast within Hobby tier limits if no background polling is added.
+
+
 
 

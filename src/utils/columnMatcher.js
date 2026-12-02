@@ -64,32 +64,44 @@ export function normalizeName(name) {
 }
 
 /**
- * Parses Excel dates (serial numbers, ISO, or slash strings) safely
+ * Parses Excel dates (serial numbers, Date instances, ISO, or slash strings) into YYYY-MM-DD
+ * without IST->UTC -1 day drift.
  */
 export function parseDate(val) {
   if (!val) return '';
   if (val instanceof Date && !isNaN(val)) {
-    return val.toISOString().split('T')[0];
+    // Compensate for SheetJS historical 10s LMT rounding near midnight before extracting local date
+    const adjusted = new Date(val.getTime() + 60000);
+    const yyyy = adjusted.getFullYear();
+    const mm = String(adjusted.getMonth() + 1).padStart(2, '0');
+    const dd = String(adjusted.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
-  // If Excel numeric serial date (e.g. 45598)
+  // Excel numeric serial date (e.g. 46356 -> 2026-11-30); use integer calendar day in UTC
   if (typeof val === 'number') {
-    const epoch = new Date(Date.UTC(1899, 11, 30));
-    const d = new Date(epoch.getTime() + val * 86400000);
+    const epochMs = Date.UTC(1899, 11, 30);
+    const d = new Date(epochMs + Math.floor(val) * 86400000);
     return isNaN(d) ? '' : d.toISOString().split('T')[0];
   }
   const s = String(val).trim();
-  // Attempt standard parse
-  const parsed = new Date(s);
-  if (!isNaN(parsed) && parsed.getFullYear() > 1990 && parsed.getFullYear() < 2100) {
-    return parsed.toISOString().split('T')[0];
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
   }
-  // Try DD/MM/YYYY or DD-MM-YYYY
+  // Try DD/MM/YYYY or DD-MM-YYYY before native Date()
   const parts = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
   if (parts) {
     const day = parts[1].padStart(2, '0');
     const month = parts[2].padStart(2, '0');
     const year = parts[3];
     return `${year}-${month}-${day}`;
+  }
+  const parsed = new Date(s);
+  if (!isNaN(parsed) && parsed.getFullYear() > 1990 && parsed.getFullYear() < 2100) {
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
   return s;
 }
@@ -241,7 +253,7 @@ export function transformUploadedData(rows, mapping) {
 
     return {
       ticketNo,
-      l2ApprovedDate: l2DateStr || '2026-11-16',
+      l2ApprovedDate: l2DateStr || createdStr || '',
       createdDate: createdStr || l2DateStr || '',
       l1ApprovedDateTime: l1Str || '',
       source: sanitizeString(rawSource || (isPhysical ? 'CenturyJoyApp' : 'CenturyJoy')),

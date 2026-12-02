@@ -12,7 +12,9 @@ export default function ManagerBreakdown() {
   const { scopedTickets, selectedManager, setSelectedManager, currentUser } = useData();
 
   const managerStats = React.useMemo(() => {
-    const managers = currentUser?.role === 'manager'
+    const managers = currentUser?.role === 'manager' && currentUser?.managerKey
+      ? [currentUser.managerKey]
+      : currentUser?.role === 'captain' && currentUser?.managerKey
       ? [currentUser.managerKey]
       : ['Niladri Bhadra', 'Surajit Laha', 'Arijit Nath', 'Amit Singal'];
 
@@ -139,7 +141,7 @@ export default function ManagerBreakdown() {
                       </h3>
                       <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         {isAmitSingal ? (
-                          <span className="text-slate-700 dark:text-slate-300 font-bold">Physical Team Only • 6 RMs</span>
+                          <span className="text-slate-700 dark:text-slate-300 font-bold">Physical Team Only • {mgr.rmsCount} Active RMs</span>
                         ) : (
                           <span>Senior Manager • {mgr.rmsCount} RMs</span>
                         )}

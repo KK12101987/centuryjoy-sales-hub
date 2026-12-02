@@ -7,7 +7,7 @@ import {
   checkRateLimit,
   getTrustedClientIp,
   verifyWatermarkIntegrityHeader,
-  verifyAdminAuthorization,
+  verifyAuthorizedAdminOrSession,
   sanitizePayload,
   sendSanitizedError
 } from './_security.js';
@@ -59,7 +59,7 @@ export default async function handler(req, res) {
     }
 
     // 4b. Authentication Check for Data Mutations (OWASP A01 / CWE-287)
-    const isAuthorized = verifyAdminAuthorization(req);
+    const isAuthorized = verifyAuthorizedAdminOrSession(req);
     if (!isAuthorized) {
       return sendSanitizedError(
         res,

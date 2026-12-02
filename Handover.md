@@ -1335,5 +1335,33 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
   - `node scripts/testSecurityHardening.cjs` passed 13/13 tests.
   - `node scripts/testFatalAlertEndpoint.cjs` passed 3/3 tests.
 
+---
+
+## 72. Centralized Cloud Persistence (Private Vercel Blob), Scrypt Session Auth & Cross-Browser Parity (Dec 2, 2026)
+- **User Requests & Context:**
+  1. Reported that uploading `L2 Approved_Nov'26.xlsx` (`2,498` rows, `₹33.36 Cr`) in Developer Chrome (`kushal.centuryply@gmail.com`) did not appear in Tanmoy Kar's Edge browser (stuck on `326` seed rows, `₹5.14 Cr`), matching the same symptom observed on Nov 30.
+  2. Requested per-login audit, RCA, and approved **Solution A** (centralized Vercel Private Blob store + IndexedDB cache + server-side authentication and RBAC).
+- **What Was Done:**
+  1. **Vercel Infrastructure Provisioned (`prj_fzvHym222XheRPSsIHCkNSofgW3E`):**
+     - Created Private Vercel Blob store `centuryjoy-data-store` (`store_zqju3Tdv1Dbqxby0`, region `bom1`, `access: 'private'`) with `BLOB_READ_WRITE_TOKEN` linked across `production`, `preview`, `development`.
+     - Added encrypted `SESSION_SECRET` and `ADMIN_KEY` across all 3 Vercel environments.
+     - Added `@vercel/blob` dependency and configured `vercel.json` (`functions.api/**.includeFiles` + `maxDuration: 30`).
+  2. **Backend Cloud Store & Hardened APIs (`api/_store.js`, `api/auth.js`, `api/state.js`, `api/mutate.js`, `api/_security.js`, `api/users.js`, `api/productivity.js`):**
+     - Partitioned state into 4 gzip-compressed Private Blob domains (`tickets.json.gz`, `telephony.json.gz`, `qa-ops.json.gz`, `governance.json.gz`) plus a lightweight `state/manifest.json` version index for delta-only fetches.
+     - Implemented server-side scrypt password hashing + `HttpOnly` HMAC-SHA256 `cj_session` cookies and mandatory `123456` onboarding password reset challenge flow (`api/auth.js`).
+     - Enforced strict server-side RBAC payload filtering (`scopeBootstrapForUser`) before data ever leaves `/api/state` (blocking financial L2 tickets for QA auditors, scoping Managers/Captains to their divisions/pods, scoping Sayan Banik & Arnab Chakladaar to `self` QA audits, and hiding the user registry from non-admins).
+     - Unified all L2/Telephony/QA/Dialer uploads (supporting browser `CompressionStream('gzip')` `gzRows`), atomic Upload Log recording, QA purge/restore, public module gates, RM hierarchy/offboarding/team changes, and user CRUD inside `api/mutate.js`.
+  3. **Client Auth & Cloud State Migration (`src/utils/auth.js`, `src/utils/integrity.js`, `src/utils/clientCache.js`, `src/context/DataContext.jsx`, `LoginPage.jsx`, `ChangeDefaultPasswordModal.jsx`, `UploadCenterModal.jsx`, `Navbar.jsx`, `UserManagement.jsx`):**
+     - Removed all hardcoded plaintext passwords, recovery PINs, `'admin123'` fallbacks, `CP-DEV-2026` URL bypasses, and heavy static JSON imports from the client JS bundle (`index.js` shrunk to ~771 KB).
+     - Replaced `localStorage` data storage with high-capacity `IndexedDB` cache (`CenturyJoyCloudCache`) + manifest delta sync (zero polling; syncs on auth/mount, manual Navbar Refresh, and post-mutation).
+  4. **Data Accuracy & UI Fixes (`columnMatcher.js`, `novemberData.json`, `App.jsx`, `ManagerBreakdown.jsx`, `ConsolidatedDashboard.jsx`, `ManagerHub.jsx`, `QaScorecard.jsx`):**
+     - Fixed IST→UTC `-1 day` Excel date shift across `columnMatcher.js`, `UploadCenterModal.jsx`, and regenerated `src/data/novemberData.json` (`2,498` Nov tickets, `2026-11-02` to `2026-11-30`).
+     - Auto-selected the latest populated month (`2026-11`) when the calendar month (`2026-12`) has zero records, and cleared the hardcoded `'2026-10-31'` fallback in `metrics.peakDay`.
+     - Fixed QA Auditor L2 fallthrough in `src/App.jsx`, dynamic banner totals & camelCase `invType`/`isAuditable` auditable ratio math in `ConsolidatedDashboard.jsx` & `ManagerHub.jsx`, pod-level manager scoping & dynamic RM count on Amit Singal in `ManagerBreakdown.jsx`, and switched `QaScorecard.jsx` jsPDF CDN to `cdn.jsdelivr.net` matching CSP.
+- **What To Watch Out For:**
+  - Always set valid `SESSION_SECRET` and `ADMIN_KEY` in Vercel environment variables (`vercel.json` / Vercel Dashboard); production endpoints fail-closed without them.
+  - Do not introduce background timer polling against `/api/state` so Vercel Blob Hobby quotas (10,000 GET / 2,000 PUT ops per month) stay well within budget.
+
+
 
 

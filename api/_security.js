@@ -268,3 +268,146 @@ export function sendSanitizedError(res, statusCode, publicMessage, internalError
     timestamp: new Date().toISOString()
   });
 }
+
+// ============================================================================
+// SERVER-SIDE SESSION COOKIES & PASSWORD HASHING (OWASP A02 / A07 / CWE-328)
+// ============================================================================
+export const SESSION_COOKIE_NAME = 'cj_session';
+let devEphemeralSecret = null;
+
+function getSessionSecret() {
+  const configured = process.env.SESSION_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET is required in production environment.');
+  }
+  if (!devEphemeralSecret) {
+    // Ephemeral process secret for offline dev/test only (never hardcoded static secret)
+    devEphemeralSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return devEphemeralSecret;
+}
+
+export function parseCookies(req) {
+  const raw = req?.headers?.cookie;
+  if (!raw || typeof raw !== 'string') return {};
+  const cookies = {};
+  for (const part of raw.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    try {
+      cookies[key] = decodeURIComponent(val);
+    } catch {
+      cookies[key] = val;
+    }
+  }
+  return cookies;
+}
+
+export function signSessionToken(payloadObj, ttlSeconds = 43200) {
+  const secret = getSessionSecret();
+  const body = {
+    ...payloadObj,
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds
+  };
+  const encoded = Buffer.from(JSON.stringify(body), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifySessionToken(token) {
+  try {
+    if (!token || typeof token !== 'string' || token.length > 4096) return null;
+    const dotIdx = token.indexOf('.');
+    if (dotIdx <= 0) return null;
+    const encoded = token.slice(0, dotIdx);
+    const sig = token.slice(dotIdx + 1);
+    if (!encoded || !sig) return null;
+
+    const secret = getSessionSecret();
+    const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function verifySessionCookie(req) {
+  const cookies = parseCookies(req);
+  const token = cookies[SESSION_COOKIE_NAME];
+  return verifySessionToken(token);
+}
+
+export function setSessionCookie(res, token, maxAgeSeconds = 43200) {
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSeconds}`
+  ];
+  if (isProd) parts.push('Secure');
+  const existing = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : undefined;
+  const cookieVal = parts.join('; ');
+  if (Array.isArray(existing)) {
+    res.setHeader('Set-Cookie', [...existing, cookieVal]);
+  } else if (existing) {
+    res.setHeader('Set-Cookie', [existing, cookieVal]);
+  } else {
+    res.setHeader('Set-Cookie', cookieVal);
+  }
+}
+
+export function clearSessionCookie(res) {
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0'
+  ];
+  if (isProd) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function hashPassword(password, existingSalt = null) {
+  const salt = existingSalt || crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return { salt, hash: derived };
+}
+
+export function verifyPasswordHash(password, salt, expectedHash) {
+  if (!password || !salt || !expectedHash) return false;
+  try {
+    const derived = crypto.scryptSync(String(password), String(salt), 64);
+    const expectedBuf = Buffer.from(String(expectedHash), 'hex');
+    if (derived.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(derived, expectedBuf);
+  } catch {
+    return false;
+  }
+}
+
+export function verifyAuthorizedAdminOrSession(req) {
+  if (verifyAdminAuthorization(req)) return true;
+  const session = verifySessionCookie(req);
+  return Boolean(session && session.role === 'admin');
+}

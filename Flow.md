@@ -1,86 +1,55 @@
 # System Flow & Data Journey
 
-## 1. Authentication & Scope Initialization Flow
+## 1. Server-Backed Authentication & Delta Bootstrap Flow
 ```
-User visits app
+User opens portal
   │
-  ├─► Check session in localStorage ('century_joy_auth_user_v2')
-  │     ├── Present ──► Cross-verify against getAllUsers() registry
-  │     │                 ├── Match & Active ──► Load User & Enforce Scopes
-  │     │                 └── Mismatch/Suspended ──► Clear & Show LoginPage
-  │     └── Missing ──► Default to Super Admin (Dev Mode) or Render LoginPage
+  ├─► GET /api/auth (checks HttpOnly 'cj_session' cookie + returns synced publicModulesConfig)
+  │     ├── Authenticated ──► Read IndexedDB cache ('CenturyJoyCloudCache') for instant render
+  │     │                     └──► GET /api/state?vt=...&vtel=...&vqa=...&vgov=... (delta only)
+  │     └── Unauthenticated ──► Show LoginPage
+  │                             ├── POST /api/auth { action: 'login', email, password }
+  │                             │     ├── Manager/Captain still on '123456' ──► Password Reset Challenge
+  │                             │     │     └──► POST /api/auth { action: 'complete_password_change' }
+  │                             │     └── Valid credentials ──► Sets HttpOnly 'cj_session' cookie
+  │                             └──► Hydrate scoped datasets via GET /api/state
   │
-  └─► Initialize Rule 19 Anti-Tamper Watcher
-        ├── Attach MutationObserver to document.body
-        └── Start 1,200ms background interval checking watermark integrity
-```
-
-## 2. Module Execution & Navigation Flow
-```
-User clicks module tab in Navbar
-  │
-  ├── 'consolidated' ──► ConsolidatedDashboard.jsx
-  │                        ├── Filter by stream (All / Digital / Physical)
-  │                        ├── Filter by Senior Manager
-  │                        └── Render Tri-Factor KPIs & Manager Matrix
-  │
-  ├── 'l2' ───────────► L2DashboardMain.jsx
-  │                        ├── Load scopedTickets (October 2,688 / November 326)
-  │                        ├── Calculate Auditable vs Non-Auditable split
-  │                        └── Render ManagerBreakdown & Monetary Bifurcation
-  │
-  ├── 'productivity' ─► RMProductivity.jsx
-  │                        ├── Aggregate 1,868 telephony records
-  │                        ├── Calculate Dials, Connected, Talk Time (HH:MM:SS)
-  │                        └── Render Hierarchical Drilldown Tree
-  │
-  ├── 'qa' ───────────► QaDashboard.jsx
-  │                        ├── Render 41 Sub-parameters checklist
-  │                        ├── Calculate Proportional Score & Fatal Check
-  │                        └── Render 7 QC Tools & Past Audit Explorer
-  │
-  └── 'users' ────────► UserManagement.jsx
-                           ├── User Accounts CRUD
-                           ├── Role Permission Matrix
-                           └── Supervisory Scope Assignment UI
+  └─► Initialize Rule 22 Anti-Tamper Watcher
+        ├── Attach debounced MutationObserver to document.body
+        └── Start 1,200ms interval + financial checksum verification
 ```
 
-## 3. Supervisory Scope Reassignment Flow
+## 2. Module Access & Staging Release Flow
 ```
-Admin selects Agent (e.g. "Debapriya Basu") in UserManagement
+Authenticated user renders App.jsx & Navbar.jsx
   │
-  ├─► Chooses Target Senior Manager (e.g. "Surajit Laha")
-  ├─► Chooses Target Pod Captain (e.g. "Nasima Banu")
-  ├─► Clicks "Confirm Scope Transfer"
+  ├── getPermittedModules(currentUser, publicModulesConfig)
+  │     ├── Developer Unlocked (logged in as developer without Public Preview) ──► Full role modules
+  │     └── Standard / Outside Browser ──► Intersection of user role permissions AND cloud publicModulesConfig
   │
-  ▼
-updateRmMapping(agent, newCaptain, newManager) in DataContext
-  │
-  ├── Updates rmDirectory state & localStorage
-  ├── Modifies hierarchy.json tree dynamically
-  └── Triggers immediate re-render across Consolidated, L2, RM & QA views
+  └── App.jsx strictly renders only effectiveModule within permittedModules
+        └── Never falls back to L2 Financial Dashboard for QA Auditors
 ```
 
-## 4. Universal Data Ingestion & Month Switching Flow
+## 3. Cloud Data Ingestion & Cross-Browser Sync Flow
 ```
-User clicks "Upload Data" or switches Month in Navbar
+Authorized uploader imports Excel (.xlsx/.csv) in UploadCenterModal (cellDates: false, UTC serial dates)
   │
-  ├── Month Switcher Dropdown
-  │     ├── Select "October 2026 Live" (2,688 tickets • ₹39.81 Cr)
-  │     ├── Select "November 2026 Live" (326 tickets • ₹5.83 Cr)
-  │     └── Select "All Months Consolidated" (3,014 tickets • ₹45.64 Cr)
-  │           └── Updates selectedMonth in DataContext ──► Re-evaluates scopedTickets
+  ├── Compresses parsed records with browser CompressionStream('gzip') -> gzRows
+  ├── POST /api/mutate { action: 'import_tickets' | 'import_telephony' | 'import_qa' | 'import_dialer', gzRows, uploadMeta }
+  │     ├── Validates DRM header + session cookie + role permission
+  │     ├── Atomically updates domain blob + increments manifest version in Private Vercel Blob
+  │     └── Records audit trail entry in qaOps.uploadHistory
   │
-  └── Universal Upload Center Modal (UploadCenterModal.jsx)
-        ├── Tab 1: L2 Financials ──► autoDetectColumnMapping ──► transformUploadedData ──► importTickets()
-        ├── Tab 2: RM Telephony ──► downloadTemplate() / parse rows ──► detect missing RMs ──► addTelephonyRows()
-        ├── Tab 3: QA Historical Audits ──► parse 11 parameter columns ──► addQaAuditsBulk()
-        └── Tab 4: Dialer Call Records ──► parse phone, audio links, durations ──► addDialerCalls()
-                                                                                      │
-                                                                                      ▼
-                                                                        1-Click "Audit Now" in QA Dashboard
-                                                                        auto-fills Scorecard with active audio
+  └── Any other signed-in user (e.g. Tanmoy Kar in Edge) opens app or clicks Refresh
+        └── GET /api/state detects bumped manifest version -> downloads updated domain blob only -> synced live!
 ```
-  ├── Re-keys historical telephony records
-  └── Syncs across all dashboards in real-time
+
+## 4. Mandatory Security & Governance Mutation Flow
+```
+Admin performs User CRUD, Public Gate Toggle, RM Mapping, Offboarding, or Team Mutation
+  │
+  ├── DataContext invokes POST /api/mutate (with X-CJ-Integrity-Token + HttpOnly cj_session)
+  ├── Recomputes new state inside Private Vercel Blob via ETag optimistic concurrency
+  └── Updates React state & IndexedDB snapshot
 ```

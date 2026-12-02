@@ -1,11 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
-import { 
-  createUser, 
-  updateUser, 
-  deleteUser, 
-  toggleUserStatus, 
-  ROLE_DEFINITIONS, 
+import {
+  ROLE_DEFINITIONS,
   ROLES,
   getAllowedUploadTabs,
   getRoleStandardModules
@@ -113,6 +109,10 @@ export default function UserManagement() {
   const { 
     currentUser, 
     users, 
+    createUser,
+    updateUser,
+    deleteUser,
+    toggleUserStatus,
     refreshUsers, 
     hierarchy, 
     updateHierarchy, 
@@ -218,7 +218,7 @@ export default function UserManagement() {
     canUploadL2: false,
     permittedModules: ['consolidated'],
     designation: '',
-    initialPassword: 'Century@2026',
+    initialPassword: '',
     isPhysicalOnly: false,
   });
 
@@ -710,7 +710,7 @@ export default function UserManagement() {
       canUploadL2: false,
       permittedModules: defaultModules,
       designation: '',
-      initialPassword: 'Century@2026',
+      initialPassword: '',
       isPhysicalOnly: false,
     });
     setAlertMsg({ type: '', text: '' });
@@ -740,7 +740,7 @@ export default function UserManagement() {
       canUploadL2: isDesignatedL2,
       permittedModules: activePermitted,
       designation: user.designation || '',
-      initialPassword: user.initialPassword || '',
+      initialPassword: '',
       isPhysicalOnly: Boolean(user.isPhysicalOnly),
     });
     setAlertMsg({ type: '', text: '' });
@@ -773,39 +773,36 @@ export default function UserManagement() {
     setFormData((prev) => ({ ...prev, permittedModules: [] }));
   };
 
-  const handleSaveUser = (e) => {
+  const handleSaveUser = async (e) => {
     e.preventDefault();
     try {
       if (modalMode === 'create') {
-        createUser(formData);
-        setAlertMsg({ type: 'success', text: `User ${formData.name} successfully created.` });
+        await createUser(formData);
+        setAlertMsg({ type: 'success', text: `User ${formData.name} successfully created in cloud.` });
       } else if (modalMode === 'edit') {
-        const updated = updateUser(selectedUser.email, formData);
-        setSelectedUser(updated);
-        setAlertMsg({ type: 'success', text: `User ${formData.name} updated successfully.` });
+        const updated = await updateUser(selectedUser.email, formData);
+        if (updated) setSelectedUser(updated);
+        setAlertMsg({ type: 'success', text: `User ${formData.name} updated in cloud.` });
       }
-      refreshUsers();
       setTimeout(() => setModalMode('none'), 1200);
     } catch (err) {
       setAlertMsg({ type: 'error', text: err.message });
     }
   };
 
-  const handleDelete = (user) => {
+  const handleDelete = async (user) => {
     if (!window.confirm(`Are you sure you want to permanently delete user "${user.name}"?`)) return;
     try {
-      deleteUser(user.email);
-      refreshUsers();
-      setAlertMsg({ type: 'success', text: `User ${user.name} removed successfully.` });
+      await deleteUser(user.email);
+      setAlertMsg({ type: 'success', text: `User ${user.name} removed from cloud.` });
     } catch (err) {
       setAlertMsg({ type: 'error', text: err.message });
     }
   };
 
-  const handleToggleStatus = (user) => {
+  const handleToggleStatus = async (user) => {
     try {
-      toggleUserStatus(user.email);
-      refreshUsers();
+      await toggleUserStatus(user.email);
     } catch (err) {
       alert(err.message);
     }
@@ -1057,8 +1054,12 @@ export default function UserManagement() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500">
-                        <div>Pass: {user.initialPassword || '••••••••'}</div>
-                        <div className="text-slate-400">PIN: {user.recoveryPin}</div>
+                        <div>
+                          {user.mustChangePassword && !user.passwordChanged
+                            ? <span className="text-amber-600 dark:text-amber-400 font-semibold">Default (Reset Pending)</span>
+                            : <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Secured (Hashed)</span>}
+                        </div>
+                        <div className="text-slate-400 text-[10px]">Auth: Server Scrypt</div>
                       </td>
                       <td className="py-3.5 px-4">
                         <button
@@ -2550,9 +2551,9 @@ export default function UserManagement() {
                       managerKey: newRole === ROLES.MANAGER ? (prev.name || managersList[0]) : prev.managerKey,
                       captainKey: newRole === ROLES.CAPTAIN ? (prev.name || '') : prev.captainKey,
                       teamName: newRole === ROLES.CAPTAIN ? (prev.teamName || teamsList[0] || 'Unity-II') : prev.teamName,
-                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN) 
-                        ? '123456' 
-                        : (prev.initialPassword === '123456' ? 'Century@2026' : prev.initialPassword),
+                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN)
+                        ? '123456'
+                        : (prev.initialPassword === '123456' ? '' : prev.initialPassword),
                     }));
                   }}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -2840,13 +2841,14 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Initial Password {formData.role === ROLES.MANAGER || formData.role === ROLES.CAPTAIN ? '(Default: 123456 • Mandatory Prompt on Login)' : ''}
+                  {modalMode === 'edit' ? 'Reset Password (leave blank to keep current password)' : `Initial Password ${formData.role === ROLES.MANAGER || formData.role === ROLES.CAPTAIN ? '(Default: 123456 • Mandatory Prompt on Login)' : ''}`}
                 </label>
                 <input
                   type="text"
                   value={formData.initialPassword}
                   onChange={(e) => setFormData((prev) => ({ ...prev, initialPassword: e.target.value }))}
-                  required
+                  placeholder={modalMode === 'edit' ? 'Leave blank to keep existing password' : 'Enter temporary password'}
+                  required={modalMode === 'create'}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none"
                 />
               </div>

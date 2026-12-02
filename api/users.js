@@ -7,7 +7,7 @@ import {
   checkRateLimit,
   getTrustedClientIp,
   verifyWatermarkIntegrityHeader,
-  verifyAdminAuthorization,
+  verifyAuthorizedAdminOrSession,
   sanitizePayload,
   sendSanitizedError,
   escapeHtml
@@ -62,7 +62,7 @@ export default async function handler(req, res) {
     }
 
     // 4b. Strict Cryptographic Administrator Authorization (OWASP A01 / CWE-287 / CWE-798)
-    const isAuthorized = verifyAdminAuthorization(req);
+    const isAuthorized = verifyAuthorizedAdminOrSession(req);
     if (!isAuthorized) {
       return sendSanitizedError(
         res,

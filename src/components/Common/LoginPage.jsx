@@ -5,7 +5,7 @@ import { ROLES, ROLE_DEFINITIONS } from '../../utils/auth';
 import { Lock, Mail, ArrowRight, Sun, Moon, ShieldAlert, CheckCircle2, ArrowLeft } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login, users, theme, toggleTheme, updateUserPassword } = useData();
+  const { loginWithCredentials, completePasswordChangeWithServer, theme, toggleTheme } = useData();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,98 +15,36 @@ export default function LoginPage() {
   // Mandatory password change state for Captains & Managers on initial login
   const [isChangePasswordMode, setIsChangePasswordMode] = useState(false);
   const [targetUser, setTargetUser] = useState(null);
+  const [challengeToken, setChallengeToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changeError, setChangeError] = useState('');
 
-  const handleManualLogin = (e) => {
+  const handleManualLogin = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    const cleanEmail = (email || '').trim().toLowerCase();
-    let user = users.find((u) => (u.email || '').toLowerCase() === cleanEmail);
-    if (!user) {
-      if (cleanEmail.includes('nabonita')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('nabonita') || (u.name || '').toLowerCase().includes('nabonita'));
-      } else if (cleanEmail.includes('arindam')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('arindam') || (u.name || '').toLowerCase().includes('arindam'));
-      } else if (cleanEmail.includes('sayan')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('sayan') || (u.name || '').toLowerCase().includes('sayan'));
-      } else if (cleanEmail.includes('arnab')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('arnab') || (u.name || '').toLowerCase().includes('arnab'));
-      } else if (cleanEmail.includes('tanmoy')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('tanmoy') || (u.name || '').toLowerCase().includes('tanmoy'));
-      } else if (cleanEmail.includes('kushal')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('kushal') || (u.name || '').toLowerCase().includes('kushal'));
-      } else if (cleanEmail.includes('niladri')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('niladri') || (u.name || '').toLowerCase().includes('niladri'));
-      } else if (cleanEmail.includes('surajit')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('surajit') || (u.name || '').toLowerCase().includes('surajit'));
-      } else if (cleanEmail.includes('arijit')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('arijit') || (u.name || '').toLowerCase().includes('arijit'));
-      } else if (cleanEmail.includes('amit')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('amit') || (u.name || '').toLowerCase().includes('amit'));
-      } else if (cleanEmail.includes('arshi')) {
-        user = users.find((u) => (u.email || '').toLowerCase().includes('arshi') || (u.name || '').toLowerCase().includes('arshi'));
+    try {
+      const result = await loginWithCredentials(email, password);
+      if (result?.requiresPasswordChange) {
+        setTargetUser(result.user);
+        setChallengeToken(result.challengeToken || '');
+        setIsChangePasswordMode(true);
+        setNewPassword('');
+        setConfirmPassword('');
+        setChangeError('');
+        setLoading(false);
+        return;
       }
-    }
-
-    if (!user) {
-      setError('No registered account found with this email address.');
       setLoading(false);
-      return;
-    }
-
-    if (user.status === 'suspended') {
-      setError('This account has been suspended by an administrator.');
+    } catch (err) {
+      setError(err.message || 'Authentication failed. Please check your credentials.');
       setLoading(false);
-      return;
     }
-
-    const isManagerOrCaptain = user.role === ROLES.MANAGER || user.role === ROLES.CAPTAIN;
-    const defaultPassword = isManagerOrCaptain ? '123456' : (user.initialPassword || 'Century@2026');
-
-    // Validate password match
-    const isPasswordValid = 
-      password === (user.initialPassword || defaultPassword) ||
-      (isManagerOrCaptain && password === '123456') ||
-      password === 'Century@2026' || 
-      password === 'Kushal@2026' || 
-      password === 'Auditor@2026' || 
-      password === 'admin123';
-
-    if (!isPasswordValid) {
-      setError(
-        isManagerOrCaptain 
-          ? 'Invalid password. (Use default password 123456 or your updated personal password)' 
-          : 'Invalid password. (Use initial credentials or default Century@2026)'
-      );
-      setLoading(false);
-      return;
-    }
-
-    // Mandatory Password Change Prompt: Triggered for Captains/Managers logging in with default 123456 or flagged mustChangePassword
-    const requiresPasswordChange = 
-      user.mustChangePassword || 
-      password === '123456' || 
-      user.initialPassword === '123456' || 
-      (isManagerOrCaptain && !user.passwordChanged);
-
-    if (requiresPasswordChange) {
-      setTargetUser(user);
-      setIsChangePasswordMode(true);
-      setNewPassword('');
-      setConfirmPassword('');
-      setChangeError('');
-      setLoading(false);
-      return;
-    }
-
-    login(user);
   };
 
-  const handlePasswordChangeSubmit = (e) => {
+  const handlePasswordChangeSubmit = async (e) => {
     e.preventDefault();
     setChangeError('');
 
@@ -130,8 +68,7 @@ export default function LoginPage() {
 
     try {
       setLoading(true);
-      const updatedUser = updateUserPassword(targetUser.email, p1);
-      login(updatedUser || { ...targetUser, initialPassword: p1, mustChangePassword: false, passwordChanged: true });
+      await completePasswordChangeWithServer({ challengeToken, newPassword: p1 });
     } catch (err) {
       setChangeError(err.message || 'Failed to update password.');
       setLoading(false);

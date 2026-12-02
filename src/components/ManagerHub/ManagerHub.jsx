@@ -177,7 +177,11 @@ export default function ManagerHub() {
   }, [divisionTickets]);
 
   const divisionAuditableCount = useMemo(() => {
-    return divisionTickets.filter((t) => (t.is_auditable || '').toLowerCase() === 'yes' || t.inv_type?.includes('Auditable')).length;
+    return divisionTickets.filter((t) => {
+      const inv = (t.invType || t.inv_type || '').toLowerCase();
+      const isAud = (t.isAuditable || t.is_auditable || '').toLowerCase() === 'yes';
+      return isAud || (inv.includes('auditable') && !inv.includes('non'));
+    }).length;
   }, [divisionTickets]);
 
   const divisionTelephony = useMemo(() => {
@@ -258,7 +262,10 @@ export default function ManagerHub() {
         const mMatch = t.manager && t.manager.toLowerCase() === activeManagerName.toLowerCase();
         if (!mMatch) return false;
         const cMatch = t.captain && t.captain.toLowerCase() === capName.toLowerCase();
-        const tMatch = podTeam && (t.invType?.toLowerCase() === podTeam.toLowerCase() || t.stream?.toLowerCase() === podTeam.toLowerCase());
+        const tMatch = podTeam && (
+          t.team?.toLowerCase() === podTeam.toLowerCase() ||
+          t.teamDisplay?.toLowerCase().includes(podTeam.toLowerCase())
+        );
         return cMatch || tMatch;
       });
       const podDisb = podTickets.reduce((s, t) => s + (Number(t.finalTotalAmount) || 0), 0);

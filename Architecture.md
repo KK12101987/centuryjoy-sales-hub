@@ -1,12 +1,12 @@
 # Architecture Document: Century Joy Complete Dashboard
 
 ## 1. Executive Summary
-The **Century Joy Complete Dashboard** consolidates three previously disparate applications into a single, unified enterprise web portal hosted on Vercel:
-1. **L2 Dashboard:** Financial reconciliation, ticket approvals, monetary value bifurcation (Auditable ₹29.72 Cr vs Non-Auditable ₹10.78 Cr), SLA tracking.
-2. **RM Productivity Dashboard:** Telephony calling metrics, dialing volume, connectivity rates, talk time, and agent hierarchies migrated from Google Apps Script to Vercel Serverless + Google Sheets API.
-3. **CenturyPly QA WebApp:** Call quality scorecards evaluating 41 standardized sub-parameters with 3-state evaluation (`Pass`, `Missed`, `N/A`), fatal parameter zero-overrides, and the complete Seven Quality Control (7 QC) Tools analytical suite.
-4. **Consolidated Command Center:** High-level synthesis reconciling financial disbursals with telephony dials and QA scores across all 4 Senior Managers and 7 Pods.
-5. **User, Role & Supervisory Scope Governance Console:** Administrative interface for User CRUD, Role-Based Access Control (RBAC), and interactive drag/reassignment of Pod Captains and RMs to Senior Managers.
+The **Century Joy Complete Dashboard** consolidates three executive operations portals into a unified React 18 + Vite web application backed by Vercel Serverless Functions and **Private Vercel Blob** cloud persistence:
+1. **L2 Dashboard:** Financial reconciliation, ticket approvals, monetary value bifurcation (Auditable vs Non-Auditable), digital vs physical stream tracking, SLA turnaround metrics.
+2. **RM Productivity Dashboard:** Telephony calling metrics, dialing volume, connectivity rates, talk time, and agent hierarchies.
+3. **CenturyPly QA WebApp:** Call quality scorecards evaluating 41 standardized sub-parameters with 3-state evaluation (`Pass`, `Missed`, `N/A`), fatal parameter zero-overrides + email alerts (`/api/send-fatal-alert`), and the 7 QC Tools analytical suite.
+4. **Consolidated Command Center:** Cross-functional synthesis reconciling L2 disbursements with telephony dials and QA compliance across all divisions and pods.
+5. **User, Role & Supervisory Scope Governance Console:** Cloud-synced User CRUD, scrypt credential onboarding, Role-Based Access Control (RBAC), Public Module Release Gates, and live organizational reassignment.
 
 ---
 
@@ -15,56 +15,56 @@ The **Century Joy Complete Dashboard** consolidates three previously disparate a
 ```mermaid
 flowchart TD
     subgraph Client["Client Browser (React 18 + Vite SPA)"]
-        Nav["Global Navigation & Module Switcher"]
-        DRM["Watermark Anti-Tamper Engine (Rule 19)"]
-        
+        Nav["Navbar + Month Switcher + Live Sync Refresh"]
+        DRM["Watermark Anti-Tamper Engine (Rule 22)"]
+        Cache[("IndexedDB Cache (CenturyJoyCloudCache)")]
+
         subgraph Views["Operational Modules"]
-            ConsolidatedView["📊 Consolidated Command Center"]
-            L2View["💳 L2 Financial Reconciliation"]
-            TelephonyView["📞 RM Calling Productivity"]
-            QaView["🎯 QA Scorecard (41 Checks) & 7 QC Tools"]
-            UserMgmtView["👥 User & Supervisory Scope Governance"]
+            ConsolidatedView["Consolidated Command Center"]
+            L2View["L2 Financial Reconciliation"]
+            TelephonyView["RM Calling Productivity"]
+            QaView["QA Scorecard & 7 QC Tools"]
+            UserMgmtView["User & Supervisory Scope Governance"]
         end
     end
 
     subgraph State["Global React Context (DataContext.jsx)"]
-        AuthStore["Auth & Session (Anti-Escalation Verified)"]
-        L2Store["L2 Tickets Corpus (Oct 2,688 & Nov 326)"]
-        TelephonyStore["Telephony Logs (1,868 records)"]
-        QaStore["QA Audits & 41 Sub-parameters"]
-        ScopeStore["Supervisory Tree & 54 Active RMs"]
+        AuthClient["HttpOnly Cookie Session & Scoped Scope State"]
+        DeltaSync["Manifest Delta Sync + Gzip Upload Compressor"]
     end
 
-    subgraph Serverless["Vercel Edge & Serverless Layer (/api/*)"]
-        OtpAPI["/api/send-otp (Nodemailer Email OTP)"]
-        UsersAPI["/api/users (User CRUD & Scope Sync)"]
-        ProductivityAPI["/api/productivity (Google Sheets Bridge)"]
+    subgraph Serverless["Vercel Serverless Layer (/api/*)"]
+        AuthAPI["/api/auth (Scrypt Login, 123456 Reset, HttpOnly Session)"]
+        StateAPI["/api/state (Manifest Delta Sync + Server RBAC Filtering)"]
+        MutateAPI["/api/mutate (Atomic Writes + Gzip Decompression)"]
+        EmailAPI["/api/send-fatal-alert & /api/send-otp (Nodemailer)"]
+        LegacyAPI["/api/users & /api/productivity (Admin Key / Cookie Guarded)"]
     end
 
-    subgraph Persistence["External Storage Stores"]
-        GSheet[("Google Sheets (Spreadsheet ID: 1KRw1dgFehNYvCcej93Xk9outyVCvARXoIqQpd7xVULM)")]
-        LocalRegistry[("Persistent Storage & State Cache")]
+    subgraph Persistence["Cloud Persistence (Mumbai bom1)"]
+        Blob[("Private Vercel Blob: state/manifest.json + 4 Gzipped Domain Blobs")]
     end
 
     Nav --> Views
     Views --> State
+    State <--> Cache
     State <--> Serverless
-    Serverless <--> GSheet
-    DRM -.->|Continuous Integrity Watch| Client
+    Serverless <--> Blob
+    DRM -.->|Continuous Integrity Watch & X-CJ-Integrity-Token| Client
 ```
 
 ---
 
-## 3. Organizational Hierarchy & Role Model
-All three portals operate on the identical organizational structure:
-* **4 Senior Managers:** Surajit Laha, Niladri Bhadra, Arijit Nath, Amit Singal (Physical Only).
-* **7 Pod Captains:** Arshi Afreen Jamal, Mousumi Chakraborty, Nasima Banu, Pallabi Chura, Ranjana Mohajan, Shiuli Bhattacharjee, Silpa Palchina.
-* **Direct Physical Teams (No Captain):** Under Niladri Bhadra, Surajit Laha, Arijit Nath, Amit Singal.
-* **Relationship Managers (RMs):** 54 active field and digital agents.
+## 3. Cloud Storage Domain Layout (`api/_store.js`)
+* `state/manifest.json` — lightweight version counter + timestamp map (`tickets`, `telephony`, `qaOps`, `governance`) with ETag optimistic concurrency (`ifMatch`).
+* `state/tickets.json.gz` — L2 ticket corpus (`initialData.json` Oct baseline + `novemberData.json` Nov corpus + user uploads).
+* `state/telephony.json.gz` — RM daily telephony activity matrix.
+* `state/qa-ops.json.gz` — QA audits, dialer queue, universal upload ledger (`uploadHistory`), fatal alert email chains & coaching logs.
+* `state/governance.json.gz` — Scrypt-hashed user registry (stripped of hashes/salts before delivery via `sanitizeUserForClient`), org hierarchy, RM directory, custom teams, and synced `publicModulesConfig`.
 
 ---
 
-## 4. Security & Watermark Anti-Tamper Protocol (Rule 19)
-* **Watermark Element:** `id="antigravity-watermark-kushalkar"` with exact text: `"Crafted with ❤️ and Antigravity by KUSHAL KAR"`.
-* **Visibility:** Hover-only (`opacity-0 hover:opacity-100`).
-* **Kill-Switch:** Continuous MutationObserver + 1,200ms background interval checking DOM existence, exact text normalization, and CSS concealment (`display: none` / `visibility: hidden`). Any violation triggers catastrophic failure (`document.body` wipe and fatal exception).
+## 4. Security, RBAC & Watermark Anti-Tamper Protocol (Rules 22 & 23)
+* **Watermark Element:** `id="antigravity-watermark-kushalkar"` with exact text `"Crafted with ❤️ and Antigravity by KUSHAL KAR"`, hover-only visibility (`opacity: 0` -> `opacity: 1` on hover), continuous MutationObserver + 1,200ms integrity check + checksum poison pill in `DataContext.jsx`.
+* **Authentication & Session:** Passwords hashed server-side with random 16-byte salt + `crypto.scryptSync`. Authenticated users receive HMAC-SHA256 signed `HttpOnly`, `SameSite=Lax`, `Secure` cookie (`cj_session`). Managers/Captains with default `'123456'` must set a personal password via signed `challengeToken`.
+* **Server-Side RBAC Scoping (`scopeBootstrapForUser`):** Non-admin users only receive tickets, telephony, QA audits, and dialer calls within their authorized division/pod/auditor scope, and never receive the user credential registry. QA Auditors receive zero L2 financial tickets.

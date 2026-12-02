@@ -138,7 +138,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
         const firstSheetName = wb.SheetNames[0];
         const ws = wb.Sheets[firstSheetName];
         const data = XLSX.utils.sheet_to_json(ws, { defval: '' });
@@ -172,37 +172,28 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     }));
   };
 
-  const handleConfirmL2Import = () => {
+  const handleConfirmL2Import = async () => {
     if (!l2ColumnMapping.ticketNo || !l2ColumnMapping.finalTotalAmount) {
       setStatusMsg({ type: 'error', text: 'Please map both "Ticket Number" and "Total Amount" before proceeding.' });
       return;
     }
 
     try {
+      setIsProcessing(true);
       const normalizedRecords = transformUploadedData(l2RawRows, l2ColumnMapping);
-      importTickets(normalizedRecords, l2IngestMode, {
+      await importTickets(normalizedRecords, l2IngestMode, {
         fileName: file?.name || 'L2_Disbursement_Nov26.xlsx',
-        uploaderName: currentUser?.name || 'Surajit Laha',
-        uploaderRole: currentUser?.role || 'Divisional Head (Finance & L2 Ops)'
+        uploaderName: currentUser?.name || 'Authorized Uploader',
+        uploaderRole: currentUser?.designation || currentUser?.role || 'Authorized Uploader'
       });
-      addUploadRecord({
-        domain: 'l2',
-        systemName: 'L2 Financial Approvals & Payouts',
-        fileName: file?.name || 'L2_Disbursement_Nov26.xlsx',
-        uploaderName: currentUser?.name || 'Surajit Laha',
-        uploaderRole: currentUser?.role || 'Divisional Head (Finance & L2 Ops)',
-        recordsCount: normalizedRecords.length,
-        recordsUnit: 'tickets',
-        mode: l2IngestMode,
-        status: 'SUCCESS'
-      });
-      setStatusMsg({ type: 'success', text: `Successfully ingested ${normalizedRecords.length.toLocaleString()} L2 tickets (${l2IngestMode === 'replace' ? 'dataset replaced' : 'appended'}).` });
+      setIsProcessing(false);
+      setStatusMsg({ type: 'success', text: `Successfully synced ${normalizedRecords.length.toLocaleString()} L2 tickets to cloud (${l2IngestMode === 'replace' ? 'dataset replaced' : 'appended'}).` });
       setTimeout(() => {
         onClose();
       }, 1200);
     } catch (err) {
-      console.error('Import error:', err);
-      setStatusMsg({ type: 'error', text: `Import failed: ${err.message}` });
+      setIsProcessing(false);
+      setStatusMsg({ type: 'error', text: `Cloud import failed: ${err.message}` });
     }
   };
 
@@ -250,20 +241,25 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const parseExcelDate = (val) => {
-    if (!val) return new Date().toISOString().split('T')[0];
-    if (typeof val === 'number') {
-      try {
-        const d = XLSX.SSF.parse_date_code(val);
-        const p2 = (n) => String(n).padStart(2, '0');
-        return `${d.y}-${p2(d.m)}-${p2(d.d)}`;
-      } catch (e) {}
+    const p2 = (n) => String(n).padStart(2, '0');
+    if (!val) {
+      const now = new Date();
+      return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+    }
+    if (typeof val === 'number' && val > 1000 && val < 100000) {
+      const utcMs = Date.UTC(1899, 11, 30) + Math.floor(val) * 86400000;
+      const dt = new Date(utcMs);
+      return `${dt.getUTCFullYear()}-${p2(dt.getUTCMonth() + 1)}-${p2(dt.getUTCDate())}`;
+    }
+    if (val instanceof Date && !isNaN(val)) {
+      const localAdjusted = new Date(val.getTime() + 60000);
+      return `${localAdjusted.getFullYear()}-${p2(localAdjusted.getMonth() + 1)}-${p2(localAdjusted.getDate())}`;
     }
     if (typeof val === 'string') {
       if (val.match(/^\d{4}-\d{2}-\d{2}/)) return val.slice(0, 10);
       if (val.includes('-')) {
         const parts = val.split('-');
         if (parts[0].length <= 2 && parts[2] && parts[2].length === 4) {
-          const p2 = (n) => String(n).padStart(2, '0');
           return `${parts[2]}-${p2(parts[1])}-${p2(parts[0])}`;
         }
       }
@@ -280,7 +276,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
@@ -415,7 +411,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.readAsBinaryString(uploadedFile);
   };
 
-  const handleConfirmTelephonyImport = () => {
+  const handleConfirmTelephonyImport = async () => {
     // 1. Commit any missing RM mappings
     if (missingRMs.length > 0) {
       missingRMs.forEach((rmName) => {
@@ -424,33 +420,25 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
       });
     }
 
-    // 2. Ingest rows into DataContext with chosen mode
+    // 2. Ingest rows into cloud DataContext with chosen mode (upload ledger recorded atomically)
     try {
-      addTelephonyRows(telRows, telMode, {
+      setIsProcessing(true);
+      await addTelephonyRows(telRows, telMode, {
         fileName: file?.name || 'Agent_Performance_Report.xlsx',
-        uploaderName: currentUser?.name || 'Nasima Banu',
-        uploaderRole: currentUser?.role || 'RM Operations Lead & Captain'
+        uploaderName: currentUser?.name || 'Authorized Uploader',
+        uploaderRole: currentUser?.designation || currentUser?.role || 'Authorized Uploader'
       });
-      addUploadRecord({
-        domain: 'telephony',
-        systemName: 'RM Outbound Telephony Calling',
-        fileName: file?.name || 'Agent_Performance_Report.xlsx',
-        uploaderName: currentUser?.name || 'Nasima Banu',
-        uploaderRole: currentUser?.role || 'RM Operations Lead & Captain',
-        recordsCount: telRows.length,
-        recordsUnit: 'calls',
-        mode: telMode,
-        status: 'SUCCESS'
-      });
+      setIsProcessing(false);
       setStatusMsg({
         type: 'success',
-        text: `Successfully ingested ${telRows.length.toLocaleString()} telephony records${missingRMs.length > 0 ? ` and registered ${missingRMs.length} new RMs` : ''}.`
+        text: `Successfully synced ${telRows.length.toLocaleString()} telephony records to cloud${missingRMs.length > 0 ? ` and registered ${missingRMs.length} new RMs` : ''}.`
       });
       setTimeout(() => {
         onClose();
       }, 1400);
     } catch (err) {
-      setStatusMsg({ type: 'error', text: `Failed to save telephony data: ${err.message}` });
+      setIsProcessing(false);
+      setStatusMsg({ type: 'error', text: `Failed to sync telephony data: ${err.message}` });
     }
   };
 
@@ -466,7 +454,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
@@ -564,29 +552,21 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.readAsBinaryString(uploadedFile);
   };
 
-  const handleConfirmQaImport = () => {
+  const handleConfirmQaImport = async () => {
     try {
-      addQaAuditsBulk(qaRows, qaMode, {
+      setIsProcessing(true);
+      await addQaAuditsBulk(qaRows, qaMode, {
         fileName: file?.name || 'QA_Calibrated_Scorecards.xlsx',
-        uploaderName: currentUser?.name || 'Arindam Mitra',
-        uploaderRole: currentUser?.role || 'Senior Quality Assurance Auditor'
+        uploaderName: currentUser?.name || 'Authorized Uploader',
+        uploaderRole: currentUser?.designation || currentUser?.role || 'Quality Assurance Auditor'
       });
-      addUploadRecord({
-        domain: 'qa',
-        systemName: 'QA Evaluations (7 QC Tools)',
-        fileName: file?.name || 'QA_Calibrated_Scorecards.xlsx',
-        uploaderName: currentUser?.name || 'Arindam Mitra',
-        uploaderRole: currentUser?.role || 'Senior Quality Assurance Auditor',
-        recordsCount: qaRows.length,
-        recordsUnit: 'audits',
-        mode: qaMode,
-        status: 'SUCCESS'
-      });
-      setStatusMsg({ type: 'success', text: `Successfully imported ${qaRows.length.toLocaleString()} QA audit evaluations!` });
+      setIsProcessing(false);
+      setStatusMsg({ type: 'success', text: `Successfully imported ${qaRows.length.toLocaleString()} QA audit evaluations to cloud!` });
       setTimeout(() => {
         onClose();
       }, 1200);
     } catch (err) {
+      setIsProcessing(false);
       setStatusMsg({ type: 'error', text: `Failed to save QA audits: ${err.message}` });
     }
   };
@@ -603,7 +583,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
@@ -636,30 +616,22 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.readAsBinaryString(uploadedFile);
   };
 
-  const handleConfirmDialerImport = () => {
+  const handleConfirmDialerImport = async () => {
     try {
-      addDialerCalls(dialerRows, dialerMode, {
+      setIsProcessing(true);
+      await addDialerCalls(dialerRows, dialerMode, {
         fileName: file?.name || 'Dialer_CDR_Export.xlsx',
-        uploaderName: currentUser?.name || 'Kushal Kar',
-        uploaderRole: currentUser?.role || 'Developer & Super Admin'
+        uploaderName: currentUser?.name || 'Authorized Uploader',
+        uploaderRole: currentUser?.designation || currentUser?.role || 'Developer & Super Admin'
       });
-      addUploadRecord({
-        domain: 'dialer',
-        systemName: 'RM Dialer CDR Audio Stream',
-        fileName: file?.name || 'Dialer_CDR_Export.xlsx',
-        uploaderName: currentUser?.name || 'Kushal Kar',
-        uploaderRole: currentUser?.role || 'Lead Technical Architect & Developer',
-        recordsCount: dialerRows.length,
-        recordsUnit: 'recordings',
-        mode: dialerMode,
-        status: 'SUCCESS'
-      });
-      setStatusMsg({ type: 'success', text: `Successfully loaded ${dialerRows.length.toLocaleString()} dialer call records for QA auditing!` });
+      setIsProcessing(false);
+      setStatusMsg({ type: 'success', text: `Successfully synced ${dialerRows.length.toLocaleString()} dialer call records to cloud!` });
       setTimeout(() => {
         onClose();
       }, 1200);
     } catch (err) {
-      setStatusMsg({ type: 'error', text: `Failed to save dialer calls: ${err.message}` });
+      setIsProcessing(false);
+      setStatusMsg({ type: 'error', text: `Failed to sync dialer calls: ${err.message}` });
     }
   };
 

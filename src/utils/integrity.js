@@ -136,7 +136,7 @@ export async function secureFetch(url, options = {}) {
   verifyWatermarkIntegrity();
   const headers = new Headers(options.headers || {});
   headers.set('X-CJ-Integrity-Token', CANONICAL_INTEGRITY_TOKEN);
-  return fetch(url, { ...options, headers });
+  return fetch(url, { credentials: 'same-origin', ...options, headers });
 }
 
 /**

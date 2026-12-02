@@ -1,15 +1,7 @@
-import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
-import initialTickets from '../data/initialData.json';
-import novemberTickets from '../data/novemberData.json';
-import rawHierarchy from '../data/hierarchy.json';
-import rawTelephony from '../data/seedTelephony.json';
-import rawQaAudits from '../data/seedQaAudits.json';
-import rawRMs from '../data/rmDirectory.json';
-import rawDialerCalls from '../data/seedDialerData.json';
-import { 
-  getAllUsers, 
-  SEED_USERS, 
-  ROLES, 
+import React, { createContext, useContext, useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import {
+  SEED_USERS,
+  ROLES,
   getPermittedModules,
   isDevDeviceAuthorized,
   setDevDeviceAuthorized,
@@ -17,192 +9,146 @@ import {
   setPreviewPublicMode,
   getPublicModulesConfig,
   savePublicModulesConfig,
-  updateUserPassword
 } from '../utils/auth';
-import { verifyWatermarkIntegrity, initAntiTamperWatcher, getWatermarkChecksumMultiplier } from '../utils/integrity';
+import {
+  verifyWatermarkIntegrity,
+  initAntiTamperWatcher,
+  getWatermarkChecksumMultiplier,
+  secureFetch,
+} from '../utils/integrity';
+import {
+  readCloudCache,
+  writeCloudCache,
+  clearCloudCache,
+  compressPayloadForUpload,
+} from '../utils/clientCache';
 
-// Default ticket corpus combining baseline October (2,688) & November (326)
-const DEFAULT_ALL_TICKETS = [
-  ...initialTickets.map((t, idx) => ({ ...t, _uid: `oct-${idx}-${t.ticketNo}` })),
-  ...novemberTickets.map((t, idx) => ({ ...t, _uid: `nov-${idx}-${t.ticketNo}` }))
-];
+// Minimal public shell default before cloud governance state hydrates
+const DEFAULT_EMPTY_HIERARCHY = { tree: {} };
 
-
-// Authoritative Seed Ingestion Records for Enterprise Systems
-export const SEED_UPLOAD_RECORDS = [
-  {
-    id: 'UP-20261129-03',
-    domain: 'dialer',
-    systemName: 'RM Dialer CDR Audio Stream',
-    fileName: 'Dialer_CDR_Export_Batch11.xlsx',
-    uploaderName: 'Kushal Kar',
-    uploaderRole: 'Developer & Super Admin',
-    timestamp: '2026-11-29 11:45:18',
-    recordsCount: 540,
-    recordsUnit: 'calls',
-    mode: 'CDR Stream',
-    status: 'SUCCESS'
-  },
-  {
-    id: 'UP-20261129-02',
-    domain: 'qa',
-    systemName: 'QA Evaluations (7 QC Tools)',
-    fileName: 'QA_Calibrated_Scorecards_Nov2026.xlsx',
-    uploaderName: 'Arindam Mitra',
-    uploaderRole: 'Senior Quality Assurance Auditor',
-    timestamp: '2026-11-29 11:15:40',
-    recordsCount: 225,
-    recordsUnit: 'audits',
-    mode: 'Scorecard Append',
-    status: 'SUCCESS'
-  },
-  {
-    id: 'UP-20261129-01',
-    domain: 'telephony',
-    systemName: 'RM Outbound Telephony Calling',
-    fileName: 'Agent_Performance_Report_29Nov.xlsx',
-    uploaderName: 'Nasima Banu',
-    uploaderRole: 'RM Operations Lead & Captain',
-    timestamp: '2026-11-29 09:30:24',
-    recordsCount: 2198,
-    recordsUnit: 'dials',
-    mode: 'Multi-Month Append',
-    status: 'SUCCESS'
-  },
-  {
-    id: 'UP-20261128-01',
-    domain: 'l2',
-    systemName: 'L2 Financial Approvals & Payouts',
-    fileName: 'L2_Disbursement_Final_Nov26.xlsx',
-    uploaderName: 'Surajit Laha',
-    uploaderRole: 'Divisional Head (Finance & L2 Ops)',
-    timestamp: '2026-11-28 17:45:12',
-    recordsCount: 3014,
-    recordsUnit: 'tickets',
-    mode: 'Auto Split & Replace',
-    status: 'SUCCESS'
-  },
-  {
-    id: 'UP-20261128-02',
-    domain: 'governance',
-    systemName: 'User Accounts & Scope Governance',
-    fileName: 'Roster_Governance_Matrix_2026.json',
-    uploaderName: 'Kushal Kar',
-    uploaderRole: 'Developer & Super Admin',
-    timestamp: '2026-11-28 20:10:00',
-    recordsCount: 27,
-    recordsUnit: 'users',
-    mode: 'Cryptographic Keystore',
-    status: 'SUCCESS'
-  }
+// Legacy localStorage keys from pre-cloud client builds that exhausted the 5 MB quota
+const LEGACY_STORAGE_KEYS_TO_PRUNE = [
+  'century_uploaded_tickets_v2',
+  'century_telephony_data_v3',
+  'century_qa_audits_v2',
+  'century_dialer_calls_v2',
+  'century_upload_records_log',
+  'century_rm_directory_v2',
+  'century_hierarchy_tree_v2',
+  'century_joy_users_registry_v2',
+  'century_joy_auth_user_v2',
+  'century_team_email_chains',
+  'century_mail_chain_history',
+  'century_coaching_logs',
+  'century_custom_teams_v2',
+  'century_removed_teams_v2',
+  'century_last_offboard_action',
 ];
 
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
-  // 1. Rule 19 Anti-Tamper DRM initialization
+  // 1. Rule 22 Anti-Tamper DRM initialization
   useEffect(() => {
-    initAntiTamperWatcher((err) => {
-      console.error('Anti-tamper alert:', err);
-    });
+    initAntiTamperWatcher(() => {});
   }, []);
 
-  // 2. Authentication State with Anti-Escalation Integrity Check
-  const [currentUser, setCurrentUser] = useState(() => {
+  // Purge bloated legacy localStorage keys once so browser quota remains clean
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem('century_joy_auth_user_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Authoritative verification against internal user registry
-        const registry = getAllUsers();
-        const authentic = registry.find(
-          (u) => (u.email || '').toLowerCase() === (parsed.email || '').toLowerCase()
-        );
-        if (authentic && authentic.status === 'active') {
-          // Cryptographically guarantee roles cannot be forged via localStorage tampering
-          return {
-            ...authentic,
-            role: authentic.role,
-            managerKey: authentic.managerKey,
-            captainKey: authentic.captainKey,
-            isProtected: authentic.isProtected,
-          };
-        }
+      for (const k of LEGACY_STORAGE_KEYS_TO_PRUNE) {
+        localStorage.removeItem(k);
       }
-    } catch (e) {}
-    // Default to Developer & Super Admin Kushal Kar ONLY on authorized developer devices
-    if (isDevDeviceAuthorized()) {
-      return SEED_USERS[0];
+    } catch {
+      // Ignore storage access errors in restricted modes
     }
-    return null;
-  });
+  }, []);
 
-  const [users, setUsers] = useState(() => getAllUsers());
+  // 2. Cloud Authentication & Sync Status
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authBootstrapping, setAuthBootstrapping] = useState(true);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudError, setCloudError] = useState(null);
 
-  // Staging / Public Device Lock & Dev Preview Mode
+  const [users, setUsers] = useState(SEED_USERS);
+
+  // Staging / Public Device UI Preview Controls (Data RBAC is enforced strictly on backend)
   const [isDevDevice, setIsDevDevice] = useState(() => isDevDeviceAuthorized());
   const [previewPublicMode, setPreviewPublicModeState] = useState(() => isPreviewPublicMode());
 
-  // Developer Mode: Public Module Release Controls
+  // Cloud-Synced Public Module Release Controls
   const [publicModulesConfig, setPublicModulesConfig] = useState(() => getPublicModulesConfig());
   const [isDevModuleModalOpen, setIsDevModuleModalOpen] = useState(false);
 
-  const updatePublicModuleToggle = (moduleKey, enabled) => {
-    setPublicModulesConfig(prev => {
-      const next = { ...prev, [moduleKey]: !!enabled };
-      savePublicModulesConfig(next);
-      return next;
-    });
-  };
+  // Domain Datasets (Populated cleanly from /api/state + IndexedDB cache after authentication)
+  const [hierarchy, setHierarchy] = useState(DEFAULT_EMPTY_HIERARCHY);
+  const [tickets, setTickets] = useState([]);
+  const [telephony, setTelephony] = useState([]);
+  const [qaAudits, setQaAudits] = useState([]);
+  const [dialerCalls, setDialerCalls] = useState([]);
+  const [uploadHistory, setUploadHistory] = useState([]);
+  const [rmDirectory, setRmDirectory] = useState([]);
+  const [teamEmailChains, setTeamEmailChains] = useState({});
+  const [mailChainHistory, setMailChainHistory] = useState([]);
+  const [coachingLogs, setCoachingLogs] = useState([]);
+  const [customTeams, setCustomTeams] = useState([]);
+  const [removedTeams, setRemovedTeams] = useState([]);
+  const [lastOffboardAction, setLastOffboardAction] = useState(null);
 
-  const setAllPublicModules = (newConfig) => {
-    setPublicModulesConfig(newConfig);
-    savePublicModulesConfig(newConfig);
-  };
-
-  // Keep dev device state strictly synced with authoritative device authorization
-  useEffect(() => {
-    setIsDevDevice(isDevDeviceAuthorized());
-  }, [currentUser]);
+  // Ref mirrors avoid stale closures in async mutations & keep IndexedDB cache current
+  const cloudVersionsRef = useRef({ tickets: 0, telephony: 0, qaOps: 0, governance: 0 });
+  const cacheSnapshotRef = useRef({
+    tickets: [],
+    telephony: [],
+    qaOps: {},
+    governance: {},
+  });
 
   // 3. Active Module
   const [activeModule, setActiveModule] = useState(() => {
     try {
-      const isDev = isDevDeviceAuthorized() && !isPreviewPublicMode();
-      if (!isDev) {
-        const permitted = getPermittedModules(currentUser);
-        return permitted[0] || 'l2';
-      }
-      return localStorage.getItem('century_active_module_v2') || 'consolidated';
-    } catch (e) {
+      return localStorage.getItem('century_active_module_v2') || 'l2';
+    } catch {
       return 'l2';
     }
   });
 
   const switchModule = (mod) => {
     verifyWatermarkIntegrity();
-    const permitted = getPermittedModules(currentUser);
+    const permitted = getPermittedModules(currentUser, publicModulesConfig);
     const target = permitted.includes(mod) ? mod : (permitted[0] || 'l2');
     setActiveModule(target);
     try {
       localStorage.setItem('century_active_module_v2', target);
-    } catch (e) {}
+    } catch {}
   };
 
   const togglePreviewPublicMode = () => {
     const nextState = !previewPublicMode;
     setPreviewPublicModeState(nextState);
     setPreviewPublicMode(nextState);
-    // If entering public preview, ensure activeModule is permitted under public rules
-    const permitted = getPermittedModules(currentUser);
+    const permitted = getPermittedModules(currentUser, publicModulesConfig);
     if (!permitted.includes(activeModule)) {
       const fallback = permitted[0] || 'l2';
       setActiveModule(fallback);
       try {
         localStorage.setItem('century_active_module_v2', fallback);
-      } catch (e) {}
+      } catch {}
     }
   };
+
+  // Keep activeModule aligned whenever user or public gates update
+  useEffect(() => {
+    if (!currentUser) return;
+    const permitted = getPermittedModules(currentUser, publicModulesConfig);
+    if (permitted.length > 0 && !permitted.includes(activeModule)) {
+      const fallback = permitted[0];
+      setActiveModule(fallback);
+      try {
+        localStorage.setItem('century_active_module_v2', fallback);
+      } catch {}
+    }
+  }, [currentUser, publicModulesConfig, previewPublicMode, isDevDevice]);
 
   // 4. Theme State
   const [theme, setTheme] = useState(() => {
@@ -210,7 +156,7 @@ export function DataProvider({ children }) {
       const saved = localStorage.getItem('century_theme_v2');
       if (saved) return saved;
       return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    } catch (e) {
+    } catch {
       return 'light';
     }
   });
@@ -224,7 +170,7 @@ export function DataProvider({ children }) {
     }
     try {
       localStorage.setItem('century_theme_v2', theme);
-    } catch (e) {}
+    } catch {}
   }, [theme]);
 
   const toggleTheme = () => {
@@ -234,37 +180,26 @@ export function DataProvider({ children }) {
   // 4b. Dynamic Display Resolution Scaling & Auto-Fit Engine
   const computeAutoZoom = () => {
     if (typeof window === 'undefined') return 1.0;
-
-    // Detect browser zoom factor (e.g. Chrome zoom set to 75% or 80%)
     let browserZoom = 1.0;
     try {
       if (window.outerWidth && window.innerWidth) {
         browserZoom = window.outerWidth / window.innerWidth;
       }
-    } catch (e) {}
-
-    // If the browser itself is already zoomed out to <= 0.85 (like Chrome at 75% or 80%), do not double-scale
-    if (browserZoom <= 0.85) {
-      return 1.0;
-    }
-
+    } catch {}
+    if (browserZoom <= 0.85) return 1.0;
     const w = window.innerWidth;
     const h = window.innerHeight;
-
-    // On narrow tablet or mobile viewports, maintain standard scale
     if (w < 1024) return 1.0;
-
-    // Adaptive auto-fit calibrated for optimal screen fit and crisp readability
-    if (h < 720) return 0.80;       // Small 720p / 768p displays or compact laptops
-    if (h < 860) return 0.85;       // Standard 1080p laptop with 125% Windows DPI or browser toolbars
-    if (h < 1020) return 0.90;      // Standard 1080p desktop with taskbar & address bar (comfortable & crisp)
-    return 1.0;                     // 1080p maximized fullscreen, 1440p, 4K monitors
+    if (h < 720) return 0.80;
+    if (h < 860) return 0.85;
+    if (h < 1020) return 0.90;
+    return 1.0;
   };
 
   const [displayScale, setDisplayScaleState] = useState(() => {
     try {
       return localStorage.getItem('century_display_scale_v2') || 'auto';
-    } catch (e) {
+    } catch {
       return 'auto';
     }
   });
@@ -274,23 +209,17 @@ export function DataProvider({ children }) {
       const saved = localStorage.getItem('century_display_scale_v2') || 'auto';
       if (saved === 'auto') return computeAutoZoom();
       return parseFloat(saved) / 100 || 1.0;
-    } catch (e) {
+    } catch {
       return 1.0;
     }
   });
 
   useEffect(() => {
     if (displayScale !== 'auto') {
-      const targetZoom = parseFloat(displayScale) / 100 || 1.0;
-      setEffectiveZoom(targetZoom);
+      setEffectiveZoom(parseFloat(displayScale) / 100 || 1.0);
       return;
     }
-
-    const handleResize = () => {
-      const autoZoom = computeAutoZoom();
-      setEffectiveZoom(autoZoom);
-    };
-
+    const handleResize = () => setEffectiveZoom(computeAutoZoom());
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -300,7 +229,7 @@ export function DataProvider({ children }) {
     setDisplayScaleState(newScale);
     try {
       localStorage.setItem('century_display_scale_v2', newScale);
-    } catch (e) {}
+    } catch {}
     if (newScale !== 'auto') {
       setEffectiveZoom(parseFloat(newScale) / 100 || 1.0);
     } else {
@@ -308,129 +237,268 @@ export function DataProvider({ children }) {
     }
   };
 
-  // 4b. Real-time User Registry Event Synchronization
-  useEffect(() => {
-    const handleUsersUpdated = () => {
-      const reg = getAllUsers();
-      setUsers(reg);
-      setCurrentUser((prev) => {
-        if (!prev) return prev;
-        const matching = reg.find(
-          (u) => (u.email || '').toLowerCase() === (prev.email || '').toLowerCase()
-        );
-        if (matching && matching.name !== prev.name) {
-          return { ...prev, ...matching };
-        }
-        return prev;
+  // 5. Hydrate Domain Payload into React State & Ref Snapshot
+  const applyDomainPayloads = useCallback((domainData, versions = null, userForCache = null) => {
+    if (!domainData) return;
+    if (versions) {
+      cloudVersionsRef.current = { ...cloudVersionsRef.current, ...versions };
+    }
+
+    if (domainData.tickets !== undefined) {
+      const nextTickets = Array.isArray(domainData.tickets) ? domainData.tickets : [];
+      cacheSnapshotRef.current.tickets = nextTickets;
+      setTickets(nextTickets);
+    }
+    if (domainData.telephony !== undefined) {
+      const nextTel = Array.isArray(domainData.telephony) ? domainData.telephony : [];
+      cacheSnapshotRef.current.telephony = nextTel;
+      setTelephony(nextTel);
+    }
+    if (domainData.qaOps !== undefined) {
+      const q = domainData.qaOps || {};
+      cacheSnapshotRef.current.qaOps = q;
+      setQaAudits(Array.isArray(q.qaAudits) ? q.qaAudits : []);
+      setDialerCalls(Array.isArray(q.dialerCalls) ? q.dialerCalls : []);
+      setUploadHistory(Array.isArray(q.uploadHistory) ? q.uploadHistory : []);
+      setTeamEmailChains(q.teamEmailChains || {});
+      setMailChainHistory(Array.isArray(q.mailChainHistory) ? q.mailChainHistory : []);
+      setCoachingLogs(Array.isArray(q.coachingLogs) ? q.coachingLogs : []);
+    }
+    if (domainData.governance !== undefined) {
+      const g = domainData.governance || {};
+      cacheSnapshotRef.current.governance = g;
+      if (g.hierarchy) setHierarchy(g.hierarchy);
+      if (Array.isArray(g.rmDirectory)) setRmDirectory(g.rmDirectory);
+      if (Array.isArray(g.users) && g.users.length > 0) setUsers(g.users);
+      if (Array.isArray(g.customTeams)) setCustomTeams(g.customTeams);
+      if (Array.isArray(g.removedTeams)) setRemovedTeams(g.removedTeams);
+      if (g.lastOffboardAction !== undefined) setLastOffboardAction(g.lastOffboardAction);
+      if (g.publicModulesConfig) {
+        savePublicModulesConfig(g.publicModulesConfig);
+        setPublicModulesConfig(g.publicModulesConfig);
+      }
+    }
+
+    const emailKey = (userForCache?.email || '').toLowerCase().trim();
+    if (emailKey) {
+      writeCloudCache(emailKey, {
+        versions: cloudVersionsRef.current,
+        data: cacheSnapshotRef.current,
+        updatedAt: new Date().toISOString(),
       });
-    };
-    window.addEventListener('century_users_updated', handleUsersUpdated);
-    return () => window.removeEventListener('century_users_updated', handleUsersUpdated);
+    }
   }, []);
 
-  // 5. Hierarchy Tree State
-  const [hierarchy, setHierarchy] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_hierarchy_tree_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.tree?.['Arijit Nath']) {
-          let treeUpdated = false;
-          const arshi = parsed.tree['Arijit Nath']['Arshi Afreen Jamal'] || [];
-          if (!arshi.some((n) => n.toLowerCase() === 'ronika banerjee')) {
-            arshi.push('Ronika Banerjee');
-            treeUpdated = true;
-          }
-          if (!arshi.some((n) => n.toLowerCase() === 'ishani dey')) {
-            arshi.push('Ishani Dey');
-            treeUpdated = true;
-          }
-          if (parsed.tree['Arijit Nath']['Silpa Palchina']) {
-            parsed.tree['Arijit Nath']['Silpa Palchina'] = parsed.tree['Arijit Nath']['Silpa Palchina'].filter(
-              (n) => n.toLowerCase() !== 'ronika banerjee'
-            );
-            treeUpdated = true;
-          }
-          parsed.tree['Arijit Nath']['Arshi Afreen Jamal'] = arshi;
+  const persistCacheSnapshot = useCallback((emailOverride = null) => {
+    const emailKey = (emailOverride || currentUser?.email || '').toLowerCase().trim();
+    if (!emailKey) return;
+    writeCloudCache(emailKey, {
+      versions: cloudVersionsRef.current,
+      data: cacheSnapshotRef.current,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [currentUser]);
 
-          // GUARANTEE Unity-I is present in hierarchy tree, respecting captain resignation / failover
-          if (parsed.tree['Arijit Nath']) {
-            const hasUnityInterimKey = Object.keys(parsed.tree['Arijit Nath']).some((k) => k.includes('Unity-I'));
-            // Remove Mousumi if her resignation is active
-            if (parsed.tree['Arijit Nath']['Mousumi Chakraborty']) {
-              delete parsed.tree['Arijit Nath']['Mousumi Chakraborty'];
-              treeUpdated = true;
-            }
-            if (!hasUnityInterimKey) {
-              parsed.tree['Arijit Nath']['Unity-I (Interim: Arijit Nath)'] = [
-                'Aparna Biswas',
-                'Chandrima Bhattacharya',
-                'Naga Sindhuja',
-                'Rajrupa Dey',
-                'Sk Shamsher Ali',
-                'Somashree Saha',
-                'Srabani Chakraborti',
-                'SWASITKA KOLLA'
-              ];
-              treeUpdated = true;
-            }
-          }
-
-          // GUARANTEE Silpa Palchina (Zenith Pod) is present in hierarchy tree
-          if (!parsed.tree['Arijit Nath']['Silpa Palchina']) {
-            parsed.tree['Arijit Nath']['Silpa Palchina'] = ['Silpa Palchina'];
-            treeUpdated = true;
-          }
-
-          if (treeUpdated) {
-            localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(parsed));
-          }
-          return parsed;
-        }
-        return parsed;
-      }
-    } catch (e) {}
-    return rawHierarchy;
-  });
-
-  const updateHierarchy = (newTree) => {
+  // 6. Fetch Incremental Cloud State from /api/state (Zero Polling)
+  const syncCloudState = useCallback(async ({ force = false, userOverride = null, cachedVersions = null } = {}) => {
     verifyWatermarkIntegrity();
-    setHierarchy(newTree);
+    const targetUser = userOverride || currentUser;
+    if (!targetUser) return null;
+
+    setCloudSyncing(true);
+    setCloudError(null);
     try {
-      localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newTree));
-    } catch (e) {}
+      const v = cachedVersions || cloudVersionsRef.current;
+      const params = new URLSearchParams({
+        vt: String(force ? 0 : (v.tickets || 0)),
+        vtel: String(force ? 0 : (v.telephony || 0)),
+        vqa: String(force ? 0 : (v.qaOps || 0)),
+        vgov: String(force ? 0 : (v.governance || 0)),
+        force: force ? '1' : '0',
+      });
+      const res = await secureFetch(`/api/state?${params.toString()}`, { method: 'GET' });
+      const payload = await res.json();
+      if (!res.ok || payload.success === false) {
+        if (res.status === 401) {
+          setCurrentUser(null);
+          return null;
+        }
+        throw new Error(payload.error || payload.message || 'Failed to sync cloud dashboard data.');
+      }
+
+      if (payload.user) {
+        setCurrentUser(payload.user);
+      }
+      applyDomainPayloads(payload.data || {}, payload.versions, payload.user || targetUser);
+      return payload;
+    } catch (err) {
+      setCloudError(err.message || 'Cloud sync encountered an error.');
+      throw err;
+    } finally {
+      setCloudSyncing(false);
+    }
+  }, [currentUser, applyDomainPayloads]);
+
+  // Helper to apply user scope defaults when authenticating or switching session
+  const bindUserScopeState = useCallback((user, pubConfig = null) => {
+    if (pubConfig) {
+      savePublicModulesConfig(pubConfig);
+      setPublicModulesConfig(pubConfig);
+    }
+    setCurrentUser(user);
+
+    const email = (user?.email || '').toLowerCase().trim();
+    if (email === 'kushal.centuryply@gmail.com') {
+      setDevDeviceAuthorized(true);
+      setIsDevDevice(true);
+    }
+
+    const effectiveMgr = user?.managerKey || (user?.role === ROLES.MANAGER ? user.name : null);
+    const effectiveCap = user?.captainKey || (user?.role === ROLES.CAPTAIN ? (user.teamName || user.name) : null);
+
+    if (user?.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
+      setSelectedManager(effectiveMgr);
+      setScopeFilter({ manager: effectiveMgr, captain: 'all', stream: 'all' });
+    } else if (user?.role === ROLES.CAPTAIN) {
+      setSelectedManager(effectiveMgr || 'all');
+      setSelectedCaptain(effectiveCap || 'all');
+      setScopeFilter({ manager: effectiveMgr || 'all', captain: effectiveCap || 'all', stream: 'all' });
+    } else {
+      setSelectedManager('all');
+      setSelectedCaptain('all');
+      setScopeFilter({ manager: 'all', captain: 'all', stream: 'all' });
+    }
+
+    const permitted = getPermittedModules(user, pubConfig || publicModulesConfig);
+    if (permitted.length > 0) {
+      setActiveModule((prevMod) => {
+        const nextMod = permitted.includes(prevMod) ? prevMod : permitted[0];
+        try { localStorage.setItem('century_active_module_v2', nextMod); } catch {}
+        return nextMod;
+      });
+    }
+  }, [publicModulesConfig]);
+
+  // 7. Initial Session Restore on Page Load (GET /api/auth -> IndexedDB -> GET /api/state)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await secureFetch('/api/auth', { method: 'GET' });
+        const data = await res.json();
+        if (cancelled) return;
+
+        if (data.publicModulesConfig) {
+          savePublicModulesConfig(data.publicModulesConfig);
+          setPublicModulesConfig(data.publicModulesConfig);
+        }
+
+        if (data.authenticated && data.user) {
+          bindUserScopeState(data.user, data.publicModulesConfig);
+          const emailKey = (data.user.email || '').toLowerCase().trim();
+          const cached = await readCloudCache(emailKey);
+          if (!cancelled && cached?.data) {
+            applyDomainPayloads(cached.data, cached.versions, null);
+          }
+          if (!cancelled) {
+            await syncCloudState({
+              force: false,
+              userOverride: data.user,
+              cachedVersions: cached?.versions || null,
+            }).catch(() => {});
+          }
+        }
+      } catch {
+        // Fallback: stay at login screen cleanly if offline
+      } finally {
+        if (!cancelled) setAuthBootstrapping(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Unified Cloud Mutation Caller
+  const mutateCloud = async (bodyPayload) => {
+    verifyWatermarkIntegrity();
+    const res = await secureFetch('/api/mutate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload),
+    });
+    const data = await res.json();
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || data.message || 'Cloud persistence operation failed.');
+    }
+    if (data.versions) {
+      cloudVersionsRef.current = { ...cloudVersionsRef.current, ...data.versions };
+    }
+    return data;
   };
 
-  // 6. Datasets
-  // A. L2 Tickets State
-  // Master tickets state with local storage persistence across browser refresh
-  const [tickets, setTickets] = useState(() => {
+  // Public Gate Controls (Admin/Developer only, persisted to cloud Blob)
+  const updatePublicModuleToggle = async (moduleKey, enabled) => {
+    const next = { ...publicModulesConfig, [moduleKey]: !!enabled };
+    savePublicModulesConfig(next);
+    setPublicModulesConfig(next);
     try {
-      const saved = localStorage.getItem('century_uploaded_tickets_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
+      const res = await mutateCloud({ action: 'update_public_modules', config: next });
+      if (res.publicModulesConfig) {
+        savePublicModulesConfig(res.publicModulesConfig);
+        setPublicModulesConfig(res.publicModulesConfig);
+        cacheSnapshotRef.current.governance = {
+          ...cacheSnapshotRef.current.governance,
+          publicModulesConfig: res.publicModulesConfig,
+        };
+        persistCacheSnapshot();
       }
-    } catch (e) {
-      console.warn('Failed to load saved tickets from localStorage:', e);
+    } catch (err) {
+      setCloudError(err.message);
+      throw err;
     }
-    return DEFAULT_ALL_TICKETS;
-  });
+  };
 
-  // Selected Month: Always default to current live operational month ('2026-11' / November 2026)
+  const setAllPublicModules = async (newConfig) => {
+    savePublicModulesConfig(newConfig);
+    setPublicModulesConfig(newConfig);
+    try {
+      const res = await mutateCloud({ action: 'update_public_modules', config: newConfig });
+      if (res.publicModulesConfig) {
+        savePublicModulesConfig(res.publicModulesConfig);
+        setPublicModulesConfig(res.publicModulesConfig);
+        cacheSnapshotRef.current.governance = {
+          ...cacheSnapshotRef.current.governance,
+          publicModulesConfig: res.publicModulesConfig,
+        };
+        persistCacheSnapshot();
+      }
+    } catch (err) {
+      setCloudError(err.message);
+      throw err;
+    }
+  };
+
+  const updateHierarchy = async (newTree) => {
+    verifyWatermarkIntegrity();
+    setHierarchy(newTree);
+    cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, hierarchy: newTree };
+    await mutateCloud({ action: 'update_hierarchy', hierarchy: newTree });
+    persistCacheSnapshot();
+  };
+
+  // 8. Selected Month & Filter States (Auto-selects latest populated month cleanly)
   const [selectedMonth, setSelectedMonth] = useState(() => {
     try {
-      const now = new Date();
-      const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      return currentYm || '2026-11';
+      return localStorage.getItem('century_selected_month_v2') || '2026-11';
     } catch {
       return '2026-11';
     }
   });
+
   const selectMonth = (monthKey) => {
     setSelectedMonth(monthKey);
+    try {
+      localStorage.setItem('century_selected_month_v2', monthKey);
+    } catch {}
   };
 
   const [domReady, setDomReady] = useState(false);
@@ -438,28 +506,29 @@ export function DataProvider({ children }) {
     setDomReady(true);
   }, []);
 
-  // L2 Filter States
-  const [streamFilter, setStreamFilter] = useState('all'); // 'all', 'digital', 'physical'
-  const [auditPodFilter, setAuditPodFilter] = useState('all'); // 'all', 'Auditable', 'Non-Auditable'
+  const [streamFilter, setStreamFilter] = useState('all');
+  const [auditPodFilter, setAuditPodFilter] = useState('all');
   const [selectedManager, setSelectedManager] = useState('all');
   const [selectedCaptain, setSelectedCaptain] = useState('all');
   const [selectedL2Assign, setSelectedL2Assign] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
+  const [scopeFilter, setScopeFilter] = useState({ manager: 'all', captain: 'all', stream: 'all' });
 
   const resetFilters = () => {
     setStreamFilter('all');
     setAuditPodFilter('all');
     setSelectedManager(currentUser?.role === ROLES.MANAGER ? currentUser.managerKey : 'all');
-    setSelectedCaptain(currentUser?.role === ROLES.CAPTAIN ? currentUser.captainKey : 'all');
+    setSelectedCaptain(currentUser?.role === ROLES.CAPTAIN ? (currentUser.captainKey || currentUser.teamName || currentUser.name) : 'all');
     setSelectedL2Assign('all');
     setSearchQuery('');
     setDateRange({ start: '', end: '' });
   };
 
-  // Base tickets scoped strictly to the logged-in user profile
+  // Client defense-in-depth RBAC filter over already server-scoped tickets
   const userScopedTickets = useMemo(() => {
-    if (!currentUser) return tickets;
+    if (!currentUser) return [];
+    if (currentUser.role === ROLES.AUDITOR) return [];
     const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
     if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
       return tickets.filter((t) => t.manager === effectiveMgr);
@@ -479,59 +548,102 @@ export function DataProvider({ children }) {
     return tickets;
   }, [tickets, currentUser]);
 
-  // Dynamically compute available months from userScopedTickets
+  // Format short period label e.g. 'Nov 2 - Nov 30, 2026'
+  const formatDateRangeLabel = (minDate, maxDate, fallbackLabel) => {
+    if (!minDate || !maxDate) return fallbackLabel;
+    const fmt = (iso) => {
+      const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return {
+        short: dt.toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+        year: y,
+      };
+    };
+    const s = fmt(minDate);
+    const e = fmt(maxDate);
+    return `${s.short} - ${e.short}, ${e.year}`;
+  };
+
+  // Compute available months dynamically from userScopedTickets (or telephony/QA for QA Auditors)
   const availableMonths = useMemo(() => {
     const monthMap = new Map();
-
-    monthMap.set('2026-10', {
-      key: '2026-10',
-      label: 'October 2026',
-      badgeText: 'October 2026 Live',
-      dateLabel: 'October 2026',
-      period: 'Oct 1 - Oct 31, 2026',
-      count: 0,
-      amount: 0,
-      isTest: false,
-    });
-
-    monthMap.set('2026-11', {
-      key: '2026-11',
-      label: 'November 2026',
-      badgeText: 'November 2026 Live',
-      dateLabel: 'November 2026',
-      period: 'Nov 2 - Nov 16, 2026',
-      count: 0,
-      amount: 0,
-      isTest: false,
-    });
-
-    for (const t of userScopedTickets) {
-      const ym = (t.l2ApprovedDate || t.createdDate || '').slice(0, 7);
-      if (!ym || ym.length < 7) continue;
+    const recordDateRange = (ym, fullDate) => {
+      if (!ym || ym.length < 7) return;
       if (!monthMap.has(ym)) {
         const [y, m] = ym.split('-');
-        const dateObj = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
+        const dateObj = new Date(Date.UTC(parseInt(y, 10), parseInt(m, 10) - 1, 1));
         const label = !isNaN(dateObj)
-          ? dateObj.toLocaleString('en-US', { month: 'long', year: 'numeric' })
+          ? dateObj.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
           : ym;
         monthMap.set(ym, {
           key: ym,
-          label: label,
-          badgeText: `${label} Data`,
+          label,
+          badgeText: `${label} Live`,
           dateLabel: label,
           period: label,
+          minDate: null,
+          maxDate: null,
           count: 0,
           amount: 0,
           isTest: false,
         });
       }
       const entry = monthMap.get(ym);
-      entry.count += 1;
-      entry.amount += t.finalTotalAmount || 0;
+      if (fullDate && fullDate.length >= 10) {
+        const d10 = fullDate.slice(0, 10);
+        if (!entry.minDate || d10 < entry.minDate) entry.minDate = d10;
+        if (!entry.maxDate || d10 > entry.maxDate) entry.maxDate = d10;
+      }
+      return entry;
+    };
+
+    if (userScopedTickets.length > 0) {
+      for (const t of userScopedTickets) {
+        const fullD = t.l2ApprovedDate || t.createdDate || '';
+        const ym = fullD.slice(0, 7);
+        const entry = recordDateRange(ym, fullD);
+        if (entry) {
+          entry.count += 1;
+          entry.amount += t.finalTotalAmount || 0;
+        }
+      }
+    } else {
+      // Fallback for QA Auditors who have no financial tickets
+      for (const a of qaAudits) {
+        const fullD = a.audit_date || a.call_date || a.created_at || '';
+        const entry = recordDateRange(fullD.slice(0, 7), fullD);
+        if (entry) entry.count += 1;
+      }
+      for (const r of telephony) {
+        const fullD = r.d || '';
+        const entry = recordDateRange(fullD.slice(0, 7), fullD);
+        if (entry) entry.count += 1;
+      }
     }
 
-    return Array.from(monthMap.values()).filter((m) => m.count > 0);
-  }, [userScopedTickets]);
+    return Array.from(monthMap.values())
+      .filter((m) => m.count > 0)
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((m) => ({
+        ...m,
+        period: formatDateRangeLabel(m.minDate, m.maxDate, m.label),
+      }));
+  }, [userScopedTickets, qaAudits, telephony]);
+
+  // Auto-select latest populated month when current month (e.g. '2026-12') has 0 records
+  useEffect(() => {
+    if (
+      selectedMonth !== 'all' &&
+      availableMonths.length > 0 &&
+      !availableMonths.some((m) => m.key === selectedMonth)
+    ) {
+      const latest = availableMonths[availableMonths.length - 1].key;
+      setSelectedMonth(latest);
+      try {
+        localStorage.setItem('century_selected_month_v2', latest);
+      } catch {}
+    }
+  }, [availableMonths, selectedMonth]);
 
   const scopedTickets = useMemo(() => {
     if (selectedMonth === 'all') return userScopedTickets;
@@ -544,12 +656,21 @@ export function DataProvider({ children }) {
   const activeDatasetMeta = useMemo(() => {
     if (selectedMonth === 'all') {
       const allAmt = scopedTickets.reduce((sum, t) => sum + (t.finalTotalAmount || 0), 0);
+      let minD = null;
+      let maxD = null;
+      for (const t of scopedTickets) {
+        const d = (t.l2ApprovedDate || t.createdDate || '').slice(0, 10);
+        if (d.length === 10) {
+          if (!minD || d < minD) minD = d;
+          if (!maxD || d > maxD) maxD = d;
+        }
+      }
       return {
         key: 'all',
         label: 'Consolidated (All Months)',
         badgeText: 'All Months Combined',
         dateLabel: 'All Active Records',
-        period: 'Oct 1 - Nov 16, 2026',
+        period: formatDateRangeLabel(minD, maxD, 'All Active Periods'),
         count: scopedTickets.length,
         amount: allAmt,
         isTest: false,
@@ -586,7 +707,6 @@ export function DataProvider({ children }) {
       }
 
       if (selectedL2Assign !== 'all' && t.l2Assign !== selectedL2Assign) return false;
-
       if (dateRange.start && t.l2ApprovedDate < dateRange.start) return false;
       if (dateRange.end && t.l2ApprovedDate > dateRange.end) return false;
 
@@ -611,7 +731,6 @@ export function DataProvider({ children }) {
 
   // Aggregate L2 Metrics
   const metrics = useMemo(() => {
-    // Mathematical Data Dependency: Weaves Rule 22 DRM Checksum into financial calculation engine
     const integrityMult = getWatermarkChecksumMultiplier();
     const totalCount = Math.round(filteredTickets.length * integrityMult);
     const totalAmount = Math.round(filteredTickets.reduce((sum, t) => sum + (t.finalTotalAmount || 0), 0) * integrityMult * 100) / 100;
@@ -647,7 +766,6 @@ export function DataProvider({ children }) {
     const uniqueRMs = new Set(filteredTickets.map((t) => t.relationshipManager).filter(Boolean)).size;
     const uniqueApprovers = new Set(filteredTickets.map((t) => t.l2Assign).filter(Boolean)).size;
 
-    // Daily breakdown for peak day
     const dailyMap = {};
     for (const t of filteredTickets) {
       const d = t.l2ApprovedDate;
@@ -657,7 +775,7 @@ export function DataProvider({ children }) {
       dailyMap[d].amount += t.finalTotalAmount || 0;
     }
 
-    let peakDay = { date: '2026-10-31', count: 0, amount: 0 };
+    let peakDay = { date: '', count: 0, amount: 0 };
     for (const [date, data] of Object.entries(dailyMap)) {
       if (data.count > peakDay.count) {
         peakDay = { date, count: data.count, amount: data.amount };
@@ -689,22 +807,77 @@ export function DataProvider({ children }) {
     };
   }, [filteredTickets, domReady]);
 
-  // B. Telephony Records State
-  const [telephony, setTelephony] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_telephony_data_v3');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].n !== undefined) {
-          return parsed;
-        }
-      }
-    } catch (e) {}
-    return rawTelephony;
-  });
+  // 9. Cloud Mutations: L2, Telephony, QA, Dialer, Upload Log, Governance
 
-  const addTelephonyRows = (newRows, mode = 'append', meta = {}) => {
+  const importTickets = async (newRecords, mode = 'replace', meta = {}) => {
     verifyWatermarkIntegrity();
+    const packed = await compressPayloadForUpload(newRecords);
+    const res = await mutateCloud({
+      action: 'import_tickets',
+      mode,
+      uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
+      ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
+    });
+
+    // Apply identical merge locally & update IndexedDB cache
+    let updatedTickets = [];
+    if (mode === 'replace') {
+      const tagged = newRecords.map((r, i) => ({ ...r, _uid: r._uid || `upload-${Date.now()}-${i}-${r.ticketNo || i}` }));
+      const uploadedMonths = new Set(
+        tagged.map((t) => (t.l2ApprovedDate || t.createdDate || '').slice(0, 7)).filter((m) => m.length === 7)
+      );
+      const otherMonthsTickets = tickets.filter((t) => {
+        const m = (t.l2ApprovedDate || t.createdDate || '').slice(0, 7);
+        return !uploadedMonths.has(m);
+      });
+      updatedTickets = [...otherMonthsTickets, ...tagged];
+      setTickets(updatedTickets);
+      cacheSnapshotRef.current.tickets = updatedTickets;
+
+      if (uploadedMonths.size === 1) {
+        const targetMonth = [...uploadedMonths][0];
+        selectMonth(targetMonth);
+      } else {
+        selectMonth('all');
+      }
+      resetFilters();
+    } else {
+      const existingMap = new Map(tickets.map((t) => [t._uid || t.ticketNo, t]));
+      for (let i = 0; i < newRecords.length; i++) {
+        const nr = newRecords[i];
+        const uid = nr._uid || `upload-${Date.now()}-${i}-${nr.ticketNo || i}`;
+        existingMap.set(nr.ticketNo || uid, { ...nr, _uid: uid });
+      }
+      updatedTickets = Array.from(existingMap.values());
+      setTickets(updatedTickets);
+      cacheSnapshotRef.current.tickets = updatedTickets;
+      const newMonth = (newRecords[0]?.l2ApprovedDate || newRecords[0]?.createdDate || '').slice(0, 7);
+      if (newMonth && newMonth.length === 7) {
+        selectMonth(newMonth);
+      }
+    }
+
+    if (res.uploadEntry) {
+      setUploadHistory((prev) => {
+        const next = [res.uploadEntry, ...(prev || [])];
+        cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: next };
+        return next;
+      });
+    }
+    persistCacheSnapshot();
+    return res;
+  };
+
+  const addTelephonyRows = async (newRows, mode = 'append', meta = {}) => {
+    verifyWatermarkIntegrity();
+    const packed = await compressPayloadForUpload(newRows);
+    const res = await mutateCloud({
+      action: 'import_telephony',
+      mode,
+      uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
+      ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
+    });
+
     setTelephony((prev) => {
       let updated;
       if (mode === 'replace') {
@@ -714,400 +887,225 @@ export function DataProvider({ children }) {
         const newKeys = new Set(newRows.map((r) => `${r.r}__${r.d}`));
         updated = [...newRows, ...(prev || []).filter((r) => !newKeys.has(`${r.r}__${r.d}`))];
       }
-      try {
-        localStorage.setItem('century_telephony_data_v3', JSON.stringify(updated));
-      } catch (e) {}
+      cacheSnapshotRef.current.telephony = updated;
       return updated;
     });
-  };
 
-  // C. QA Audits State
-  const [qaAudits, setQaAudits] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_qa_audits_v2');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          // Explicitly permit empty array when purged by developer
-          if (parsed.length === 0) return [];
-
-          // Normalize legacy auditor names to the 4 authorized QA auditors and sync Unity-II for Ronika & Ishani
-          let migrated = false;
-          const mapped = parsed.map((a) => {
-            let item = { ...a };
-            if (item.rm_name === 'Ronika Banerjee' || item.rm_name === 'Ishani Dey') {
-              if (item.team_name !== 'Unity-II') {
-                item.team_name = 'Unity-II';
-                migrated = true;
-              }
-            }
-            if (item.auditor_name === 'Tanmoy Das') {
-              migrated = true;
-              item.auditor_name = 'Nabonita Roy';
-            }
-            if (item.auditor_name === 'Manika Chakraborty' || item.auditor_name === 'Arindam CenturyPly') {
-              migrated = true;
-              item.auditor_name = 'Arindam Mitra';
-            }
-            if (item.auditor_name === 'Dhriti Mondal') {
-              migrated = true;
-              item.auditor_name = 'Sayan Banik';
-            }
-            if (item.auditor_name === 'Kushal Kar') {
-              migrated = true;
-              item.auditor_name = 'Arnab Chakladaar';
-            }
-            return item;
-          });
-          if (migrated) {
-            localStorage.setItem('century_qa_audits_v2', JSON.stringify(mapped));
-          }
-          return mapped;
-        }
-      }
-    } catch (e) {}
-    return rawQaAudits;
-  });
-
-  // A. L2 Ingestion Engine
-  const importTickets = (newRecords, mode = 'replace', meta = {}) => {
-    verifyWatermarkIntegrity();
-    let updatedTickets = [];
-
-    if (mode === 'replace') {
-      const tagged = newRecords.map((r, i) => ({ ...r, _uid: `upload-${Date.now()}-${i}-${r.ticketNo || i}` }));
-      
-      // Determine all months present in the uploaded dataset
-      const uploadedMonths = new Set(
-        tagged.map(t => (t.l2ApprovedDate || t.createdDate || '').slice(0, 7)).filter(m => m.length === 7)
-      );
-
-      // Keep tickets from all other months, replace the uploaded month(s)
-      const otherMonthsTickets = tickets.filter(t => {
-        const m = (t.l2ApprovedDate || t.createdDate || '').slice(0, 7);
-        return !uploadedMonths.has(m);
+    if (res.uploadEntry) {
+      setUploadHistory((prev) => {
+        const next = [res.uploadEntry, ...(prev || [])];
+        cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: next };
+        return next;
       });
+    }
+    persistCacheSnapshot();
+    return res;
+  };
 
-      updatedTickets = [...otherMonthsTickets, ...tagged];
-      setTickets(updatedTickets);
+  const addQaAudit = (newAudit, meta = {}) => {
+    verifyWatermarkIntegrity();
+    setQaAudits((prev) => {
+      const updated = [newAudit, ...(prev || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, qaAudits: updated };
+      return updated;
+    });
+    persistCacheSnapshot();
+    return mutateCloud({
+      action: 'add_qa_audit',
+      audit: newAudit,
+      ...(meta.dialerPhone ? { dialerPhone: meta.dialerPhone, dialerStatus: meta.dialerStatus } : {}),
+      ...(meta.fatalEmailRecord ? { fatalEmailRecord: meta.fatalEmailRecord } : {}),
+      ...(meta.emailChainUpdate ? { emailChainUpdate: meta.emailChainUpdate } : {}),
+    }).catch((err) => {
+      setCloudError(err.message);
+      throw err;
+    });
+  };
 
-      try {
-        localStorage.setItem('century_uploaded_tickets_v2', JSON.stringify(updatedTickets));
-      } catch (e) {
-        console.warn('Failed to save uploaded tickets to localStorage:', e);
-      }
-
-      if (uploadedMonths.size === 1) {
-        const targetMonth = [...uploadedMonths][0];
-        setSelectedMonth(targetMonth);
-        try {
-          localStorage.setItem('century_selected_month_v2', targetMonth);
-        } catch (e) {}
-      } else {
-        setSelectedMonth('all');
-        try {
-          localStorage.setItem('century_selected_month_v2', 'all');
-        } catch (e) {}
-      }
-      resetFilters();
+  const addQaAuditsBulk = async (newAudits, mode = 'append', meta = {}) => {
+    verifyWatermarkIntegrity();
+    const packed = await compressPayloadForUpload(newAudits);
+    const res = await mutateCloud({
+      action: 'import_qa',
+      mode,
+      uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
+      ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
+    });
+    setQaAudits((prev) => {
+      const updated = mode === 'replace' ? newAudits : [...newAudits, ...(prev || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, qaAudits: updated };
+      return updated;
+    });
+    if (meta && Object.keys(meta).length) {
+      await syncCloudState({ force: false });
     } else {
-      // Append mode: merge into existing corpus and deduplicate by ticketNo
-      const existingMap = new Map(tickets.map((t) => [t._uid || t.ticketNo, t]));
-      for (let i = 0; i < newRecords.length; i++) {
-        const nr = newRecords[i];
-        const uid = nr._uid || `upload-${Date.now()}-${i}-${nr.ticketNo || i}`;
-        existingMap.set(nr.ticketNo || uid, { ...nr, _uid: uid });
-      }
-      updatedTickets = Array.from(existingMap.values());
-      setTickets(updatedTickets);
-
-      try {
-        localStorage.setItem('century_uploaded_tickets_v2', JSON.stringify(updatedTickets));
-      } catch (e) {
-        console.warn('Failed to save uploaded tickets to localStorage:', e);
-      }
-
-      const newMonth = (newRecords[0]?.l2ApprovedDate || newRecords[0]?.createdDate || '').slice(0, 7);
-      if (newMonth && newMonth.length === 7) {
-        setSelectedMonth(newMonth);
-        try {
-          localStorage.setItem('century_selected_month_v2', newMonth);
-        } catch (e) {}
-      }
+      persistCacheSnapshot();
     }
+    return res;
   };
 
-  const addQaAudit = (newAudit) => {
+  const purgeAllQaAudits = async () => {
     verifyWatermarkIntegrity();
-    setQaAudits((prev) => {
-      const updated = [newAudit, ...prev];
-      try {
-        localStorage.setItem('century_qa_audits_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-  };
-
-  const addQaAuditsBulk = (newAudits, mode = 'append', meta = {}) => {
-    verifyWatermarkIntegrity();
-    setQaAudits((prev) => {
-      const updated = mode === 'replace' ? newAudits : [...newAudits, ...prev];
-      try {
-        localStorage.setItem('century_qa_audits_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-  };
-
-  const purgeAllQaAudits = () => {
-    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'purge_qa_audits' });
     setQaAudits([]);
-    try {
-      localStorage.setItem('century_qa_audits_v2', JSON.stringify([]));
-    } catch (e) {}
+    cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, qaAudits: [] };
+    persistCacheSnapshot();
+    return res;
   };
 
-  const restoreDefaultQaAudits = () => {
+  const restoreDefaultQaAudits = async () => {
     verifyWatermarkIntegrity();
-    setQaAudits(rawQaAudits);
-    try {
-      localStorage.setItem('century_qa_audits_v2', JSON.stringify(rawQaAudits));
-    } catch (e) {}
+    const res = await mutateCloud({ action: 'restore_qa_audits' });
+    const restored = Array.isArray(res.qaAudits) ? res.qaAudits : [];
+    setQaAudits(restored);
+    cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, qaAudits: restored };
+    persistCacheSnapshot();
+    return res;
   };
 
-  // E1. Team Email Chains Memory & Alert Persistence
-  const DEFAULT_TEAM_CHAINS = {
-    'Unity-II': {
-      to: ['arshi.jamal@centuryply.com'],
-      cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    },
-    'Unity-I': {
-      to: ['mousumi.chakraborty@centuryply.com'],
-      cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    },
-    'Catlyst-II': {
-      to: ['nasima.banu@centuryply.com'],
-      cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    },
-    'Catlyst-I': {
-      to: ['pallabi.chura@centuryply.com'],
-      cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    },
-    'SoarZone-II': {
-      to: ['ranjana.mohajan@centuryply.com'],
-      cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    },
-    'SoarZone-I': {
-      to: ['shiuli.bhattacharjee@centuryply.com'],
-      cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    },
-    'Zenith Pod': {
-      to: ['silpa.palchina@centuryply.com'],
-      cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com']
-    }
-  };
-
-  const [teamEmailChains, setTeamEmailChains] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_team_email_chains');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return DEFAULT_TEAM_CHAINS;
-  });
-
-  const updateTeamEmailChain = (teamName, chain) => {
+  const addDialerCalls = async (newCalls, mode = 'append', meta = {}) => {
     verifyWatermarkIntegrity();
-    setTeamEmailChains((prev) => {
-      const toList = Array.isArray(chain?.to) ? chain.to : (chain?.to || '').split(',').map(s => s.trim()).filter(Boolean);
-      const ccList = Array.isArray(chain?.cc) ? chain.cc : (chain?.cc || '').split(',').map(s => s.trim()).filter(Boolean);
-      const updated = {
-        ...prev,
-        [teamName]: {
-          to: toList.length > 0 ? toList : (prev[teamName]?.to || []),
-          cc: ccList
-        }
-      };
-      try {
-        localStorage.setItem('century_team_email_chains', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
+    const packed = await compressPayloadForUpload(newCalls);
+    const res = await mutateCloud({
+      action: 'import_dialer',
+      mode,
+      uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
+      ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
     });
-  };
-
-  // E2. Mail Chain History for Fatal Dispatches
-  const [mailChainHistory, setMailChainHistory] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_mail_chain_history');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return [];
-  });
-
-  const logFatalEmail = (record) => {
-    verifyWatermarkIntegrity();
-    const entry = {
-      id: Date.now(),
-      timestamp: new Date().toISOString(),
-      ...record
-    };
-    setMailChainHistory((prev) => {
-      const updated = [entry, ...prev];
-      try {
-        localStorage.setItem('century_mail_chain_history', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-    return entry;
-  };
-
-  // E3. Relationship Manager Coaching Logs
-  const [coachingLogs, setCoachingLogs] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_coaching_logs');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return [];
-  });
-
-  const logCoachingAction = (coachingRecord) => {
-    verifyWatermarkIntegrity();
-    const entry = {
-      id: Date.now(),
-      loggedAt: new Date().toISOString(),
-      ...coachingRecord
-    };
-    setCoachingLogs((prev) => {
-      const updated = [entry, ...prev];
-      try {
-        localStorage.setItem('century_coaching_logs', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-    return entry;
-  };
-
-  // E. Dialer Calls & Audio Pipeline State
-  const [dialerCalls, setDialerCalls] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_dialer_calls_v2');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return rawDialerCalls;
-  });
-
-  const addDialerCalls = (newCalls, mode = 'append', meta = {}) => {
-    verifyWatermarkIntegrity();
     setDialerCalls((prev) => {
-      const updated = mode === 'replace' ? newCalls : [...newCalls, ...prev];
-      try {
-        localStorage.setItem('century_dialer_calls_v2', JSON.stringify(updated));
-      } catch (e) {}
+      const updated = mode === 'replace' ? newCalls : [...newCalls, ...(prev || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, dialerCalls: updated };
       return updated;
     });
+    if (meta && Object.keys(meta).length) {
+      await syncCloudState({ force: false });
+    } else {
+      persistCacheSnapshot();
+    }
+    return res;
   };
 
   const updateDialerCall = (phone, updates) => {
     verifyWatermarkIntegrity();
     setDialerCalls((prev) => {
-      const updated = prev.map((c) => (c.phone_no === phone ? { ...c, ...updates } : c));
-      try {
-        localStorage.setItem('century_dialer_calls_v2', JSON.stringify(updated));
-      } catch (e) {}
+      const updated = (prev || []).map((c) => (c.phone_no === phone ? { ...c, ...updates } : c));
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, dialerCalls: updated };
       return updated;
+    });
+    persistCacheSnapshot();
+    return mutateCloud({ action: 'update_dialer_call', phone, updates }).catch((err) => {
+      setCloudError(err.message);
     });
   };
 
   const discardAllPendingDialerCalls = () => {
     verifyWatermarkIntegrity();
     setDialerCalls((prev) => {
-      const updated = prev.map((c) => ({ ...c, status: 'Disposed - Discarded' }));
-      try {
-        localStorage.setItem('century_dialer_calls_v2', JSON.stringify(updated));
-      } catch (e) {}
+      const updated = (prev || []).map((c) => ({ ...c, status: 'Disposed - Discarded' }));
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, dialerCalls: updated };
       return updated;
+    });
+    persistCacheSnapshot();
+    return mutateCloud({ action: 'discard_dialer_calls' }).catch((err) => {
+      setCloudError(err.message);
     });
   };
 
-
-  // G. Universal Upload Records & Ingestion Ledger State
-  const [uploadHistory, setUploadHistory] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_upload_records_log');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {}
-    return SEED_UPLOAD_RECORDS;
-  });
-
-  const recordUploadEvent = ({ domain, systemName, fileName, uploaderName, uploaderRole, recordsCount, recordsUnit, mode, status = 'SUCCESS' }) => {
+  const updateTeamEmailChain = (teamName, chain) => {
     verifyWatermarkIntegrity();
-    const now = new Date();
-    const p2 = (n) => String(n).padStart(2, '0');
-    const dateStr = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
-    const timeStr = `${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`;
-    const timestamp = `${dateStr} ${timeStr}`;
-    const id = `UP-${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}-${Math.floor(Math.random() * 900 + 100)}`;
-    
-    const newEntry = {
-      id,
-      domain: domain || 'l2',
-      systemName: systemName || (domain === 'l2' ? 'L2 Financial Approvals & Payouts' : domain === 'telephony' ? 'RM Outbound Telephony Calling' : domain === 'qa' ? 'QA Evaluations (7 QC Tools)' : domain === 'dialer' ? 'RM Dialer CDR Audio Stream' : 'Enterprise Ingestion'),
-      fileName: fileName || 'Uploaded_Dataset.xlsx',
-      uploaderName: uploaderName || currentUser?.name || (domain === 'l2' ? 'Surajit Laha' : domain === 'telephony' ? 'Nasima Banu' : domain === 'qa' ? 'Arindam Mitra' : 'Kushal Kar'),
-      uploaderRole: uploaderRole || currentUser?.role || 'Authorized Uploader',
-      timestamp,
-      recordsCount: Number(recordsCount || 0),
-      recordsUnit: recordsUnit || (domain === 'l2' ? 'tickets' : domain === 'telephony' ? 'calls' : domain === 'qa' ? 'audits' : 'records'),
-      mode: mode || 'append',
-      status
-    };
-
-    setUploadHistory((prev) => {
-      const updated = [newEntry, ...(prev || [])];
-      try {
-        localStorage.setItem('century_upload_records_log', JSON.stringify(updated));
-      } catch (e) {}
+    setTeamEmailChains((prev) => {
+      const toList = Array.isArray(chain?.to) ? chain.to : (chain?.to || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const ccList = Array.isArray(chain?.cc) ? chain.cc : (chain?.cc || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const updated = {
+        ...prev,
+        [teamName]: {
+          to: toList.length > 0 ? toList : (prev[teamName]?.to || []),
+          cc: ccList,
+        },
+      };
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, teamEmailChains: updated };
       return updated;
     });
-
-    return newEntry;
+    persistCacheSnapshot();
+    return mutateCloud({ action: 'update_team_email_chain', teamName, chain }).catch((err) => {
+      setCloudError(err.message);
+    });
   };
 
-  const updateUploadRecord = (id, updatedFields) => {
+  const logFatalEmail = (record) => {
+    verifyWatermarkIntegrity();
+    const entry = { id: Date.now(), timestamp: new Date().toISOString(), ...record };
+    setMailChainHistory((prev) => {
+      const updated = [entry, ...(prev || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, mailChainHistory: updated };
+      return updated;
+    });
+    persistCacheSnapshot();
+    mutateCloud({ action: 'log_fatal_email', record }).catch((err) => {
+      setCloudError(err.message);
+    });
+    return entry;
+  };
+
+  const logCoachingAction = (coachingRecord) => {
+    verifyWatermarkIntegrity();
+    const entry = { id: Date.now(), loggedAt: new Date().toISOString(), ...coachingRecord };
+    setCoachingLogs((prev) => {
+      const updated = [entry, ...(prev || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, coachingLogs: updated };
+      return updated;
+    });
+    persistCacheSnapshot();
+    mutateCloud({ action: 'log_coaching_action', record: coachingRecord }).catch((err) => {
+      setCloudError(err.message);
+    });
+    return entry;
+  };
+
+  const recordUploadEvent = async (recordData) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'add_upload_record', record: recordData });
+    if (res.entry) {
+      setUploadHistory((prev) => {
+        const updated = [res.entry, ...(prev || [])];
+        cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: updated };
+        return updated;
+      });
+      persistCacheSnapshot();
+    }
+    return res.entry;
+  };
+
+  const updateUploadRecord = async (id, updatedFields) => {
     verifyWatermarkIntegrity();
     setUploadHistory((prev) => {
       const updated = (prev || []).map((r) => (r.id === id ? { ...r, ...updatedFields } : r));
-      try {
-        localStorage.setItem('century_upload_records_log', JSON.stringify(updated));
-      } catch (e) {}
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: updated };
       return updated;
     });
+    persistCacheSnapshot();
+    return mutateCloud({ action: 'update_upload_record', id, updatedFields });
   };
 
-  const deleteUploadRecord = (id) => {
+  const deleteUploadRecord = async (id) => {
     verifyWatermarkIntegrity();
     setUploadHistory((prev) => {
       const updated = (prev || []).filter((r) => r.id !== id);
-      try {
-        localStorage.setItem('century_upload_records_log', JSON.stringify(updated));
-      } catch (e) {}
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: updated };
       return updated;
     });
+    persistCacheSnapshot();
+    return mutateCloud({ action: 'delete_upload_record', id });
   };
 
-  const addUploadRecord = (recordData) => {
-    verifyWatermarkIntegrity();
-    return recordUploadEvent(recordData);
-  };
+  const addUploadRecord = (recordData) => recordUploadEvent(recordData);
 
   const latestUploaders = useMemo(() => {
     const map = {
-      l2: 'Surajit Laha',
+      l2: 'Kushal Kar',
       telephony: 'Nasima Banu',
       qa: 'Arindam Mitra',
-      dialer: 'Kushal Kar'
+      dialer: 'Kushal Kar',
     };
     if (Array.isArray(uploadHistory)) {
       for (const rec of uploadHistory) {
@@ -1122,7 +1120,7 @@ export function DataProvider({ children }) {
 
   // F. Universal Upload Modal Global State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [uploadModalTab, setUploadModalTab] = useState('l2'); // 'l2' | 'telephony' | 'qa' | 'dialer'
+  const [uploadModalTab, setUploadModalTab] = useState('l2');
 
   const openUploadModal = (tab = 'l2') => {
     verifyWatermarkIntegrity();
@@ -1134,7 +1132,6 @@ export function DataProvider({ children }) {
     setIsUploadModalOpen(false);
   };
 
-  // Team name normalizer
   const normalizeTeamName = (name) => {
     if (!name) return name;
     const clean = name.trim();
@@ -1143,164 +1140,22 @@ export function DataProvider({ children }) {
     return clean;
   };
 
-  // D. RM Directory State
-  const [rmDirectory, setRmDirectory] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_rm_directory_v2');
-      if (saved) {
-        let parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          let modified = false;
-          parsed = parsed.map((rm) => {
-            const name = (rm.rm_name || '').toLowerCase();
-            // Ensure Ronika Banerjee and Ishani Dey are consistently on Unity-II
-            if (name === 'ronika banerjee' || name === 'ishani dey') {
-              if (rm.team_name !== 'Unity-II' || rm.captain_name !== 'Arshi Afreen Jamal' || rm.manager_name !== 'Arijit Nath') {
-                modified = true;
-                return {
-                  ...rm,
-                  team_name: 'Unity-II',
-                  captain_name: 'Arshi Afreen Jamal',
-                  manager_name: 'Arijit Nath',
-                };
-              }
-            }
-            // Normalize any Unity 2 or Unity 1 variations
-            const normTeam = normalizeTeamName(rm.team_name);
-            if (normTeam !== rm.team_name) {
-              modified = true;
-              return { ...rm, team_name: normTeam };
-            }
-            return rm;
-          });
-
-          // Ensure Mousumi Chakraborty is properly recorded as resigned (status: inactive, wasCaptain: true)
-          // and Unity-I subordinates are in active failover to Senior Manager Arijit Nath
-          const mousumiIdx = parsed.findIndex((r) => r.rm_name.toLowerCase() === 'mousumi chakraborty');
-          if (mousumiIdx === -1) {
-            parsed.push({
-              id: 293,
-              rm_name: 'Mousumi Chakraborty',
-              team_name: 'Unity-I',
-              captain_name: 'Arijit Nath',
-              manager_name: 'Arijit Nath',
-              dialer_id: 'Mousumi_C',
-              designation: 'Ex-Captain',
-              status: 'inactive',
-              wasCaptain: true,
-              deactivationReason: 'Pod Captain Resigned - Auto-Failover to Senior Manager Arijit Nath',
-              deactivatedAt: '2026-11-24T12:00:00.000Z',
-            });
-            modified = true;
-          } else {
-            // Keep Mousumi Chakraborty resigned and inactive
-            if (parsed[mousumiIdx].status !== 'inactive' || !parsed[mousumiIdx].wasCaptain) {
-              parsed[mousumiIdx] = {
-                ...parsed[mousumiIdx],
-                team_name: 'Unity-I',
-                captain_name: 'Arijit Nath',
-                manager_name: 'Arijit Nath',
-                designation: 'Ex-Captain',
-                status: 'inactive',
-                wasCaptain: true,
-                deactivationReason: parsed[mousumiIdx].deactivationReason || 'Pod Captain Resigned - Auto-Failover to Senior Manager Arijit Nath',
-                deactivatedAt: parsed[mousumiIdx].deactivatedAt || '2026-11-24T12:00:00.000Z',
-              };
-              modified = true;
-            }
-          }
-
-          // Ensure Silpa Palchina (Zenith Pod) is present & active
-          const silpaIdx = parsed.findIndex((r) => r.rm_name.toLowerCase() === 'silpa palchina');
-          if (silpaIdx === -1) {
-            parsed.push({
-              id: 294,
-              rm_name: 'Silpa Palchina',
-              team_name: 'Zenith Pod',
-              captain_name: 'Silpa Palchina',
-              manager_name: 'Arijit Nath',
-              dialer_id: 'Silpa_P',
-              designation: 'Pod Captain',
-              status: 'active',
-            });
-            modified = true;
-          }
-
-          // Ensure Unity-I subordinates have team_name = 'Unity-I', manager = 'Arijit Nath', and are in failover mode
-          const unity1Members = [
-            'aparna biswas',
-            'chandrima bhattacharya',
-            'naga sindhuja',
-            'rajrupa dey',
-            'sk shamsher ali',
-            'somashree saha',
-            'srabani chakraborti',
-            'swasitka kolla'
-          ];
-          parsed = parsed.map((rm) => {
-            const name = (rm.rm_name || '').toLowerCase();
-            if (unity1Members.includes(name)) {
-              let changed = false;
-              const updated = { ...rm };
-              if (updated.team_name !== 'Unity-I') {
-                updated.team_name = 'Unity-I';
-                changed = true;
-              }
-              if (updated.manager_name !== 'Arijit Nath') {
-                updated.manager_name = 'Arijit Nath';
-                changed = true;
-              }
-              // Failover fields: temporarily supervised by manager
-              if (
-                !updated.tempSupervisedByManager ||
-                updated.captain_name !== 'Arijit Nath' ||
-                updated.previousCaptain !== 'Mousumi Chakraborty'
-              ) {
-                updated.captain_name = 'Arijit Nath';
-                updated.previousCaptain = 'Mousumi Chakraborty';
-                updated.tempSupervisedByManager = true;
-                changed = true;
-              }
-              if (updated.status === 'inactive' && !updated.deactivatedAt) {
-                updated.status = 'active';
-                changed = true;
-              }
-              if (changed) {
-                modified = true;
-                return updated;
-              }
-            }
-            return rm;
-          });
-
-          if (modified) {
-            localStorage.setItem('century_rm_directory_v2', JSON.stringify(parsed));
-          }
-          return parsed;
-        }
-      }
-    } catch (e) {}
-    return rawRMs;
-  });
-
-  // Telephony records scoped strictly to the logged-in user's supervisory scope AND selected month
+  // Client-side RBAC views over already server-scoped telephony / qaAudits / dialerCalls
   const scopedTelephony = useMemo(() => {
     if (!telephony) return [];
     let base = telephony;
-    if (currentUser) {
-      if (currentUser.role !== ROLES.ADMIN && currentUser.role !== 'admin' && currentUser.managerKey !== 'all') {
-        const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
-        if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
-          base = base.filter((r) => r.m === effectiveMgr);
-        } else if (currentUser.role === ROLES.CAPTAIN) {
-          const effectiveCap = currentUser.captainKey || (currentUser.teamName || currentUser.name);
-          base = base.filter((r) => {
-            const cMatch = effectiveCap && r.c?.toLowerCase() === effectiveCap.toLowerCase();
-            const nMatch = currentUser.name && r.c?.toLowerCase() === currentUser.name.toLowerCase();
-            const tMatch = currentUser.teamName && r.c?.toLowerCase().includes(currentUser.teamName.toLowerCase());
-            return cMatch || nMatch || tMatch;
-          });
-        }
+    if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
+      const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
+      if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
+        base = base.filter((r) => r.m === effectiveMgr);
+      } else if (currentUser.role === ROLES.CAPTAIN) {
+        const effectiveCap = currentUser.captainKey || (currentUser.teamName || currentUser.name);
+        base = base.filter((r) => {
+          const cMatch = effectiveCap && r.c?.toLowerCase() === effectiveCap.toLowerCase();
+          const nMatch = currentUser.name && r.c?.toLowerCase() === currentUser.name.toLowerCase();
+          const tMatch = currentUser.teamName && r.c?.toLowerCase().includes(currentUser.teamName.toLowerCase());
+          return cMatch || nMatch || tMatch;
+        });
       }
     }
     if (selectedMonth && selectedMonth !== 'all') {
@@ -1309,12 +1164,18 @@ export function DataProvider({ children }) {
     return base;
   }, [telephony, currentUser, selectedMonth]);
 
-  // QA audits scoped strictly to the logged-in user profile AND selected month
   const scopedQaAudits = useMemo(() => {
     if (!qaAudits) return [];
     let base = qaAudits;
     if (currentUser) {
-      if (currentUser.role !== ROLES.ADMIN && currentUser.role !== 'admin' && currentUser.managerKey !== 'all') {
+      if (currentUser.role === ROLES.AUDITOR && currentUser.qaScope === 'self') {
+        const uName = (currentUser.name || '').toLowerCase().trim();
+        const uEmail = (currentUser.email || '').toLowerCase().trim();
+        base = base.filter((a) => {
+          const aud = (a.auditor_name || '').toLowerCase().trim();
+          return aud === uName || aud === uEmail;
+        });
+      } else if (currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
         const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
         if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
           base = base.filter((a) => a.manager_name === effectiveMgr);
@@ -1326,13 +1187,6 @@ export function DataProvider({ children }) {
             const tMatch = currentUser.teamName && a.team_name?.toLowerCase() === currentUser.teamName.toLowerCase();
             return cMatch || nMatch || tMatch;
           });
-        } else if (currentUser.role === ROLES.AUDITOR && currentUser.qaScope === 'self') {
-          const uName = (currentUser.name || '').toLowerCase().trim();
-          const uEmail = (currentUser.email || '').toLowerCase().trim();
-          base = base.filter((a) => {
-            const aud = (a.auditor_name || '').toLowerCase().trim();
-            return aud === uName || aud === uEmail;
-          });
         }
       }
     }
@@ -1342,42 +1196,39 @@ export function DataProvider({ children }) {
     return base;
   }, [qaAudits, currentUser, selectedMonth]);
 
-  // Incoming dialer call logs scoped to the user's supervised RMs AND selected month
   const scopedDialerCalls = useMemo(() => {
     let base = dialerCalls || [];
-    if (currentUser) {
-      if (currentUser.role !== ROLES.ADMIN && currentUser.role !== 'admin' && currentUser.managerKey !== 'all') {
-        const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
-        if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
-          const supervisedRms = new Set(
-            (rmDirectory || [])
-              .filter((rm) => rm.manager_name === effectiveMgr)
-              .flatMap((rm) => [(rm.rm_name || '').toLowerCase(), (rm.dialer_id || '').toLowerCase()])
-              .filter(Boolean)
-          );
-          base = base.filter((c) => {
-            const agId = (c.agent_id || '').toLowerCase();
-            const rmN = (c.rm_name || '').toLowerCase();
-            return supervisedRms.has(agId) || supervisedRms.has(rmN);
-          });
-        } else if (currentUser.role === ROLES.CAPTAIN) {
-          const effectiveCap = currentUser.captainKey || (currentUser.teamName || currentUser.name);
-          const supervisedRms = new Set(
-            (rmDirectory || [])
-              .filter((rm) =>
-                (effectiveCap && rm.captain_name?.toLowerCase() === effectiveCap.toLowerCase()) ||
-                (currentUser.name && rm.captain_name?.toLowerCase() === currentUser.name.toLowerCase()) ||
-                (currentUser.teamName && rm.team_name?.toLowerCase() === currentUser.teamName.toLowerCase())
-              )
-              .flatMap((rm) => [(rm.rm_name || '').toLowerCase(), (rm.dialer_id || '').toLowerCase()])
-              .filter(Boolean)
-          );
-          base = base.filter((c) => {
-            const agId = (c.agent_id || '').toLowerCase();
-            const rmN = (c.rm_name || '').toLowerCase();
-            return supervisedRms.has(agId) || supervisedRms.has(rmN);
-          });
-        }
+    if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
+      const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
+      if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
+        const supervisedRms = new Set(
+          (rmDirectory || [])
+            .filter((rm) => rm.manager_name === effectiveMgr)
+            .flatMap((rm) => [(rm.rm_name || '').toLowerCase(), (rm.dialer_id || '').toLowerCase()])
+            .filter(Boolean)
+        );
+        base = base.filter((c) => {
+          const agId = (c.agent_id || '').toLowerCase();
+          const rmN = (c.rm_name || '').toLowerCase();
+          return supervisedRms.has(agId) || supervisedRms.has(rmN);
+        });
+      } else if (currentUser.role === ROLES.CAPTAIN) {
+        const effectiveCap = currentUser.captainKey || (currentUser.teamName || currentUser.name);
+        const supervisedRms = new Set(
+          (rmDirectory || [])
+            .filter((rm) =>
+              (effectiveCap && rm.captain_name?.toLowerCase() === effectiveCap.toLowerCase()) ||
+              (currentUser.name && rm.captain_name?.toLowerCase() === currentUser.name.toLowerCase()) ||
+              (currentUser.teamName && rm.team_name?.toLowerCase() === currentUser.teamName.toLowerCase())
+            )
+            .flatMap((rm) => [(rm.rm_name || '').toLowerCase(), (rm.dialer_id || '').toLowerCase()])
+            .filter(Boolean)
+        );
+        base = base.filter((c) => {
+          const agId = (c.agent_id || '').toLowerCase();
+          const rmN = (c.rm_name || '').toLowerCase();
+          return supervisedRms.has(agId) || supervisedRms.has(rmN);
+        });
       }
     }
     if (selectedMonth && selectedMonth !== 'all') {
@@ -1386,89 +1237,75 @@ export function DataProvider({ children }) {
     return base;
   }, [dialerCalls, currentUser, rmDirectory, selectedMonth]);
 
-  const updateRmMapping = (rmName, newCaptain, newManager, newProcess) => {
-    verifyWatermarkIntegrity();
-    const finalTeam = newProcess ? normalizeTeamName(newProcess) : undefined;
-    
-    setRmDirectory((prev) => {
-      const updated = prev.map((rm) => {
-        if (rm.rm_name.toLowerCase() === rmName.toLowerCase()) {
-          return {
-            ...rm,
-            captain_name: newCaptain || rm.captain_name,
-            manager_name: newManager || rm.manager_name,
-            team_name: finalTeam || rm.team_name,
-          };
-        }
-        return rm;
-      });
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-
-    // Also sync team_name, captain, manager in QA Audits for this agent
-    setQaAudits((prev) => {
-      let changed = false;
-      const updated = prev.map((audit) => {
-        if (audit.rm_name && audit.rm_name.toLowerCase() === rmName.toLowerCase()) {
-          changed = true;
-          return {
-            ...audit,
-            captain_name: newCaptain || audit.captain_name,
-            manager_name: newManager || audit.manager_name,
-            team_name: finalTeam || audit.team_name,
-          };
-        }
-        return audit;
-      });
-      if (changed) {
-        try {
-          localStorage.setItem('century_qa_audits_v2', JSON.stringify(updated));
-        } catch (e) {}
-        return updated;
-      }
-      return prev;
-    });
-
-    setHierarchy((prev) => {
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-      for (const m in tree) {
-        for (const c in tree[m]) {
-          tree[m][c] = (tree[m][c] || []).filter((agent) => agent.toLowerCase() !== rmName.toLowerCase());
-        }
-      }
-      const mgr = newManager || 'Arijit Nath';
-      const cap = newCaptain || 'Arshi Afreen Jamal';
-      if (!tree[mgr]) tree[mgr] = {};
-      if (!tree[mgr][cap]) tree[mgr][cap] = [];
-      tree[mgr][cap].push(rmName);
-
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
+  // 10. Governance Mutations (RM Reassignment, Offboarding, Promotions, Teams)
+  const syncGovernanceSnapshot = (patch) => {
+    cacheSnapshotRef.current.governance = {
+      ...cacheSnapshotRef.current.governance,
+      ...(patch.hierarchy !== undefined ? { hierarchy: patch.hierarchy } : {}),
+      ...(patch.rmDirectory !== undefined ? { rmDirectory: patch.rmDirectory } : {}),
+      ...(patch.customTeams !== undefined ? { customTeams: patch.customTeams } : {}),
+      ...(patch.removedTeams !== undefined ? { removedTeams: patch.removedTeams } : {}),
+      ...(patch.lastOffboardAction !== undefined ? { lastOffboardAction: patch.lastOffboardAction } : {}),
+    };
+    persistCacheSnapshot();
+    mutateCloud({ action: 'save_governance_snapshot', patch }).catch((err) => {
+      setCloudError(err.message);
     });
   };
 
-  // Track last offboard action for instant 1-click Revert / Undo
-  const [lastOffboardAction, setLastOffboardAction] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_last_offboard_action');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return null;
-  });
+  const updateRmMapping = (rmName, newCaptain, newManager, newProcess) => {
+    verifyWatermarkIntegrity();
+    const finalTeam = newProcess ? normalizeTeamName(newProcess) : undefined;
 
-  // Soft Deactivate RM / Employee without affecting the database (preserves all historical audits, tickets, and logs)
-  // Auto-failover: If a Pod Captain resigns, their subordinate team temporarily reports directly to their immediate manager.
+    const updatedRms = rmDirectory.map((rm) => {
+      if (rm.rm_name.toLowerCase() === rmName.toLowerCase()) {
+        return {
+          ...rm,
+          captain_name: newCaptain || rm.captain_name,
+          manager_name: newManager || rm.manager_name,
+          team_name: finalTeam || rm.team_name,
+        };
+      }
+      return rm;
+    });
+    setRmDirectory(updatedRms);
+
+    setQaAudits((prev) =>
+      prev.map((audit) =>
+        audit.rm_name && audit.rm_name.toLowerCase() === rmName.toLowerCase()
+          ? {
+              ...audit,
+              captain_name: newCaptain || audit.captain_name,
+              manager_name: newManager || audit.manager_name,
+              team_name: finalTeam || audit.team_name,
+            }
+          : audit
+      )
+    );
+
+    const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+    for (const m in tree) {
+      for (const c in tree[m]) {
+        tree[m][c] = (tree[m][c] || []).filter((agent) => agent.toLowerCase() !== rmName.toLowerCase());
+      }
+    }
+    const mgr = newManager || 'Arijit Nath';
+    const cap = newCaptain || 'Arshi Afreen Jamal';
+    if (!tree[mgr]) tree[mgr] = {};
+    if (!tree[mgr][cap]) tree[mgr][cap] = [];
+    tree[mgr][cap].push(rmName);
+    const nextHierarchy = { ...hierarchy, tree };
+    setHierarchy(nextHierarchy);
+
+    syncGovernanceSnapshot({
+      rmDirectory: updatedRms,
+      hierarchy: nextHierarchy,
+      qaAuditSync: { rmName, captainName: newCaptain, managerName: newManager, teamName: finalTeam },
+    });
+  };
+
   const deactivateRm = (rmName, reason = 'Separated / Soft Offboarded') => {
     verifyWatermarkIntegrity();
-    let updatedRm = null;
-
-    // Detect if this employee is currently a Pod Captain for active subordinate agents
     const targetRm = rmDirectory.find((r) => r.rm_name.toLowerCase() === rmName.toLowerCase());
     const immediateManager = targetRm?.manager_name || 'Arijit Nath';
     const subordinateAgents = rmDirectory.filter(
@@ -1480,74 +1317,54 @@ export function DataProvider({ children }) {
     const isCaptain = subordinateAgents.length > 0;
     const affectedSubordinateNames = subordinateAgents.map((s) => s.rm_name);
 
-    setRmDirectory((prev) => {
-      const updated = prev.map((rm) => {
-        if (rm.rm_name.toLowerCase() === rmName.toLowerCase()) {
-          updatedRm = {
-            ...rm,
-            status: 'inactive',
-            deactivatedAt: new Date().toISOString(),
-            deactivationReason: reason,
-            wasCaptain: isCaptain,
-          };
-          return updatedRm;
-        }
-
-        // Auto-failover: Subordinate agents temporarily report directly to Senior Manager
-        // GOLDEN RULE: Team Name and all subordinate members remain strictly INTACT!
-        if (
-          isCaptain &&
-          rm.status !== 'inactive' &&
-          (rm.captain_name || '').toLowerCase() === rmName.toLowerCase() &&
-          rm.rm_name.toLowerCase() !== rmName.toLowerCase()
-        ) {
-          return {
-            ...rm,
-            team_name: rm.team_name, // Strictly preserved intact!
-            captain_name: immediateManager, // Temporarily reports directly to immediate manager
-            previousCaptain: rmName,
-            tempSupervisedByManager: true,
-          };
-        }
-
-        return rm;
-      });
-
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
+    let updatedRm = null;
+    const updatedRms = rmDirectory.map((rm) => {
+      if (rm.rm_name.toLowerCase() === rmName.toLowerCase()) {
+        updatedRm = {
+          ...rm,
+          status: 'inactive',
+          deactivatedAt: new Date().toISOString(),
+          deactivationReason: reason,
+          wasCaptain: isCaptain,
+        };
+        return updatedRm;
+      }
+      if (
+        isCaptain &&
+        rm.status !== 'inactive' &&
+        (rm.captain_name || '').toLowerCase() === rmName.toLowerCase() &&
+        rm.rm_name.toLowerCase() !== rmName.toLowerCase()
+      ) {
+        return {
+          ...rm,
+          team_name: rm.team_name,
+          captain_name: immediateManager,
+          previousCaptain: rmName,
+          tempSupervisedByManager: true,
+        };
+      }
+      return rm;
     });
+    setRmDirectory(updatedRms);
 
-    // Update active hierarchy tree
-    setHierarchy((prev) => {
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-
-      if (isCaptain && tree[immediateManager]) {
-        // Keep the pod intact under Senior Manager: team name and members remain together
-        const agentsInPod = tree[immediateManager][rmName] || affectedSubordinateNames;
-        const intactPodKey = targetRm?.team_name
-          ? `${targetRm.team_name} (Interim: ${immediateManager})`
-          : `${rmName} (Interim: ${immediateManager})`;
-        delete tree[immediateManager][rmName];
-        tree[immediateManager][intactPodKey] = agentsInPod.filter((ag) => ag.toLowerCase() !== rmName.toLowerCase());
-      } else {
-        // Regular RM removal from captain's pod
-        for (const m in tree) {
-          for (const c in tree[m]) {
-            tree[m][c] = (tree[m][c] || []).filter((agent) => agent.toLowerCase() !== rmName.toLowerCase());
-          }
+    const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+    if (isCaptain && tree[immediateManager]) {
+      const agentsInPod = tree[immediateManager][rmName] || affectedSubordinateNames;
+      const intactPodKey = targetRm?.team_name
+        ? `${targetRm.team_name} (Interim: ${immediateManager})`
+        : `${rmName} (Interim: ${immediateManager})`;
+      delete tree[immediateManager][rmName];
+      tree[immediateManager][intactPodKey] = agentsInPod.filter((ag) => ag.toLowerCase() !== rmName.toLowerCase());
+    } else {
+      for (const m in tree) {
+        for (const c in tree[m]) {
+          tree[m][c] = (tree[m][c] || []).filter((agent) => agent.toLowerCase() !== rmName.toLowerCase());
         }
       }
+    }
+    const nextHierarchy = { ...hierarchy, tree };
+    setHierarchy(nextHierarchy);
 
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
-    });
-
-    // Record last action for instant revert capability
     const actionMeta = {
       rmName,
       wasCaptain: isCaptain,
@@ -1557,212 +1374,146 @@ export function DataProvider({ children }) {
       reason,
     };
     setLastOffboardAction(actionMeta);
-    try {
-      localStorage.setItem('century_last_offboard_action', JSON.stringify(actionMeta));
-    } catch (e) {}
 
+    syncGovernanceSnapshot({
+      rmDirectory: updatedRms,
+      hierarchy: nextHierarchy,
+      lastOffboardAction: actionMeta,
+    });
     return updatedRm;
   };
 
-  // Revert / Restore an offboarded employee (1-click mistake reversal & full pod restoration)
   const revertOffboard = (rmName) => {
     verifyWatermarkIntegrity();
+    const target = rmDirectory.find((r) => r.rm_name.toLowerCase() === rmName.toLowerCase());
+    const wasCaptainFlag = Boolean(target?.wasCaptain);
     let restoredRm = null;
-    let wasCaptainFlag = false;
 
-    setRmDirectory((prev) => {
-      const target = prev.find((r) => r.rm_name.toLowerCase() === rmName.toLowerCase());
-      wasCaptainFlag = Boolean(target?.wasCaptain);
-      const originalCaptain = rmName;
-
-      const updated = prev.map((rm) => {
-        if (rm.rm_name.toLowerCase() === rmName.toLowerCase()) {
-          restoredRm = {
-            ...rm,
-            status: 'active',
-            deactivatedAt: null,
-            deactivationReason: null,
-            wasCaptain: false,
-          };
-          return restoredRm;
-        }
-
-        // If this captain's subordinates were temporarily moved under manager, restore them to this captain
-        if (wasCaptainFlag && rm.previousCaptain && rm.previousCaptain.toLowerCase() === rmName.toLowerCase()) {
-          return {
-            ...rm,
-            captain_name: originalCaptain,
-            previousCaptain: null,
-            tempSupervisedByManager: false,
-          };
-        }
-
-        return rm;
-      });
-
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
+    const updatedRms = rmDirectory.map((rm) => {
+      if (rm.rm_name.toLowerCase() === rmName.toLowerCase()) {
+        restoredRm = {
+          ...rm,
+          status: 'active',
+          deactivatedAt: null,
+          deactivationReason: null,
+          wasCaptain: false,
+        };
+        return restoredRm;
+      }
+      if (wasCaptainFlag && rm.previousCaptain && rm.previousCaptain.toLowerCase() === rmName.toLowerCase()) {
+        return {
+          ...rm,
+          captain_name: rmName,
+          previousCaptain: null,
+          tempSupervisedByManager: false,
+        };
+      }
+      return rm;
     });
+    setRmDirectory(updatedRms);
 
-    // Restore hierarchy tree
-    setHierarchy((prev) => {
-      const target = restoredRm || rmDirectory.find((r) => r.rm_name.toLowerCase() === rmName.toLowerCase());
-      if (!target) return prev;
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-      const m = target.manager_name || 'Arijit Nath';
-      const c = target.captain_name || 'Arshi Afreen Jamal';
-
+    let nextHierarchy = hierarchy;
+    if (target || restoredRm) {
+      const refTarget = restoredRm || target;
+      const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+      const m = refTarget.manager_name || 'Arijit Nath';
+      const c = refTarget.captain_name || 'Arshi Afreen Jamal';
       if (!tree[m]) tree[m] = {};
 
       if (wasCaptainFlag) {
-        // Find agents belonging to this restored captain
         const subAgents = rmDirectory
           .filter((r) => (r.previousCaptain || '').toLowerCase() === rmName.toLowerCase())
           .map((r) => r.rm_name);
-
-        // Remove interim pod key and direct pool entries
-        const intactPodKey = target?.team_name
-          ? `${target.team_name} (Interim: ${m})`
-          : `${target.rm_name} (Interim: ${m})`;
+        const intactPodKey = refTarget?.team_name
+          ? `${refTarget.team_name} (Interim: ${m})`
+          : `${refTarget.rm_name} (Interim: ${m})`;
         delete tree[m][intactPodKey];
-
         if (tree[m][m]) {
           tree[m][m] = tree[m][m].filter((ag) => !subAgents.includes(ag));
         }
-        tree[m][target.rm_name] = subAgents.length > 0 ? subAgents : [target.rm_name];
+        tree[m][refTarget.rm_name] = subAgents.length > 0 ? subAgents : [refTarget.rm_name];
       } else {
         if (!tree[m][c]) tree[m][c] = [];
-        if (!tree[m][c].some((a) => a.toLowerCase() === target.rm_name.toLowerCase())) {
-          tree[m][c].push(target.rm_name);
+        if (!tree[m][c].some((a) => a.toLowerCase() === refTarget.rm_name.toLowerCase())) {
+          tree[m][c].push(refTarget.rm_name);
         }
       }
+      nextHierarchy = { ...hierarchy, tree };
+      setHierarchy(nextHierarchy);
+    }
 
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
+    const nextOffboard = lastOffboardAction?.rmName?.toLowerCase() === rmName.toLowerCase() ? null : lastOffboardAction;
+    setLastOffboardAction(nextOffboard);
+
+    syncGovernanceSnapshot({
+      rmDirectory: updatedRms,
+      hierarchy: nextHierarchy,
+      lastOffboardAction: nextOffboard,
     });
-
-    // Clear last offboard action if matching
-    setLastOffboardAction((prev) => {
-      if (prev?.rmName?.toLowerCase() === rmName.toLowerCase()) {
-        try {
-          localStorage.removeItem('century_last_offboard_action');
-        } catch (e) {}
-        return null;
-      }
-      return prev;
-    });
-
     return restoredRm;
   };
 
-  // Reactivate RM (alias to revertOffboard for general restores)
-  const reactivateRm = (rmName) => {
-    return revertOffboard(rmName);
-  };
+  const reactivateRm = (rmName) => revertOffboard(rmName);
 
-  // Promote Employee to Pod Captain or Senior Manager & assign subordinate pod
   const promoteEmployee = (candidateName, targetRole = 'captain', assignedAgents = [], teamName = '') => {
     verifyWatermarkIntegrity();
+    const candidate = rmDirectory.find((r) => r.rm_name.toLowerCase() === candidateName.toLowerCase());
+    if (!candidate) return null;
+    const manager = candidate.manager_name || 'Arijit Nath';
+    const finalTeam = teamName || candidate.team_name || 'Unity-II';
+
     let promotedCandidate = null;
-
-    setRmDirectory((prev) => {
-      const candidate = prev.find((r) => r.rm_name.toLowerCase() === candidateName.toLowerCase());
-      if (!candidate) return prev;
-      const manager = candidate.manager_name || 'Arijit Nath';
-      const finalTeam = teamName || candidate.team_name || 'Unity-II';
-
-      const updated = prev.map((rm) => {
-        // The promoted candidate
-        if (rm.rm_name.toLowerCase() === candidateName.toLowerCase()) {
-          promotedCandidate = {
-            ...rm,
-            designation: targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain',
-            captain_name: targetRole === 'captain' ? candidateName : rm.captain_name,
-            team_name: finalTeam,
-            manager_name: targetRole === 'manager' ? candidateName : manager,
-            status: 'active',
-          };
-          return promotedCandidate;
-        }
-
-        // Subordinate agents assigned to the newly promoted captain
-        if (
-          targetRole === 'captain' &&
-          assignedAgents.some((a) => a.toLowerCase() === rm.rm_name.toLowerCase())
-        ) {
-          return {
-            ...rm,
-            captain_name: candidateName,
-            manager_name: manager,
-            team_name: finalTeam,
-            tempSupervisedByManager: false,
-            previousCaptain: null,
-          };
-        }
-
-        return rm;
-      });
-
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
+    const updatedRms = rmDirectory.map((rm) => {
+      if (rm.rm_name.toLowerCase() === candidateName.toLowerCase()) {
+        promotedCandidate = {
+          ...rm,
+          designation: targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain',
+          captain_name: targetRole === 'captain' ? candidateName : rm.captain_name,
+          team_name: finalTeam,
+          manager_name: targetRole === 'manager' ? candidateName : manager,
+          status: 'active',
+        };
+        return promotedCandidate;
+      }
+      if (targetRole === 'captain' && assignedAgents.some((a) => a.toLowerCase() === rm.rm_name.toLowerCase())) {
+        return {
+          ...rm,
+          captain_name: candidateName,
+          manager_name: manager,
+          team_name: finalTeam,
+          tempSupervisedByManager: false,
+          previousCaptain: null,
+        };
+      }
+      return rm;
     });
+    setRmDirectory(updatedRms);
 
-    // Update active hierarchy tree with new captain/manager branch
-    setHierarchy((prev) => {
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-      const candidate = rmDirectory.find((r) => r.rm_name.toLowerCase() === candidateName.toLowerCase());
-      const m = candidate?.manager_name || 'Arijit Nath';
-
-      if (targetRole === 'captain') {
-        if (!tree[m]) tree[m] = {};
-        tree[m][candidateName] = assignedAgents.length > 0 ? assignedAgents : [candidateName];
-
-        // Clean up assigned agents from manager's direct branch, interim keys, or other pods
-        for (const cap in tree[m]) {
-          if (cap !== candidateName) {
-            if (cap.includes('(Interim:') && cap.toLowerCase().includes((finalTeam || '').toLowerCase())) {
-              delete tree[m][cap];
-            } else {
-              tree[m][cap] = (tree[m][cap] || []).filter(
-                (ag) => !assignedAgents.includes(ag) && ag !== candidateName
-              );
-            }
+    const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+    if (targetRole === 'captain') {
+      if (!tree[manager]) tree[manager] = {};
+      tree[manager][candidateName] = assignedAgents.length > 0 ? assignedAgents : [candidateName];
+      for (const cap in tree[manager]) {
+        if (cap !== candidateName) {
+          if (cap.includes('(Interim:') && cap.toLowerCase().includes((finalTeam || '').toLowerCase())) {
+            delete tree[manager][cap];
+          } else {
+            tree[manager][cap] = (tree[manager][cap] || []).filter(
+              (ag) => !assignedAgents.includes(ag) && ag !== candidateName
+            );
           }
         }
-      } else if (targetRole === 'manager') {
-        if (!tree[candidateName]) tree[candidateName] = {};
       }
+    } else if (targetRole === 'manager') {
+      if (!tree[candidateName]) tree[candidateName] = {};
+    }
+    const nextHierarchy = { ...hierarchy, tree };
+    setHierarchy(nextHierarchy);
 
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
-    });
-
+    syncGovernanceSnapshot({ rmDirectory: updatedRms, hierarchy: nextHierarchy });
     return promotedCandidate;
   };
 
-  // Persistent registry of dynamic custom teams created by administrators
-  const [customTeams, setCustomTeams] = useState(() => {
-    try {
-      const saved = localStorage.getItem('century_custom_teams_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) {}
-    return [];
-  });
-
-  // Dynamically add a new Team / Pod, designate its Pod Captain, and assign members
   const addNewTeam = ({
     teamName,
     seniorManager = 'Arijit Nath',
@@ -1773,115 +1524,75 @@ export function DataProvider({ children }) {
   }) => {
     verifyWatermarkIntegrity();
     const cleanTeam = (teamName || '').trim();
-    if (!cleanTeam) {
-      throw new Error('Team / Pod name cannot be empty.');
-    }
+    if (!cleanTeam) throw new Error('Team / Pod name cannot be empty.');
 
-    // 1. Persist to customTeams
-    setCustomTeams((prev) => {
-      if (prev.some((t) => t.toLowerCase() === cleanTeam.toLowerCase())) return prev;
-      const updated = [...prev, cleanTeam];
-      try {
-        localStorage.setItem('century_custom_teams_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+    const nextCustomTeams = customTeams.some((t) => t.toLowerCase() === cleanTeam.toLowerCase())
+      ? customTeams
+      : [...customTeams, cleanTeam];
+    setCustomTeams(nextCustomTeams);
 
     const cleanCaptain = (captainName || '').trim();
-
-    // 2. Update RM directory with Captain and Initial Members
-    setRmDirectory((prev) => {
-      let updated = [...prev];
-
-      // If captain provided:
-      if (cleanCaptain) {
-        const existingCaptIndex = updated.findIndex(
-          (r) => r.rm_name.toLowerCase() === cleanCaptain.toLowerCase()
-        );
-
-        if (existingCaptIndex >= 0 && !isNewCaptain) {
-          // Promote / Reassign existing RM as Captain of this team
-          updated[existingCaptIndex] = {
-            ...updated[existingCaptIndex],
-            team_name: cleanTeam,
-            captain_name: cleanCaptain,
-            manager_name: seniorManager,
-            designation: 'Pod Captain',
-            status: 'active',
-          };
-        } else {
-          // Register brand new Pod Captain
-          const newCaptainRecord = {
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            rm_name: cleanCaptain,
-            team_name: cleanTeam,
-            captain_name: cleanCaptain,
-            manager_name: seniorManager,
-            dialer_id: captainDetails?.dialerId || cleanCaptain.replace(/\s+/g, '_'),
-            mobile_number: captainDetails?.mobileNumber || '',
-            designation: 'Pod Captain',
-            status: 'active',
-          };
-          updated.push(newCaptainRecord);
-        }
-      }
-
-      // Assign initial members to this team
-      if (Array.isArray(initialMembers) && initialMembers.length > 0) {
-        updated = updated.map((rm) => {
-          if (initialMembers.some((m) => m.toLowerCase() === rm.rm_name.toLowerCase())) {
-            return {
-              ...rm,
-              team_name: cleanTeam,
-              captain_name: cleanCaptain || seniorManager,
-              manager_name: seniorManager,
-              status: 'active',
-            };
-          }
-          return rm;
+    let updatedRms = [...rmDirectory];
+    if (cleanCaptain) {
+      const idx = updatedRms.findIndex((r) => r.rm_name.toLowerCase() === cleanCaptain.toLowerCase());
+      if (idx >= 0 && !isNewCaptain) {
+        updatedRms[idx] = {
+          ...updatedRms[idx],
+          team_name: cleanTeam,
+          captain_name: cleanCaptain,
+          manager_name: seniorManager,
+          designation: 'Pod Captain',
+          status: 'active',
+        };
+      } else {
+        updatedRms.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          rm_name: cleanCaptain,
+          team_name: cleanTeam,
+          captain_name: cleanCaptain,
+          manager_name: seniorManager,
+          dialer_id: captainDetails?.dialerId || cleanCaptain.replace(/\s+/g, '_'),
+          mobile_number: captainDetails?.mobileNumber || '',
+          designation: 'Pod Captain',
+          status: 'active',
         });
       }
+    }
+    if (Array.isArray(initialMembers) && initialMembers.length > 0) {
+      updatedRms = updatedRms.map((rm) =>
+        initialMembers.some((m) => m.toLowerCase() === rm.rm_name.toLowerCase())
+          ? { ...rm, team_name: cleanTeam, captain_name: cleanCaptain || seniorManager, manager_name: seniorManager, status: 'active' }
+          : rm
+      );
+    }
+    setRmDirectory(updatedRms);
 
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-
-    // 3. Update Hierarchy Tree
-    setHierarchy((prev) => {
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-      if (!tree[seniorManager]) tree[seniorManager] = {};
-
-      const podCaptainKey = cleanCaptain || `${cleanTeam} (Interim)`;
-
-      // Clean up assigned members and captain from other pods in the tree
-      const memberList = Array.isArray(initialMembers) ? initialMembers : [];
-      for (const m in tree) {
-        for (const c in tree[m]) {
-          if (m === seniorManager && c === podCaptainKey) continue;
-          tree[m][c] = (tree[m][c] || []).filter(
-            (ag) => !memberList.includes(ag) && ag.toLowerCase() !== cleanCaptain.toLowerCase()
-          );
-        }
+    const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+    if (!tree[seniorManager]) tree[seniorManager] = {};
+    const podCaptainKey = cleanCaptain || `${cleanTeam} (Interim)`;
+    const memberList = Array.isArray(initialMembers) ? initialMembers : [];
+    for (const m in tree) {
+      for (const c in tree[m]) {
+        if (m === seniorManager && c === podCaptainKey) continue;
+        tree[m][c] = (tree[m][c] || []).filter(
+          (ag) => !memberList.includes(ag) && ag.toLowerCase() !== cleanCaptain.toLowerCase()
+        );
       }
+    }
+    const existingPodMembers = tree[seniorManager][podCaptainKey] || [];
+    const combinedMembers = [...new Set([...existingPodMembers, ...memberList])];
+    tree[seniorManager][podCaptainKey] = combinedMembers.length > 0 ? combinedMembers : cleanCaptain ? [cleanCaptain] : [];
+    const nextHierarchy = { ...hierarchy, tree };
+    setHierarchy(nextHierarchy);
 
-      const existingPodMembers = tree[seniorManager][podCaptainKey] || [];
-      const combinedMembers = [...new Set([...existingPodMembers, ...memberList])];
-      tree[seniorManager][podCaptainKey] =
-        combinedMembers.length > 0 ? combinedMembers : cleanCaptain ? [cleanCaptain] : [];
-
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
+    syncGovernanceSnapshot({
+      customTeams: nextCustomTeams,
+      rmDirectory: updatedRms,
+      hierarchy: nextHierarchy,
     });
-
     return { teamName: cleanTeam, captainName: cleanCaptain, seniorManager };
   };
 
-  // Add a new or existing Relationship Manager to a specific team
   const addNewMemberToTeam = ({
     rmName,
     teamName,
@@ -1894,284 +1605,285 @@ export function DataProvider({ children }) {
     verifyWatermarkIntegrity();
     const cleanName = (rmName || '').trim();
     const cleanTeam = (teamName || '').trim();
-    if (!cleanName || !cleanTeam) {
-      throw new Error('Member name and Team name are required.');
-    }
-
+    if (!cleanName || !cleanTeam) throw new Error('Member name and Team name are required.');
     const finalCaptain = captainName || 'Direct Supervision';
 
-    setRmDirectory((prev) => {
-      let updated = [...prev];
-      const existingIndex = updated.findIndex(
-        (r) => r.rm_name.toLowerCase() === cleanName.toLowerCase()
-      );
+    const updatedRms = [...rmDirectory];
+    const existingIndex = updatedRms.findIndex((r) => r.rm_name.toLowerCase() === cleanName.toLowerCase());
+    if (existingIndex >= 0) {
+      updatedRms[existingIndex] = {
+        ...updatedRms[existingIndex],
+        team_name: cleanTeam,
+        captain_name: finalCaptain,
+        manager_name: managerName,
+        designation: designation || updatedRms[existingIndex].designation || 'Relationship Manager',
+        dialer_id: dialerId || updatedRms[existingIndex].dialer_id || cleanName.replace(/\s+/g, '_'),
+        mobile_number: mobileNumber || updatedRms[existingIndex].mobile_number || '',
+        status: 'active',
+      };
+    } else {
+      updatedRms.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        rm_name: cleanName,
+        team_name: cleanTeam,
+        captain_name: finalCaptain,
+        manager_name: managerName,
+        dialer_id: dialerId || cleanName.replace(/\s+/g, '_'),
+        mobile_number: mobileNumber || '',
+        designation: designation || 'Relationship Manager',
+        status: 'active',
+      });
+    }
+    setRmDirectory(updatedRms);
 
-      if (existingIndex >= 0) {
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          team_name: cleanTeam,
-          captain_name: finalCaptain,
-          manager_name: managerName,
-          designation: designation || updated[existingIndex].designation || 'Relationship Manager',
-          dialer_id: dialerId || updated[existingIndex].dialer_id || cleanName.replace(/\s+/g, '_'),
-          mobile_number: mobileNumber || updated[existingIndex].mobile_number || '',
-          status: 'active',
-        };
-      } else {
-        const newRm = {
-          id: Date.now() + Math.floor(Math.random() * 1000),
-          rm_name: cleanName,
-          team_name: cleanTeam,
-          captain_name: finalCaptain,
-          manager_name: managerName,
-          dialer_id: dialerId || cleanName.replace(/\s+/g, '_'),
-          mobile_number: mobileNumber || '',
-          designation: designation || 'Relationship Manager',
-          status: 'active',
-        };
-        updated.push(newRm);
+    const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+    if (!tree[managerName]) tree[managerName] = {};
+    if (!tree[managerName][finalCaptain]) tree[managerName][finalCaptain] = [];
+    for (const m in tree) {
+      for (const c in tree[m]) {
+        tree[m][c] = (tree[m][c] || []).filter((ag) => ag.toLowerCase() !== cleanName.toLowerCase());
       }
+    }
+    if (!tree[managerName][finalCaptain].includes(cleanName)) {
+      tree[managerName][finalCaptain].push(cleanName);
+    }
+    const nextHierarchy = { ...hierarchy, tree };
+    setHierarchy(nextHierarchy);
 
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-
-    // Update Hierarchy Tree
-    setHierarchy((prev) => {
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-      if (!tree[managerName]) tree[managerName] = {};
-      if (!tree[managerName][finalCaptain]) tree[managerName][finalCaptain] = [];
-
-      // Remove from any other pod
-      for (const m in tree) {
-        for (const c in tree[m]) {
-          tree[m][c] = (tree[m][c] || []).filter((ag) => ag.toLowerCase() !== cleanName.toLowerCase());
-        }
-      }
-
-      if (!tree[managerName][finalCaptain].includes(cleanName)) {
-        tree[managerName][finalCaptain].push(cleanName);
-      }
-
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
-    });
-
+    syncGovernanceSnapshot({ rmDirectory: updatedRms, hierarchy: nextHierarchy });
     return { rmName: cleanName, teamName: cleanTeam, captainName: finalCaptain };
   };
 
-  // Remove / Dissolve a Team / Pod (Zero Database Impact: members reassigned or soft-deactivated)
   const removeTeam = ({
     teamName,
     reassignToTeam = 'Unity-II',
-    action = 'reassign', // 'reassign' | 'deactivate'
+    action = 'reassign',
     targetCaptain = '',
     targetManager = '',
   }) => {
     verifyWatermarkIntegrity();
     const cleanTeam = (teamName || '').trim();
-    if (!cleanTeam) {
-      throw new Error('Team name to remove is required.');
-    }
+    if (!cleanTeam) throw new Error('Team name to remove is required.');
 
-    // 1. Remove from customTeams
-    setCustomTeams((prev) => {
-      const updated = prev.filter((t) => t.toLowerCase() !== cleanTeam.toLowerCase());
-      try {
-        localStorage.setItem('century_custom_teams_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
+    const nextCustomTeams = customTeams.filter((t) => t.toLowerCase() !== cleanTeam.toLowerCase());
+    setCustomTeams(nextCustomTeams);
 
-    // Also track removed teams so canonical or custom pods are filtered out
-    try {
-      const savedArchived = localStorage.getItem('century_removed_teams_v2');
-      const parsedArchived = savedArchived ? JSON.parse(savedArchived) : [];
-      if (!parsedArchived.some((t) => t.toLowerCase() === cleanTeam.toLowerCase())) {
-        parsedArchived.push(cleanTeam);
-        localStorage.setItem('century_removed_teams_v2', JSON.stringify(parsedArchived));
-      }
-    } catch (e) {}
+    const nextRemovedTeams = removedTeams.some((t) => t.toLowerCase() === cleanTeam.toLowerCase())
+      ? removedTeams
+      : [...removedTeams, cleanTeam];
+    setRemovedTeams(nextRemovedTeams);
 
-    // Find affected members in this team
     const affectedMembers = rmDirectory.filter(
       (r) => (r.team_name || '').toLowerCase() === cleanTeam.toLowerCase()
     );
-
-    // 2. Handle affected members in rmDirectory
-    setRmDirectory((prev) => {
-      const updated = prev.map((rm) => {
-        if ((rm.team_name || '').toLowerCase() === cleanTeam.toLowerCase()) {
-          if (action === 'deactivate') {
-            return {
-              ...rm,
-              status: 'inactive',
-              deactivatedAt: new Date().toISOString(),
-              deactivationReason: `Pod Dissolution - Team "${cleanTeam}" removed`,
-            };
-          } else {
-            // Reassign to target team
-            return {
-              ...rm,
-              team_name: reassignToTeam,
-              captain_name: targetCaptain || 'Direct Supervision',
-              manager_name: targetManager || 'Arijit Nath',
-              status: 'active',
-              tempSupervisedByManager: false,
-            };
-          }
+    const updatedRms = rmDirectory.map((rm) => {
+      if ((rm.team_name || '').toLowerCase() === cleanTeam.toLowerCase()) {
+        if (action === 'deactivate') {
+          return {
+            ...rm,
+            status: 'inactive',
+            deactivatedAt: new Date().toISOString(),
+            deactivationReason: `Pod Dissolution - Team "${cleanTeam}" removed`,
+          };
         }
-        return rm;
-      });
-
-      try {
-        localStorage.setItem('century_rm_directory_v2', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
+        return {
+          ...rm,
+          team_name: reassignToTeam,
+          captain_name: targetCaptain || 'Direct Supervision',
+          manager_name: targetManager || 'Arijit Nath',
+          status: 'active',
+          tempSupervisedByManager: false,
+        };
+      }
+      return rm;
     });
+    setRmDirectory(updatedRms);
 
-    // 3. Update Hierarchy Tree
-    setHierarchy((prev) => {
-      const tree = JSON.parse(JSON.stringify(prev.tree || {}));
-      const affectedNames = affectedMembers.map((m) => m.rm_name.toLowerCase());
-
-      for (const m in tree) {
-        for (const c in tree[m]) {
-          // If captain key contains team name or is captain of removed team
-          if (c.toLowerCase().includes(cleanTeam.toLowerCase())) {
-            delete tree[m][c];
-          } else {
-            if (action === 'deactivate') {
-              tree[m][c] = (tree[m][c] || []).filter(
-                (ag) => !affectedNames.includes(ag.toLowerCase())
-              );
-            }
-          }
+    const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
+    const affectedNames = affectedMembers.map((m) => m.rm_name.toLowerCase());
+    for (const m in tree) {
+      for (const c in tree[m]) {
+        if (c.toLowerCase().includes(cleanTeam.toLowerCase())) {
+          delete tree[m][c];
+        } else if (action === 'deactivate') {
+          tree[m][c] = (tree[m][c] || []).filter((ag) => !affectedNames.includes(ag.toLowerCase()));
         }
       }
+    }
+    if (action === 'reassign' && reassignToTeam) {
+      const mgr = targetManager || 'Arijit Nath';
+      const cap = targetCaptain || 'Direct Supervision';
+      if (!tree[mgr]) tree[mgr] = {};
+      if (!tree[mgr][cap]) tree[mgr][cap] = [];
+      tree[mgr][cap] = [...new Set([...tree[mgr][cap], ...affectedMembers.map((m) => m.rm_name)])];
+    }
+    const nextHierarchy = { ...hierarchy, tree };
+    setHierarchy(nextHierarchy);
 
-      // If reassigning, append members to target pod
-      if (action === 'reassign' && reassignToTeam) {
-        const mgr = targetManager || 'Arijit Nath';
-        const cap = targetCaptain || 'Direct Supervision';
-        if (!tree[mgr]) tree[mgr] = {};
-        if (!tree[mgr][cap]) tree[mgr][cap] = [];
-        const newMemberNames = affectedMembers.map((m) => m.rm_name);
-        tree[mgr][cap] = [...new Set([...tree[mgr][cap], ...newMemberNames])];
-      }
-
-      const newH = { ...prev, tree };
-      try {
-        localStorage.setItem('century_hierarchy_tree_v2', JSON.stringify(newH));
-      } catch (e) {}
-      return newH;
+    syncGovernanceSnapshot({
+      customTeams: nextCustomTeams,
+      removedTeams: nextRemovedTeams,
+      rmDirectory: updatedRms,
+      hierarchy: nextHierarchy,
     });
-
     return { teamName: cleanTeam, memberCount: affectedMembers.length, action, reassignToTeam };
   };
 
-  // Global Scope Filter for Consolidated View
-  const [scopeFilter, setScopeFilter] = useState({
-    manager: 'all',
-    captain: 'all',
-    stream: 'all',
-  });
-
-  // Synchronize supervisory scope bindings whenever currentUser changes or mounts
-  useEffect(() => {
-    if (!currentUser) return;
-    const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
-    const effectiveCap = currentUser.captainKey || (currentUser.role === ROLES.CAPTAIN ? (currentUser.teamName || currentUser.name) : null);
-    if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
-      setSelectedManager(effectiveMgr);
-      setScopeFilter((prev) => ({ ...prev, manager: effectiveMgr, captain: 'all' }));
-    } else if (currentUser.role === ROLES.CAPTAIN) {
-      setSelectedManager(effectiveMgr || 'all');
-      setSelectedCaptain(effectiveCap);
-      setScopeFilter((prev) => ({
-        ...prev,
-        manager: effectiveMgr || 'all',
-        captain: effectiveCap,
-      }));
-    }
-  }, [currentUser]);
-
-  // Auth operations
-  const login = (user) => {
+  // 11. Server-Backed Authentication & Cloud User CRUD
+  const loginWithCredentials = async (email, password) => {
     verifyWatermarkIntegrity();
-    setCurrentUser(user);
-    if (user?.email === 'kushal.centuryply@gmail.com') {
-      setDevDeviceAuthorized(true);
-      setIsDevDevice(true);
+    const res = await secureFetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || data.message || 'Authentication failed.');
     }
-    try {
-      localStorage.setItem('century_joy_auth_user_v2', JSON.stringify(user));
-    } catch (e) {}
-    const effectiveMgr = user.managerKey || (user.role === ROLES.MANAGER ? user.name : null);
-    const effectiveCap = user.captainKey || (user.role === ROLES.CAPTAIN ? (user.teamName || user.name) : null);
-    if (user.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
-      setSelectedManager(effectiveMgr);
-      setScopeFilter((prev) => ({ ...prev, manager: effectiveMgr, captain: 'all' }));
-    } else if (user.role === ROLES.CAPTAIN) {
-      setSelectedManager(effectiveMgr || 'all');
-      setSelectedCaptain(effectiveCap);
-      setScopeFilter((prev) => ({
-        ...prev,
-        manager: effectiveMgr || 'all',
-        captain: effectiveCap,
-      }));
-    } else {
-      setSelectedManager('all');
-      setSelectedCaptain('all');
-      setScopeFilter({ manager: 'all', captain: 'all', stream: 'all' });
+
+    if (data.publicModulesConfig) {
+      savePublicModulesConfig(data.publicModulesConfig);
+      setPublicModulesConfig(data.publicModulesConfig);
     }
-    const permitted = getPermittedModules(user);
-    if (!permitted.includes(activeModule)) {
-      setActiveModule(permitted[0]);
-      try {
-        localStorage.setItem('century_active_module_v2', permitted[0]);
-      } catch (e) {}
+
+    if (data.requiresPasswordChange) {
+      return {
+        requiresPasswordChange: true,
+        challengeToken: data.challengeToken,
+        user: data.user,
+      };
     }
+
+    bindUserScopeState(data.user, data.publicModulesConfig);
+    await syncCloudState({ force: true, userOverride: data.user });
     resetFilters();
+    return { requiresPasswordChange: false, user: data.user };
   };
 
-  const logout = () => {
-    setCurrentUser(null);
+  const completePasswordChangeWithServer = async ({ challengeToken, newPassword }) => {
+    verifyWatermarkIntegrity();
+    const res = await secureFetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'complete_password_change', challengeToken, newPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || data.message || 'Password update failed.');
+    }
+
+    bindUserScopeState(data.user, data.publicModulesConfig);
+    await syncCloudState({ force: true, userOverride: data.user });
+    resetFilters();
+    return data.user;
+  };
+
+  // Backward-compatible wrapper when a caller passes pre-authenticated user
+  const login = async (user) => {
+    bindUserScopeState(user, publicModulesConfig);
+    await syncCloudState({ force: true, userOverride: user }).catch(() => {});
+  };
+
+  const logout = async () => {
     try {
-      localStorage.removeItem('century_joy_auth_user_v2');
-    } catch (e) {}
+      await secureFetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {}
+    await clearCloudCache();
+    cloudVersionsRef.current = { tickets: 0, telephony: 0, qaOps: 0, governance: 0 };
+    cacheSnapshotRef.current = { tickets: [], telephony: [], qaOps: {}, governance: {} };
+    setCurrentUser(null);
+    setTickets([]);
+    setTelephony([]);
+    setQaAudits([]);
+    setDialerCalls([]);
+    setUploadHistory([]);
+    setRmDirectory([]);
+    setHierarchy(DEFAULT_EMPTY_HIERARCHY);
     setSelectedManager('all');
     setSelectedCaptain('all');
     setScopeFilter({ manager: 'all', captain: 'all', stream: 'all' });
-    const isDev = isDevDeviceAuthorized() && !isPreviewPublicMode();
-    setActiveModule(isDev ? 'consolidated' : 'l2');
+    setActiveModule('l2');
     resetFilters();
   };
 
-  const refreshUsers = () => {
-    setUsers(getAllUsers());
+  const refreshUsers = async () => {
+    if (currentUser) {
+      await syncCloudState({ force: true });
+    }
   };
 
-  const handleUpdateUserPassword = (email, newPassword) => {
-    const updated = updateUserPassword(email, newPassword);
-    setUsers(getAllUsers());
-    if (currentUser && (currentUser.email || '').toLowerCase() === (email || '').toLowerCase()) {
-      setCurrentUser(prev => ({ ...prev, ...updated }));
+  const createUser = async (userData) => {
+    const res = await mutateCloud({ action: 'user_create', user: userData });
+    if (Array.isArray(res.users)) {
+      setUsers(res.users);
+      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      persistCacheSnapshot();
     }
-    return updated;
+    return res.user;
+  };
+
+  const updateUser = async (email, updates) => {
+    const res = await mutateCloud({ action: 'user_update', email, updates });
+    if (Array.isArray(res.users)) {
+      setUsers(res.users);
+      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      persistCacheSnapshot();
+    }
+    if (currentUser && (currentUser.email || '').toLowerCase() === (email || '').toLowerCase() && res.user) {
+      setCurrentUser((prev) => ({ ...prev, ...res.user }));
+    }
+    return res.user;
+  };
+
+  const deleteUser = async (email) => {
+    const res = await mutateCloud({ action: 'user_delete', email });
+    if (Array.isArray(res.users)) {
+      setUsers(res.users);
+      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      persistCacheSnapshot();
+    }
+    return true;
+  };
+
+  const toggleUserStatus = async (email) => {
+    const res = await mutateCloud({ action: 'user_toggle_status', email });
+    if (Array.isArray(res.users)) {
+      setUsers(res.users);
+      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      persistCacheSnapshot();
+    }
+    return true;
+  };
+
+  const handleUpdateUserPassword = async (email, newPassword) => {
+    const isSelf = currentUser && (currentUser.email || '').toLowerCase() === (email || '').toLowerCase();
+    if (isSelf) {
+      return await completePasswordChangeWithServer({ newPassword });
+    }
+    return await updateUser(email, { initialPassword: newPassword });
   };
 
   const value = {
     currentUser,
     users,
+    authBootstrapping,
+    cloudSyncing,
+    cloudError,
+    syncCloudState,
+    loginWithCredentials,
+    completePasswordChangeWithServer,
     login,
     logout,
     refreshUsers,
+    createUser,
+    updateUser,
+    deleteUser,
+    toggleUserStatus,
     updateUserPassword: handleUpdateUserPassword,
     activeModule,
     switchModule,

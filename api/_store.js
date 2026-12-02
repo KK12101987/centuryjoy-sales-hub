@@ -1,0 +1,595 @@
+// api/_store.js
+// Private Cloud Persistence Engine (Vercel Blob + Optimistic ETag Concurrency + Gzip)
+// Zero plaintext secrets; strict server-side RBAC data scoping before serialization.
+
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import zlib from 'zlib';
+import { createRequire } from 'module';
+import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { hashPassword } from './_security.js';
+
+const require = createRequire(import.meta.url);
+
+export const BLOB_PATHS = {
+  manifest: 'state/manifest.json',
+  tickets: 'state/l2_tickets.json.gz',
+  telephony: 'state/telephony.json.gz',
+  qaOps: 'state/qa_ops.json.gz',
+  governance: 'state/governance.json.gz'
+};
+
+const MAX_CLIENT_GZ_BASE64_LEN = 4 * 1024 * 1024;
+const MAX_DECOMPRESSED_BYTES = 16 * 1024 * 1024;
+const LOCAL_STORE_DIR = path.join(process.cwd(), '.local_cloud_store');
+
+function loadSeedJson(fileName) {
+  const fullPath = path.join(process.cwd(), 'src', 'data', fileName);
+  try {
+    return require(fullPath);
+  } catch {
+    return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+  }
+}
+
+function isVercelBlobConfigured() {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || (process.env.VERCEL_OIDC_TOKEN && process.env.BLOB_STORE_ID));
+}
+
+function assertStorageAvailable() {
+  if (isVercelBlobConfigured()) return true;
+  if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
+    throw new Error('Cloud storage configuration missing in production environment.');
+  }
+  return false;
+}
+
+async function streamToBuffer(readableStream) {
+  const reader = readableStream.getReader();
+  const chunks = [];
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
+// ============================================================================
+// LOW-LEVEL BLOB / LOCAL DEV TRANSPORT
+// ============================================================================
+
+async function readRawObject(pathname) {
+  const useCloud = assertStorageAvailable();
+
+  if (useCloud) {
+    const result = await get(pathname, { access: 'private', useCache: false });
+    if (!result || result.statusCode !== 200) return null;
+    const rawBuf = await streamToBuffer(result.stream);
+    const jsonText = pathname.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8');
+    return { data: JSON.parse(jsonText), etag: result.blob.etag };
+  }
+
+  // Offline localhost dev fallback (gitignored)
+  const localPath = path.join(LOCAL_STORE_DIR, pathname.replace(/\//g, '__'));
+  if (!fs.existsSync(localPath)) return null;
+  const rawBuf = fs.readFileSync(localPath);
+  const etag = crypto.createHash('sha1').update(rawBuf).digest('hex');
+  const jsonText = pathname.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8');
+  return { data: JSON.parse(jsonText), etag };
+}
+
+async function writeRawObject(pathname, payload, expectedEtag = null) {
+  const useCloud = assertStorageAvailable();
+  const jsonBuf = Buffer.from(JSON.stringify(payload), 'utf8');
+  const bodyBuf = pathname.endsWith('.gz') ? zlib.gzipSync(jsonBuf, { level: 6 }) : jsonBuf;
+  const contentType = pathname.endsWith('.gz') ? 'application/gzip' : 'application/json';
+
+  if (useCloud) {
+    const putOpts = {
+      access: 'private',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType,
+      cacheControlMaxAge: 0
+    };
+    if (expectedEtag) {
+      putOpts.ifMatch = expectedEtag;
+    }
+    const res = await put(pathname, bodyBuf, putOpts);
+    return { etag: res.etag };
+  }
+
+  // Offline localhost dev fallback
+  fs.mkdirSync(LOCAL_STORE_DIR, { recursive: true });
+  const localPath = path.join(LOCAL_STORE_DIR, pathname.replace(/\//g, '__'));
+  if (expectedEtag && fs.existsSync(localPath)) {
+    const curEtag = crypto.createHash('sha1').update(fs.readFileSync(localPath)).digest('hex');
+    if (curEtag !== expectedEtag) {
+      throw new BlobPreconditionFailedError();
+    }
+  }
+  fs.writeFileSync(localPath, bodyBuf);
+  return { etag: crypto.createHash('sha1').update(bodyBuf).digest('hex') };
+}
+
+// ============================================================================
+// AUTHORITATIVE COLD-BOOT SEEDS (WITH SCRYPT-HASHED CREDENTIALS)
+// ============================================================================
+
+const INITIAL_NON_DEFAULT_HASHES = {
+  'kushal.centuryply@gmail.com': {
+    salt: '7fb84b872958104ef67af87c0f747293',
+    hash: 'a99c28933bf3edf04dfb1d405fd2ee03cd51834768e18ebaba648eab7ec0297695a4e23c91e3e26ec62ec3e45b248eac008c7322def843796b5d36b39195e007'
+  },
+  'tanmoykar.centuryply@gmail.com': {
+    salt: 'dcf50f30d63a59371a7729cac37ab77d',
+    hash: '60f4726e07e7b087b7c481de5bfcdb40d387304b0c08ac0a1454e51dd863d8a36a584da49120bd7d21166ea9fe753a75ffad6ec455e818b9aeab6ff60e928bb3'
+  },
+  'nabonita.roy@centuryply.com': {
+    salt: 'a832ac6062be480cbf82cbcf9c868923',
+    hash: '996696578df8b1a027ccb7e772abe0add3ba32ad26c63e4089f80bbfac1a72df64bdfeaeb77cc9c9fae62d0217da6ce9238dabf2b0a27000e1ca70bb4b8e3aa3'
+  },
+  'arindam.centuryply@gmail.com': {
+    salt: '3be2a358388ecb75d7f3ef39a6cc1701',
+    hash: '2b288e29d5903552d10cd1e27b759644248f23ef8a9b4dfaaa78227244ce7bad7657ce36e76b55917af4429e8c8bf6b5a671203afebd8f7c2d92b42df3de3ba7'
+  },
+  'sayanbanik.centuryply@gmail.com': {
+    salt: '2d68cdfb2ad37cfeb1d8020cc188b210',
+    hash: 'a949a82a8e1c1b6602fbdd547d5c12233df5a5864a940355c6a7ebbf924f6d91a931fc6b767f5fbe561b5676bc618ba86d5d58016e936a2709c630a4ed41f231'
+  },
+  'arnabcenturyply2024@gmail.com': {
+    salt: 'fa61046711b916538a62b48827a87a79',
+    hash: 'baa8f1e70be9af101ddcac92545ecf6084726218f5f8de1a5a7a1425f4bd1ccc13f46a9055a668f610e8688b3e4a59f11cb53f477839aad4ad58a097a28cad3c'
+  },
+  'admin@centuryply.com': {
+    salt: '129cd2850f11b03293973998fc82ceee',
+    hash: 'ee8274e60b1527d2137eb043afb65222df75073484b5cb41b3940830c3724094a653879a58319f9c8a44f1b33e29356520e7e2bb2ad0b6713c3ced29a867df6e'
+  }
+};
+
+function createSeedUsers() {
+  const profiles = [
+    { name: 'Kushal Kar', email: 'kushal.centuryply@gmail.com', role: 'admin', managerKey: 'all', designation: 'Developer & Super Admin (Full Access)', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, isProtected: true, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Tanmoy Kar', email: 'tanmoykar.centuryply@gmail.com', role: 'admin', managerKey: 'all', designation: 'Senior Manager (Financial Operations & L2 Approvals)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: true, isProtected: false, createdAt: '2026-11-20T00:00:00.000Z' },
+    { name: 'Niladri Bhadra', email: 'niladri.bhadra@centuryply.com', role: 'manager', managerKey: 'Niladri Bhadra', designation: 'Senior Manager', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Surajit Laha', email: 'surajit.laha@centuryply.com', role: 'manager', managerKey: 'Surajit Laha', designation: 'Senior Manager', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Arijit Nath', email: 'arijit.nath@centuryply.com', role: 'manager', managerKey: 'Arijit Nath', designation: 'Senior Manager', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Amit Singal', email: 'amit.singal@centuryply.com', role: 'manager', managerKey: 'Amit Singal', designation: 'Senior Manager (Field Operations)', isPhysicalOnly: true, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Arshi Afreen Jamal', email: 'arshi.afreen@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Arshi Afreen Jamal', teamName: 'Unity-II', designation: 'Pod Captain (Unity-II / Vibrant)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Mousumi Chakraborty', email: 'mousumi.c@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Mousumi Chakraborty', teamName: 'Unity-I', designation: 'Pod Captain (Unity-I)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Nasima Banu', email: 'nasima.banu@centuryply.com', role: 'captain', managerKey: 'Surajit Laha', captainKey: 'Nasima Banu', teamName: 'Catlyst-II', designation: 'Pod Captain (Catlyst-II)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Pallabi Chura', email: 'pallabi.chura@centuryply.com', role: 'captain', managerKey: 'Surajit Laha', captainKey: 'Pallabi Chura', teamName: 'Catlyst-I', designation: 'Pod Captain (Catlyst-I)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Ranjana Mohajan', email: 'ranjana.m@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Ranjana Mohajan', teamName: 'SoarZone-II', designation: 'Pod Captain (Dynamic Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Shiuli Bhattacharjee', email: 'shiuli.b@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Shiuli Bhattacharjee', teamName: 'SoarZone-I', designation: 'Pod Captain (Apex Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Silpa Palchina', email: 'silpa.palchina@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Silpa Palchina', teamName: 'Zenith Pod', designation: 'Pod Captain (Zenith Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Nabonita Roy', email: 'nabonita.roy@centuryply.com', role: 'admin', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend Team Lead', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, permittedModules: ['productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Sayan Banik', email: 'sayanbanik.centuryply@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Arnab Chakladaar', email: 'arnabcenturyply2024@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Executive Leadership', email: 'admin@centuryply.com', role: 'admin', managerKey: 'all', designation: 'Executive Director (All Teams)', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' }
+  ];
+
+  return profiles.map((p) => {
+    const emailLower = p.email.toLowerCase();
+    const isMgrOrCap = p.role === 'manager' || p.role === 'captain';
+    const precomputed = INITIAL_NON_DEFAULT_HASHES[emailLower];
+    const cred = precomputed || hashPassword('123456');
+    return {
+      ...p,
+      status: 'active',
+      mustChangePassword: isMgrOrCap,
+      passwordChanged: !isMgrOrCap,
+      passwordSalt: cred.salt,
+      passwordHash: cred.hash
+    };
+  });
+}
+
+function createSeedTickets() {
+  const initialTickets = loadSeedJson('initialData.json');
+  const novemberTickets = loadSeedJson('novemberData.json');
+  return [
+    ...initialTickets.map((t, idx) => ({ ...t, _uid: `oct-${idx}-${t.ticketNo}` })),
+    ...novemberTickets.map((t, idx) => ({ ...t, _uid: `nov-${idx}-${t.ticketNo}` }))
+  ];
+}
+
+function createSeedQaOps() {
+  const rawQaAudits = loadSeedJson('seedQaAudits.json');
+  const rawDialerCalls = loadSeedJson('seedDialerData.json');
+  const novemberTickets = loadSeedJson('novemberData.json');
+
+  return {
+    qaAudits: rawQaAudits,
+    dialerCalls: rawDialerCalls,
+    uploadHistory: [
+      {
+        id: 'UP-20261202-01',
+        domain: 'l2',
+        systemName: 'L2 Financial Approvals & Payouts',
+        fileName: "L2 Approved_Nov'26.xlsx",
+        uploaderName: 'Kushal Kar',
+        uploaderRole: 'Developer & Super Admin',
+        timestamp: '2026-12-02 11:35:00',
+        recordsCount: novemberTickets.length,
+        recordsUnit: 'tickets',
+        mode: 'replace',
+        status: 'SUCCESS'
+      },
+      {
+        id: 'UP-20261129-03',
+        domain: 'dialer',
+        systemName: 'RM Dialer CDR Audio Stream',
+        fileName: 'Dialer_CDR_Export_Batch11.xlsx',
+        uploaderName: 'Kushal Kar',
+        uploaderRole: 'Developer & Super Admin',
+        timestamp: '2026-11-29 11:45:18',
+        recordsCount: rawDialerCalls.length,
+        recordsUnit: 'calls',
+        mode: 'CDR Stream',
+        status: 'SUCCESS'
+      },
+      {
+        id: 'UP-20261129-02',
+        domain: 'qa',
+        systemName: 'QA Evaluations (7 QC Tools)',
+        fileName: 'QA_Calibrated_Scorecards_Nov2026.xlsx',
+        uploaderName: 'Arindam Mitra',
+        uploaderRole: 'Senior Quality Assurance Auditor',
+        timestamp: '2026-11-29 11:15:40',
+        recordsCount: rawQaAudits.length,
+        recordsUnit: 'audits',
+        mode: 'Scorecard Append',
+        status: 'SUCCESS'
+      },
+      {
+        id: 'UP-20261129-01',
+        domain: 'telephony',
+        systemName: 'RM Outbound Telephony Calling',
+        fileName: 'Agent_Performance_Report_29Nov.xlsx',
+        uploaderName: 'Nasima Banu',
+        uploaderRole: 'RM Operations Lead & Captain',
+        timestamp: '2026-11-29 09:30:24',
+        recordsCount: 2198,
+        recordsUnit: 'dials',
+        mode: 'Multi-Month Append',
+        status: 'SUCCESS'
+      },
+      {
+        id: 'UP-20261128-02',
+        domain: 'governance',
+        systemName: 'User Accounts & Scope Governance',
+        fileName: 'Roster_Governance_Matrix_2026.json',
+        uploaderName: 'Kushal Kar',
+        uploaderRole: 'Developer & Super Admin',
+        timestamp: '2026-11-28 20:10:00',
+        recordsCount: 18,
+        recordsUnit: 'users',
+        mode: 'Cryptographic Keystore',
+        status: 'SUCCESS'
+      }
+    ],
+    teamEmailChains: {
+      'Unity-II': { to: ['arshi.jamal@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'Unity-I': { to: ['mousumi.chakraborty@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'Catlyst-II': { to: ['nasima.banu@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'Catlyst-I': { to: ['pallabi.chura@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'SoarZone-II': { to: ['ranjana.mohajan@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'SoarZone-I': { to: ['shiuli.bhattacharjee@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'Zenith Pod': { to: ['silpa.palchina@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
+    },
+    mailChainHistory: [],
+    coachingLogs: []
+  };
+}
+
+function createSeedGovernance() {
+  const hierarchy = JSON.parse(JSON.stringify(loadSeedJson('hierarchy.json')));
+  const rmDirectory = JSON.parse(JSON.stringify(loadSeedJson('rmDirectory.json')));
+
+  // Normalize initial Unity-I failover & Ronika/Ishani Unity-II placement once at seed
+  if (hierarchy?.tree?.['Arijit Nath']) {
+    const arshi = hierarchy.tree['Arijit Nath']['Arshi Afreen Jamal'] || [];
+    if (!arshi.some((n) => n.toLowerCase() === 'ronika banerjee')) arshi.push('Ronika Banerjee');
+    if (!arshi.some((n) => n.toLowerCase() === 'ishani dey')) arshi.push('Ishani Dey');
+    if (hierarchy.tree['Arijit Nath']['Silpa Palchina']) {
+      hierarchy.tree['Arijit Nath']['Silpa Palchina'] = hierarchy.tree['Arijit Nath']['Silpa Palchina'].filter(
+        (n) => n.toLowerCase() !== 'ronika banerjee'
+      );
+    }
+    hierarchy.tree['Arijit Nath']['Arshi Afreen Jamal'] = arshi;
+    if (hierarchy.tree['Arijit Nath']['Mousumi Chakraborty']) {
+      delete hierarchy.tree['Arijit Nath']['Mousumi Chakraborty'];
+    }
+    const hasUnityInterim = Object.keys(hierarchy.tree['Arijit Nath']).some((k) => k.includes('Unity-I'));
+    if (!hasUnityInterim) {
+      hierarchy.tree['Arijit Nath']['Unity-I (Interim: Arijit Nath)'] = [
+        'Aparna Biswas', 'Chandrima Bhattacharya', 'Naga Sindhuja', 'Rajrupa Dey',
+        'Sk Shamsher Ali', 'Somashree Saha', 'Srabani Chakraborti', 'SWASITKA KOLLA'
+      ];
+    }
+    if (!hierarchy.tree['Arijit Nath']['Silpa Palchina']) {
+      hierarchy.tree['Arijit Nath']['Silpa Palchina'] = ['Silpa Palchina'];
+    }
+  }
+
+  return {
+    users: createSeedUsers(),
+    hierarchy,
+    rmDirectory,
+    customTeams: [],
+    removedTeams: [],
+    lastOffboardAction: null,
+    publicModulesConfig: {
+      consolidated: false,
+      divisions: false,
+      l2: true,
+      productivity: false,
+      qa: false
+    }
+  };
+}
+
+function getSeedDataForDomain(domainKey) {
+  switch (domainKey) {
+    case 'tickets':
+      return createSeedTickets();
+    case 'telephony':
+      return loadSeedJson('seedTelephony.json');
+    case 'qaOps':
+      return createSeedQaOps();
+    case 'governance':
+      return createSeedGovernance();
+    default:
+      throw new Error(`Unknown domain key: ${domainKey}`);
+  }
+}
+
+// ============================================================================
+// DOMAIN READ / UPDATE / MANIFEST MANAGEMENT
+// ============================================================================
+
+async function readOrInitManifest() {
+  const existing = await readRawObject(BLOB_PATHS.manifest);
+  if (existing && existing.data && existing.data.versions) {
+    return existing;
+  }
+  const initialManifest = {
+    schemaVersion: 1,
+    versions: {
+      tickets: 'v1-seed',
+      telephony: 'v1-seed',
+      qaOps: 'v1-seed',
+      governance: 'v1-seed'
+    },
+    updatedAt: new Date().toISOString()
+  };
+  const { etag } = await writeRawObject(BLOB_PATHS.manifest, initialManifest);
+  return { data: initialManifest, etag };
+}
+
+async function bumpManifestVersion(domainKey) {
+  const newVer = `v-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const cur = await readOrInitManifest();
+    const nextManifest = {
+      ...cur.data,
+      versions: {
+        ...cur.data.versions,
+        [domainKey]: newVer
+      },
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      await writeRawObject(BLOB_PATHS.manifest, nextManifest, cur.etag);
+      return nextManifest;
+    } catch (err) {
+      if (err instanceof BlobPreconditionFailedError || err?.status === 412) {
+        await new Promise((r) => setTimeout(r, 40 + Math.random() * 80));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('Manifest concurrency conflict.');
+}
+
+export async function getManifest() {
+  const { data } = await readOrInitManifest();
+  return data;
+}
+
+export async function readDomain(domainKey) {
+  const pathname = BLOB_PATHS[domainKey];
+  if (!pathname) throw new Error(`Invalid domain key: ${domainKey}`);
+
+  const existing = await readRawObject(pathname);
+  if (existing) {
+    return existing;
+  }
+
+  // Auto-seed domain on cold boot
+  const seedPayload = getSeedDataForDomain(domainKey);
+  const { etag } = await writeRawObject(pathname, seedPayload);
+  await readOrInitManifest();
+  return { data: seedPayload, etag };
+}
+
+export async function updateDomain(domainKey, mutatorFn) {
+  const pathname = BLOB_PATHS[domainKey];
+  if (!pathname) throw new Error(`Invalid domain key: ${domainKey}`);
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const current = await readDomain(domainKey);
+    const nextData = await mutatorFn(current.data);
+    try {
+      const { etag } = await writeRawObject(pathname, nextData, current.etag);
+      const manifest = await bumpManifestVersion(domainKey);
+      return { data: nextData, etag, manifest };
+    } catch (err) {
+      if (err instanceof BlobPreconditionFailedError || err?.status === 412) {
+        await new Promise((r) => setTimeout(r, 45 + Math.random() * 90));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error(`Concurrent update failed on domain "${domainKey}". Please retry.`);
+}
+
+// ============================================================================
+// SAFE PAYLOAD DECOMPRESSION & SANITIZATION HELPERS
+// ============================================================================
+
+export function decompressGzipJson(gzBase64) {
+  if (!gzBase64 || typeof gzBase64 !== 'string') {
+    throw new Error('Missing compressed payload.');
+  }
+  if (gzBase64.length > MAX_CLIENT_GZ_BASE64_LEN) {
+    throw new Error('Compressed upload exceeds maximum allowed batch threshold.');
+  }
+  const cleanB64 = gzBase64.replace(/^data:[^;]+;base64,/, '');
+  const compressedBuf = Buffer.from(cleanB64, 'base64');
+  const decompressed = zlib.gunzipSync(compressedBuf, { maxOutputLength: MAX_DECOMPRESSED_BYTES });
+  return JSON.parse(decompressed.toString('utf8'));
+}
+
+export function sanitizeUserForClient(user) {
+  if (!user) return null;
+  const { passwordHash, passwordSalt, initialPassword, recoveryPin, ...safe } = user;
+  const isDefaultPin = Boolean(safe.mustChangePassword && !safe.passwordChanged);
+  return {
+    ...safe,
+    mustChangePassword: Boolean(safe.mustChangePassword),
+    passwordChanged: Boolean(safe.passwordChanged),
+    hasCustomPassword: !isDefaultPin
+  };
+}
+
+// ============================================================================
+// SERVER-SIDE RBAC SCOPING (Prevents cross-division leakage in Network Tab)
+// ============================================================================
+
+export function scopeBootstrapForUser(sessionUser, domainBlobs) {
+  const role = sessionUser?.role || 'viewer';
+  const effectiveMgr = sessionUser?.managerKey || (role === 'manager' ? sessionUser?.name : null);
+  const effectiveCap = sessionUser?.captainKey || (role === 'captain' ? (sessionUser?.teamName || sessionUser?.name) : null);
+
+  const filterByRole = {
+    tickets: (list) => {
+      if (!Array.isArray(list)) return [];
+      if (role === 'admin' || role === 'viewer') return list;
+      if (role === 'auditor') return []; // QA auditors do not access L2 financial tickets
+      if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+        return list.filter((t) => t.manager === effectiveMgr);
+      }
+      if (role === 'captain') {
+        return list.filter((t) => {
+          const cMatch = effectiveCap && t.captain?.toLowerCase() === effectiveCap.toLowerCase();
+          const nMatch = sessionUser?.name && t.captain?.toLowerCase() === sessionUser.name.toLowerCase();
+          const tMatch = sessionUser?.teamName && (
+            t.teamDisplay?.toLowerCase() === sessionUser.teamName.toLowerCase() ||
+            t.captain?.toLowerCase().includes(sessionUser.teamName.toLowerCase())
+          );
+          return cMatch || nMatch || tMatch;
+        });
+      }
+      return [];
+    },
+    telephony: (list) => {
+      if (!Array.isArray(list)) return [];
+      if (role === 'admin' || sessionUser?.managerKey === 'all') return list;
+      if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+        return list.filter((r) => r.m === effectiveMgr);
+      }
+      if (role === 'captain') {
+        return list.filter((r) => {
+          const cMatch = effectiveCap && r.c?.toLowerCase() === effectiveCap.toLowerCase();
+          const nMatch = sessionUser?.name && r.c?.toLowerCase() === sessionUser.name.toLowerCase();
+          const tMatch = sessionUser?.teamName && r.c?.toLowerCase().includes(sessionUser.teamName.toLowerCase());
+          return cMatch || nMatch || tMatch;
+        });
+      }
+      return list;
+    },
+    qaAudits: (list) => {
+      if (!Array.isArray(list)) return [];
+      if (role === 'auditor' && sessionUser?.qaScope === 'self') {
+        const uName = (sessionUser.name || '').toLowerCase().trim();
+        const uEmail = (sessionUser.email || '').toLowerCase().trim();
+        return list.filter((a) => {
+          const aud = (a.auditor_name || '').toLowerCase().trim();
+          return aud === uName || aud === uEmail;
+        });
+      }
+      if (role === 'admin' || sessionUser?.managerKey === 'all') {
+        return list;
+      }
+      if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+        return list.filter((a) => a.manager_name === effectiveMgr);
+      }
+      if (role === 'captain') {
+        return list.filter((a) => {
+          const cMatch = effectiveCap && a.captain_name?.toLowerCase() === effectiveCap.toLowerCase();
+          const nMatch = sessionUser?.name && a.captain_name?.toLowerCase() === sessionUser.name.toLowerCase();
+          const tMatch = sessionUser?.teamName && a.team_name?.toLowerCase() === sessionUser.teamName.toLowerCase();
+          return cMatch || nMatch || tMatch;
+        });
+      }
+      return list;
+    },
+    dialerCalls: (list, rmDirectory) => {
+      if (!Array.isArray(list)) return [];
+      if (role === 'admin' || sessionUser?.managerKey === 'all') return list;
+      if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+        const supervised = new Set(
+          (rmDirectory || [])
+            .filter((rm) => rm.manager_name === effectiveMgr)
+            .flatMap((rm) => [(rm.rm_name || '').toLowerCase(), (rm.dialer_id || '').toLowerCase()])
+            .filter(Boolean)
+        );
+        return list.filter((c) => supervised.has((c.agent_id || '').toLowerCase()) || supervised.has((c.rm_name || '').toLowerCase()));
+      }
+      if (role === 'captain') {
+        const supervised = new Set(
+          (rmDirectory || [])
+            .filter((rm) =>
+              (effectiveCap && rm.captain_name?.toLowerCase() === effectiveCap.toLowerCase()) ||
+              (sessionUser?.name && rm.captain_name?.toLowerCase() === sessionUser.name.toLowerCase()) ||
+              (sessionUser?.teamName && rm.team_name?.toLowerCase() === sessionUser.teamName.toLowerCase())
+            )
+            .flatMap((rm) => [(rm.rm_name || '').toLowerCase(), (rm.dialer_id || '').toLowerCase()])
+            .filter(Boolean)
+        );
+        return list.filter((c) => supervised.has((c.agent_id || '').toLowerCase()) || supervised.has((c.rm_name || '').toLowerCase()));
+      }
+      return list;
+    }
+  };
+
+  const out = {};
+  if (domainBlobs.tickets !== undefined) {
+    out.tickets = filterByRole.tickets(domainBlobs.tickets);
+  }
+  if (domainBlobs.telephony !== undefined) {
+    out.telephony = filterByRole.telephony(domainBlobs.telephony);
+  }
+  if (domainBlobs.qaOps !== undefined) {
+    const rmDir = domainBlobs.governance?.rmDirectory || [];
+    out.qaOps = {
+      ...domainBlobs.qaOps,
+      qaAudits: filterByRole.qaAudits(domainBlobs.qaOps.qaAudits),
+      dialerCalls: filterByRole.dialerCalls(domainBlobs.qaOps.dialerCalls, rmDir)
+    };
+  }
+  if (domainBlobs.governance !== undefined) {
+    const rawGov = domainBlobs.governance;
+    out.governance = {
+      ...rawGov,
+      users: role === 'admin' ? (rawGov.users || []).map(sanitizeUserForClient) : []
+    };
+  }
+  return out;
+}

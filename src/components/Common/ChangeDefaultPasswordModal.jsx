@@ -15,13 +15,13 @@ export default function ChangeDefaultPasswordModal() {
   const isManagerOrCaptain = 
     currentUser && (currentUser.role === ROLES.MANAGER || currentUser.role === ROLES.CAPTAIN);
 
-  const shouldPrompt = 
-    isManagerOrCaptain && 
-    (currentUser.mustChangePassword || currentUser.initialPassword === '123456' || !currentUser.passwordChanged);
+  const shouldPrompt =
+    isManagerOrCaptain &&
+    (currentUser.mustChangePassword || !currentUser.passwordChanged);
 
   if (!shouldPrompt) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -45,7 +45,7 @@ export default function ChangeDefaultPasswordModal() {
 
     setLoading(true);
     try {
-      updateUserPassword(currentUser.email, p1);
+      await updateUserPassword(currentUser.email, p1);
     } catch (err) {
       setError(err.message || 'Failed to update password.');
       setLoading(false);
