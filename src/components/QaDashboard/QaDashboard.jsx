@@ -129,6 +129,17 @@ export default function QaDashboard() {
   const [selectedAuditTarget, setSelectedAuditTarget] = useState(null);
   const [editingDuration, setEditingDuration] = useState({});
   const [dialerSearch, setDialerSearch] = useState('');
+  const [dialerProcessFilter, setDialerProcessFilter] = useState('all');
+
+  const availableDialerProcesses = useMemo(() => {
+    const base = scopedDialerCalls || dialerCalls || [];
+    const set = new Set();
+    base.forEach((c) => {
+      const proc = String(c.process || 'CenturyJoy').trim();
+      if (proc) set.add(proc);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [scopedDialerCalls, dialerCalls]);
 
   // Duration Helper
   const getDurationSeconds = (dur) => {
@@ -143,15 +154,19 @@ export default function QaDashboard() {
   const activeDialerCalls = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
     return base.filter((c) => {
+      if (dialerProcessFilter !== 'all' && String(c.process || 'CenturyJoy').trim() !== dialerProcessFilter) {
+        return false;
+      }
       if (!dialerSearch) return true;
       const q = dialerSearch.toLowerCase();
       return (
         (c.phone_no || '').toLowerCase().includes(q) ||
         (c.agent_id || '').toLowerCase().includes(q) ||
+        (c.process || '').toLowerCase().includes(q) ||
         (c.status || '').toLowerCase().includes(q)
       );
     });
-  }, [scopedDialerCalls, dialerCalls, dialerSearch]);
+  }, [scopedDialerCalls, dialerCalls, dialerSearch, dialerProcessFilter]);
 
   const standardCalls = useMemo(() => {
     return activeDialerCalls.filter(c => getDurationSeconds(c.duration) >= 120 && !String(c.status).includes('Disposed'));
@@ -612,7 +627,19 @@ export default function QaDashboard() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={dialerProcessFilter}
+                onChange={(e) => setDialerProcessFilter(e.target.value)}
+                aria-label="Filter pending calls by process"
+                className="px-3 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand-500"
+              >
+                <option value="all">All Processes ({availableDialerProcesses.length})</option>
+                {availableDialerProcesses.map((proc) => (
+                  <option key={proc} value={proc}>{proc}</option>
+                ))}
+              </select>
+
               <div className="relative min-w-[200px]">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                 <input

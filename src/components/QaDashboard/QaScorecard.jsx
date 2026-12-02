@@ -18,136 +18,149 @@ import {
 } from 'lucide-react';
 
 export const PARAMETERS = [
-  { 
-    id: "introduction", 
-    label: "Introduction", 
-    max: 5, 
+  {
+    id: "introduction",
+    label: "Introduction",
+    max: 4,
+    medium: 2,
+    subWeights: [1, 1, 1, 1],
+    subParameters: [
+      "Proper opening of the call with a professional greeting.",
+      "Self-introduction and introduction of the company, wherever relevant.",
+      "Refer to personal notes and previous interaction/meeting history before starting the conversation.",
+      "Adapt the introduction for participating AIDs, where a detailed introduction may not be required."
+    ]
+  },
+  {
+    id: "project_registration",
+    label: "Project Registration",
+    max: 7,
+    medium: 3.5,
+    subWeights: [2, 5],
+    subParameters: [
+      "Probe for ongoing and upcoming project-If Yes",
+      "Mandate - Project Name, Owner name, address of the project with area and pincode, estimated project size"
+    ]
+  },
+  {
+    id: "requirement_understanding",
+    label: "Product Pitching-AID Requirement Understanding",
+    max: 5,
     medium: 2.5,
+    subWeights: [5],
     subParameters: [
-      "Proper opening of the call with greeting.",
-      "Self Introduction",
-      "Company Introduction",
-      "Refer personal notes if any",
-      "For participating AID - Self Introduction & Company Induction not very important.",
-      "Check the previous interaction from meeting info before starting the conversation."
+      "Identifying project requirements, assessing application areas, understanding project stage and timelines."
     ]
   },
-  { 
-    id: "project_registration", 
-    label: "Project Registration", 
-    max: 15, 
-    medium: 7.5,
-    subParameters: [
-      "Ongoing & Upcoming project.",
-      "Creating proper Project Name along with the location",
-      "Project registration should be prior to invoice date if any sale has happened."
-    ]
-  },
-  { 
-    id: "pricing_requirement", 
-    label: "Product & Pricing requirement", 
-    max: 10, 
+  {
+    id: "product_knowledge",
+    label: "Product Knowledge & Expertise",
+    max: 10,
     medium: 5,
+    subWeights: [10],
     subParameters: [
-      "Probe for the material requirement.",
-      "Pricing requirement if any.",
-      "Dealer Assistant - So that the purchase happens through Century Dealer.",
-      "Convince the AID to purchase through 2.0"
+      "Knowledge of product specifications, product features and benefits and technical understanding, knowledge of product applications."
     ]
   },
-  { 
-    id: "product_feedback", 
-    label: "Product FeedBack", 
-    max: 3, 
-    medium: 1.5,
+  {
+    id: "product_fitment",
+    label: "Product Fitment & Recommendation",
+    max: 10,
+    medium: 5,
+    subWeights: [10],
     subParameters: [
-      "Enquired whether s/he had used century product in his/her current project.",
-      "If Yes - Feedback & product used",
-      "If No - Reason",
-      "Compliance if any - Needs to be mentioned in remarks - and create the ticket."
+      "Suggesting premium product ranges and identifying opportunities for incremental business"
     ]
   },
-  { 
-    id: "upsell", 
-    label: "Cross & Upsell of product", 
-    max: 20, 
-    medium: 10,
+  {
+    id: "manufacturing_excellence",
+    label: "Manufacturing Excellence",
+    max: 10,
+    medium: 5,
+    subWeights: [10],
     subParameters: [
-      "Probe and upsell the product - Focus on premium products.",
-      "Probe and cross sell the product - Focus on premium product"
+      "Communicating manufacturing processes, highlighting quality control measures, explaining technology and innovation and showcasing manufacturing standards and capabilities."
     ]
   },
-  { 
-    id: "marketing_benefit", 
-    label: "Marketing Benefit", 
-    max: 20, 
-    medium: 10,
+  {
+    id: "value_based_selling",
+    label: "Value-Based Selling",
+    max: 5,
+    medium: 2.5,
+    subWeights: [5],
+    subParameters: [
+      "Communicating long-term benefits, selling on quality rather than price alone"
+    ]
+  },
+  {
+    id: "marketing_benefit",
+    label: "Marketing Benefit",
+    max: 15,
+    medium: 7.5,
+    subWeights: [5, 5, 5],
     subParameters: [
       "TCW",
       "Upgrading the AID Club Membership and informing about the key benefits.",
-      "Inform updated benefits Century is providing for Laminates, NV-Natural Veneer"
+      "Inform updated benefits Century Providing for Laminates (If eligible) and NV (Natural Veneer)."
     ]
   },
-  { 
-    id: "call_closure", 
-    label: "Call Closure", 
-    max: 2, 
-    medium: 1,
-    subParameters: [
-      "Thanking Giving",
-      "Wishing"
-    ]
-  },
-  { 
-    id: "softskill", 
-    label: "Softskill", 
-    max: 5, 
-    medium: 2.5,
-    subParameters: [
-      "Voice Modulation",
-      "Rate of speech",
-      "Energy in call",
-      "Active Listening",
-      "Pronunciation",
-      "Professionalism",
-      "Using proper hold verbiage in case needs to gather the information.",
-      "In case no response received from AID need to provide proper verbiage before disconnecting the call."
-    ]
-  },
-  { 
-    id: "redemption", 
-    label: "Redemption", 
-    max: 5, 
-    medium: 2.5, 
-    fatal: true,
+  {
+    id: "redemption",
+    label: "Redemption",
+    max: 10,
+    medium: 5,
+    subWeights: [2, 2, 2, 2, 2],
     subParameters: [
       "Informed about Joy Gratitude points.",
       "Joy Gratitude points redemption process if eligible",
       "WhatsApp Bot interaction",
       "If the scheme - Kind - New Acquisition - Convince the AID to use Century Product.",
-      "If he is in FTS scheme - RM needs to take a callback"
+      "If he is in FTS scheme - RM needs to take a call back"
     ]
   },
-  { 
-    id: "gtm_adherence", 
-    label: "GTM Adherence", 
-    max: 5, 
-    medium: 2.5, 
+  {
+    id: "call_closure",
+    label: "Call Closure",
+    max: 2,
+    medium: 1,
+    subWeights: [2],
+    subParameters: [
+      "Proper closing of the call found"
+    ]
+  },
+  {
+    id: "gtm_adherence",
+    label: "GTM Adherence",
+    max: 10,
+    medium: 5,
     fatal: true,
+    subWeights: [5, 5],
     subParameters: [
       "Any incorrect information, wrong commitment, Rude/Unprofessional behaviour will lead to Fatal",
       "Incomplete information."
     ]
   },
-  { 
-    id: "crm_update", 
-    label: "CRM Update", 
-    max: 10, 
-    medium: 5, 
+  {
+    id: "crm_update",
+    label: "CRM Update",
+    max: 10,
+    medium: 5,
     fatal: true,
+    subWeights: [5, 5],
     subParameters: [
       "Proper meeting info update",
       "Incorrect / no meeting info update will be marked as fatal"
+    ]
+  },
+  {
+    id: "softskill",
+    label: "Soft Skill",
+    max: 2,
+    medium: 1,
+    fatal: true,
+    subWeights: [2],
+    subParameters: [
+      "Professionalism - Any unprofessionalism behaviour found on call. Call would be marked as fatal"
     ]
   },
 ];
@@ -239,18 +252,21 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     if (auditTarget.isHistorical || auditTarget.overall_score !== undefined) {
       const pMap = auditTarget.parameters || {};
       const cap = (v, max) => (v === "NA" ? "NA" : Math.min(max, Math.max(0, Number(v) || 0)));
+      const ratio = (auditTarget.is_fatal ? 0 : (Number(auditTarget.overall_score) || 80)) / 100;
       const initialScores = {
-        introduction: cap(auditTarget.introduction ?? pMap.greeting ?? 4, 5),
-        project_registration: cap(auditTarget.project_registration ?? pMap.project_reg ?? 12, 15),
-        pricing_requirement: cap(auditTarget.pricing_requirement ?? pMap.need_discovery ?? 8, 10),
-        product_feedback: cap(auditTarget.product_feedback ?? 2.5, 3),
-        upsell: cap(auditTarget.upsell ?? pMap.upsell ?? 16, 20),
-        marketing_benefit: cap(auditTarget.marketing_benefit ?? pMap.marketing_benefit ?? 16, 20),
-        call_closure: cap(auditTarget.call_closure ?? pMap.call_closure ?? 2, 2),
-        softskill: cap(auditTarget.softskill ?? pMap.softskills ?? 4.5, 5),
-        redemption: auditTarget.redemption ?? (auditTarget.is_fatal ? 0 : 5),
-        gtm_adherence: auditTarget.gtm_adherence ?? (auditTarget.is_fatal ? 0 : 5),
+        introduction: cap(auditTarget.introduction ?? pMap.greeting ?? Math.round(4 * ratio * 10) / 10, 4),
+        project_registration: cap(auditTarget.project_registration ?? pMap.project_reg ?? Math.round(7 * ratio * 10) / 10, 7),
+        requirement_understanding: cap(auditTarget.requirement_understanding ?? auditTarget.pricing_requirement ?? pMap.need_discovery ?? Math.round(5 * ratio * 10) / 10, 5),
+        product_knowledge: cap(auditTarget.product_knowledge ?? Math.round(10 * ratio * 10) / 10, 10),
+        product_fitment: cap(auditTarget.product_fitment ?? auditTarget.upsell ?? pMap.upsell ?? Math.round(10 * ratio * 10) / 10, 10),
+        manufacturing_excellence: cap(auditTarget.manufacturing_excellence ?? Math.round(10 * ratio * 10) / 10, 10),
+        value_based_selling: cap(auditTarget.value_based_selling ?? Math.round(5 * ratio * 10) / 10, 5),
+        marketing_benefit: cap(auditTarget.marketing_benefit ?? pMap.marketing_benefit ?? Math.round(15 * ratio * 10) / 10, 15),
+        redemption: cap(auditTarget.redemption ?? Math.round(10 * ratio * 10) / 10, 10),
+        call_closure: cap(auditTarget.call_closure ?? pMap.call_closure ?? Math.round(2 * ratio * 10) / 10, 2),
+        gtm_adherence: auditTarget.gtm_adherence ?? (auditTarget.is_fatal ? 0 : 10),
         crm_update: auditTarget.crm_update ?? (auditTarget.is_fatal ? 0 : 10),
+        softskill: auditTarget.softskill ?? (auditTarget.is_fatal ? 0 : 2),
       };
       setScores(initialScores);
     } else {
@@ -426,26 +442,32 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     setPointerMissed(missedList.join("; "));
   };
 
-  // Calculate Proportional Score for a Parameter
+  // Calculate Proportional Score for a Parameter (supports explicit per-subParameter weights)
   const calculateParamScore = (paramId, states = pointerStates) => {
     const param = PARAMETERS.find((p) => p.id === paramId);
     if (!param) return;
 
     const subs = param.subParameters;
-    let passCount = 0;
+    const weights = Array.isArray(param.subWeights) && param.subWeights.length === subs.length
+      ? param.subWeights
+      : subs.map(() => param.max / Math.max(1, subs.length));
+
+    let passWeight = 0;
+    let applicableWeight = 0;
     let missedCount = 0;
-    let naCount = 0;
+    let applicableCount = 0;
 
     subs.forEach((_, idx) => {
       const s = states[`${paramId}_${idx}`] || "pass";
-      if (s === "pass") passCount++;
+      const w = weights[idx] || 0;
+      if (s === "na") return;
+      applicableCount++;
+      applicableWeight += w;
+      if (s === "pass") passWeight += w;
       else if (s === "missed") missedCount++;
-      else if (s === "na") naCount++;
     });
 
-    const applicableCount = subs.length - naCount;
-
-    if (applicableCount === 0) {
+    if (applicableCount === 0 || applicableWeight === 0) {
       handleScoreChange(paramId, "NA");
       return;
     }
@@ -457,7 +479,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
         handleScoreChange(paramId, param.max);
       }
     } else {
-      const propScore = Math.round((passCount / applicableCount) * param.max * 10) / 10;
+      const propScore = Math.round((passWeight / applicableWeight) * param.max * 10) / 10;
       handleScoreChange(paramId, propScore);
     }
   };
@@ -1469,10 +1491,18 @@ Confidential • Century Joy Quality Assurance Division`;
                     {p.subParameters.map((sub, idx) => {
                       const key = `${p.id}_${idx}`;
                       const state = pointerStates[key] || "pass";
+                      const subWt = p.subWeights?.[idx];
 
                       return (
                         <div key={idx} className="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-100 dark:border-slate-800 text-[11px] space-y-1.5">
-                          <p className="text-slate-700 dark:text-slate-300 leading-snug">{idx + 1}. {sub}</p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-slate-700 dark:text-slate-300 leading-snug">{idx + 1}. {sub}</p>
+                            {subWt !== undefined && (
+                              <span className="shrink-0 px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono font-bold text-[10px]">
+                                {subWt} Pt{subWt === 1 ? '' : 's'}
+                              </span>
+                            )}
+                          </div>
                           <div className="flex justify-end space-x-1">
                             <button
                               type="button"
