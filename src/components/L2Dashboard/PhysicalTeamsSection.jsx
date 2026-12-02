@@ -9,13 +9,16 @@ function formatINR(val) {
 }
 
 export default function PhysicalTeamsSection() {
-  const { scopedTickets, selectedCaptain, setSelectedCaptain, currentUser } = useData();
+  const { filteredTickets, selectedCaptain, setSelectedCaptain, currentUser, hierarchy } = useData();
   const [expandedTeam, setExpandedTeam] = useState(null);
 
   const physicalTeams = React.useMemo(() => {
-    const managers = currentUser?.role === 'manager'
-      ? [currentUser.managerKey]
+    const seedManagers = Object.keys(hierarchy || {}).length > 0
+      ? Object.keys(hierarchy)
       : ['Niladri Bhadra', 'Surajit Laha', 'Arijit Nath', 'Amit Singal'];
+    const managers = currentUser?.role === 'manager' && currentUser?.managerKey
+      ? [currentUser.managerKey]
+      : seedManagers;
 
     const map = {};
 
@@ -33,11 +36,24 @@ export default function PhysicalTeamsSection() {
       };
     }
 
-    for (const t of scopedTickets) {
+    for (const t of filteredTickets) {
       if (!t.isPhysical) continue; // Only Physical Teams
 
-      const m = t.manager;
-      if (!map[m]) continue;
+      const m = t.manager || 'Unassigned';
+      if (!map[m]) {
+        if (currentUser?.role === 'manager') continue;
+        map[m] = {
+          name: `${m} - Physical Team`,
+          manager: m,
+          count: 0,
+          amount: 0,
+          auditableAmount: 0,
+          auditableCount: 0,
+          nonAuditableAmount: 0,
+          nonAuditableCount: 0,
+          rms: {}
+        };
+      }
 
       map[m].count += 1;
       map[m].amount += t.finalTotalAmount || 0;
@@ -92,16 +108,18 @@ export default function PhysicalTeamsSection() {
           audShare,
           nonAudShare,
           rmList,
-          monogram: pt.manager.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+          monogram: String(pt.manager || 'UN').split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toUpperCase()
         };
       })
       .sort((a, b) => b.amount - a.amount);
-  }, [scopedTickets, currentUser]);
+  }, [filteredTickets, currentUser, hierarchy]);
 
   const toggleExpand = (teamName, e) => {
     e.stopPropagation();
     setExpandedTeam(expandedTeam === teamName ? null : teamName);
   };
+
+  if (physicalTeams.length === 0) return null;
 
   return (
     <div className="bg-white dark:bg-[#0f172a] border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm">

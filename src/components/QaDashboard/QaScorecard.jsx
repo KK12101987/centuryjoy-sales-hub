@@ -158,6 +158,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     addQaAudit, 
     currentUser: contextUser, 
     customTeams, 
+    removedTeams,
     updateDialerCall,
     teamEmailChains,
     updateTeamEmailChain,
@@ -194,80 +195,71 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
   // Prepopulate if incoming auditTarget provided (Dialer call OR Historical Audit)
   useEffect(() => {
-    if (auditTarget) {
-      if (auditTarget.phone_no || auditTarget.mobile_number) {
-        setMobileNumber(auditTarget.phone_no || auditTarget.mobile_number);
-      } else if (auditTarget.isHistorical) {
-        setMobileNumber("N/A (Historical Call)");
-      }
-
-      if (auditTarget.duration || auditTarget.call_duration) {
-        setCallDuration(auditTarget.duration || auditTarget.call_duration);
-      } else if (auditTarget.isHistorical) {
-        setCallDuration("04:30");
-      }
-
-      const resolvedRmName = auditTarget.rm_name || auditTarget.agent_id || "";
-      if (resolvedRmName) {
-        setRmName(resolvedRmName);
-      }
-
-      // Auto-resolve team / franchise from auditTarget or matching RM in directory
-      const matchedRm = (rmDirectory || []).find(
-        (r) => (r.rm_name || "").toLowerCase() === resolvedRmName.toLowerCase() ||
-               (r.dialer_id && (r.dialer_id || "").toLowerCase() === (auditTarget.agent_id || "").toLowerCase())
-      );
-      const resolvedTeam = auditTarget.team_name || auditTarget.franchise || matchedRm?.team_name || "";
-      if (resolvedTeam) {
-        setFranchise(resolvedTeam);
-      }
-
-      if (auditTarget.call_date) {
-        setCallDate(String(auditTarget.call_date).slice(0, 10));
-      } else if (auditTarget.audit_date) {
-        setCallDate(String(auditTarget.audit_date).slice(0, 10));
-      }
-
-      // If viewing a historical audit, preserve its original audit_date.
-      // If auditing an incoming dialer call, default to current date while allowing future/custom dates.
-      if (auditTarget.isHistorical && auditTarget.audit_date) {
-        setAuditDate(String(auditTarget.audit_date).slice(0, 10));
-      } else if (!auditDate) {
-        setAuditDate(new Date().toISOString().split("T")[0]);
-      }
-
-      if (auditTarget.auditor_name) {
-        setAuditorName(auditTarget.auditor_name);
-      }
-
-      if (auditTarget.observation || auditTarget.feedback) {
-        setObservation(auditTarget.observation || auditTarget.feedback || "");
-      }
-
-      if (auditTarget.pointer_missed) {
-        setPointerMissed(auditTarget.pointer_missed);
-      }
-
-      // Populate scorecard parameters if historical audit
-      if (auditTarget.isHistorical || auditTarget.overall_score !== undefined) {
-        const pMap = auditTarget.parameters || {};
-        const initialScores = {
-          introduction: auditTarget.introduction ?? (pMap.greeting ?? 4),
-          project_registration: auditTarget.project_registration ?? (pMap.project_reg ?? 12),
-          pricing_requirement: auditTarget.pricing_requirement ?? (pMap.need_discovery ?? 8),
-          product_feedback: auditTarget.product_feedback ?? 2.5,
-          upsell: auditTarget.upsell ?? (pMap.upsell ?? 16),
-          marketing_benefit: auditTarget.marketing_benefit ?? (pMap.marketing_benefit ?? 16),
-          call_closure: auditTarget.call_closure ?? (pMap.call_closure ?? 2),
-          softskill: auditTarget.softskill ?? (pMap.softskills ?? 4.5),
-          redemption: auditTarget.redemption ?? (auditTarget.is_fatal ? 0 : 5),
-          gtm_adherence: auditTarget.gtm_adherence ?? (auditTarget.is_fatal ? 0 : 5),
-          crm_update: auditTarget.crm_update ?? (auditTarget.is_fatal ? 0 : 10),
-        };
-        setScores(initialScores);
-      }
+    if (!auditTarget) {
+      setScores({});
+      setParamFeedback({});
+      setPointerStates({});
+      setExpandedCards({});
+      return;
     }
-  }, [auditTarget]);
+
+    setMobileNumber(auditTarget.phone_no || auditTarget.mobile_number || (auditTarget.isHistorical ? "N/A (Historical Call)" : ""));
+    setCallDuration(auditTarget.duration || auditTarget.call_duration || (auditTarget.isHistorical ? "04:30" : ""));
+
+    const resolvedRmName = auditTarget.rm_name || auditTarget.agent_id || "";
+    setRmName(resolvedRmName);
+
+    const matchedRm = (rmDirectory || []).find(
+      (r) => (r.rm_name || "").toLowerCase() === resolvedRmName.toLowerCase() ||
+             (r.dialer_id && (r.dialer_id || "").toLowerCase() === (auditTarget.agent_id || "").toLowerCase())
+    );
+    const resolvedTeam = auditTarget.team_name || auditTarget.franchise || matchedRm?.team_name || "";
+    setFranchise(resolvedTeam);
+
+    if (auditTarget.call_date) {
+      setCallDate(String(auditTarget.call_date).slice(0, 10));
+    } else if (auditTarget.audit_date) {
+      setCallDate(String(auditTarget.audit_date).slice(0, 10));
+    }
+
+    if (auditTarget.isHistorical && auditTarget.audit_date) {
+      setAuditDate(String(auditTarget.audit_date).slice(0, 10));
+    } else {
+      setAuditDate(new Date().toISOString().split("T")[0]);
+    }
+
+    if (auditTarget.auditor_name) {
+      setAuditorName(auditTarget.auditor_name);
+    }
+
+    setObservation(auditTarget.observation || auditTarget.feedback || "");
+    setPointerMissed(auditTarget.pointer_missed || "");
+
+    // Populate scorecard parameters if historical audit
+    if (auditTarget.isHistorical || auditTarget.overall_score !== undefined) {
+      const pMap = auditTarget.parameters || {};
+      const cap = (v, max) => (v === "NA" ? "NA" : Math.min(max, Math.max(0, Number(v) || 0)));
+      const initialScores = {
+        introduction: cap(auditTarget.introduction ?? pMap.greeting ?? 4, 5),
+        project_registration: cap(auditTarget.project_registration ?? pMap.project_reg ?? 12, 15),
+        pricing_requirement: cap(auditTarget.pricing_requirement ?? pMap.need_discovery ?? 8, 10),
+        product_feedback: cap(auditTarget.product_feedback ?? 2.5, 3),
+        upsell: cap(auditTarget.upsell ?? pMap.upsell ?? 16, 20),
+        marketing_benefit: cap(auditTarget.marketing_benefit ?? pMap.marketing_benefit ?? 16, 20),
+        call_closure: cap(auditTarget.call_closure ?? pMap.call_closure ?? 2, 2),
+        softskill: cap(auditTarget.softskill ?? pMap.softskills ?? 4.5, 5),
+        redemption: auditTarget.redemption ?? (auditTarget.is_fatal ? 0 : 5),
+        gtm_adherence: auditTarget.gtm_adherence ?? (auditTarget.is_fatal ? 0 : 5),
+        crm_update: auditTarget.crm_update ?? (auditTarget.is_fatal ? 0 : 10),
+      };
+      setScores(initialScores);
+    } else {
+      setScores({});
+    }
+    setParamFeedback(auditTarget.parameter_feedback || {});
+    setPointerStates({});
+    setExpandedCards({});
+  }, [auditTarget, rmDirectory]);
 
   // Reset form to blank state
   const handleResetForm = () => {
@@ -308,20 +300,16 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
   // Unique Franchises / Teams from RM Directory + Custom Dynamic Teams (excluding dissolved pods)
   const franchises = useMemo(() => {
-    let removedTeams = [];
-    try {
-      const saved = localStorage.getItem('century_removed_teams_v2');
-      if (saved) removedTeams = JSON.parse(saved);
-    } catch (e) {}
+    const removedList = Array.isArray(removedTeams) ? removedTeams : [];
     const fromRms = rmDirectory
       .filter((r) => r.status !== 'inactive')
       .map((r) => (r.team_name || "").trim())
       .filter(Boolean);
     const fromCustom = customTeams || [];
     return [...new Set([...fromCustom, ...fromRms])]
-      .filter((t) => !removedTeams.some((rt) => rt.toLowerCase() === t.toLowerCase()))
+      .filter((t) => !removedList.some((rt) => rt.toLowerCase() === t.toLowerCase()))
       .sort();
-  }, [rmDirectory, customTeams]);
+  }, [rmDirectory, customTeams, removedTeams]);
 
   // Filtered RMs (robust against Unity-II vs Unity 2 variations, excludes soft-offboarded employees for new evaluations)
   const availableRms = useMemo(() => {
@@ -396,31 +384,26 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
   // Card Expand / Rollback toggle
   const toggleCardExpand = (paramId) => {
-    setExpandedCards((prev) => {
-      const willExpand = !prev[paramId];
-      if (willExpand) {
-        // Initialize pointer states to 'pass' if not set
-        const param = PARAMETERS.find((p) => p.id === paramId);
-        if (param) {
-          setPointerStates((curr) => {
-            const nextStates = { ...curr };
-            let modified = false;
-            param.subParameters.forEach((_, idx) => {
-              const key = `${paramId}_${idx}`;
-              if (!nextStates[key]) {
-                nextStates[key] = "pass";
-                modified = true;
-              }
-            });
-            if (modified) {
-              calculateParamScore(paramId, nextStates);
-            }
-            return nextStates;
-          });
+    const willExpand = !expandedCards[paramId];
+    setExpandedCards((prev) => ({ ...prev, [paramId]: willExpand }));
+    if (willExpand) {
+      const param = PARAMETERS.find((p) => p.id === paramId);
+      if (param) {
+        const nextStates = { ...pointerStates };
+        let modified = false;
+        param.subParameters.forEach((_, idx) => {
+          const key = `${paramId}_${idx}`;
+          if (!nextStates[key]) {
+            nextStates[key] = "pass";
+            modified = true;
+          }
+        });
+        if (modified) {
+          setPointerStates(nextStates);
+          calculateParamScore(paramId, nextStates);
         }
       }
-      return { ...prev, [paramId]: willExpand };
-    });
+    }
   };
 
   // 3-way Pointer State Change
@@ -647,12 +630,17 @@ Confidential • Century Joy Quality Assurance Division`;
       // Load jsPDF 2.x from CDN if not already loaded
       if (!window.jspdf) {
         await new Promise((resolve, reject) => {
-          if (document.getElementById('jspdf-cdn')) { resolve(); return; }
+          const existing = document.getElementById('jspdf-cdn');
+          if (existing) {
+            existing.addEventListener('load', resolve, { once: true });
+            existing.addEventListener('error', () => { existing.remove(); reject(new Error('jsPDF load failed')); }, { once: true });
+            return;
+          }
           const s = document.createElement('script');
           s.id = 'jspdf-cdn';
           s.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
           s.onload = resolve;
-          s.onerror = reject;
+          s.onerror = () => { s.remove(); reject(new Error('jsPDF load failed')); };
           document.head.appendChild(s);
         });
       }
@@ -772,45 +760,44 @@ Confidential • Century Joy Quality Assurance Division`;
   };
   const handleConfirmFatalDispatch = async () => {
     if (!pendingPayload || isDispatching) return;
+    if (!modalTo || modalTo.length === 0) {
+      alert('Please add at least one TO recipient before dispatching the Fatal Breach Alert.');
+      return;
+    }
     const teamKey = pendingPayload.team_name || "Unity-II";
     const fatalViolations = PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label);
 
     setIsDispatching(true);
 
-    // 1. Permanently update team email chain in DataContext & localStorage
-    if (updateTeamEmailChain) {
-      updateTeamEmailChain(teamKey, { to: modalTo, cc: modalCc });
-    }
-
-    // 2. Log fatal email in DataContext & localStorage
-    if (logFatalEmail) {
-      logFatalEmail({
-        auditId: pendingPayload.id,
-        rmName: pendingPayload.rm_name,
-        teamName: teamKey,
-        captainName: pendingPayload.captain_name,
-        managerName: pendingPayload.manager_name,
-        auditorName: pendingPayload.auditor_name,
-        breachedParams: fatalViolations,
-        to: modalTo,
-        cc: modalCc,
-        auditDate: pendingPayload.audit_date,
-        callDate: pendingPayload.call_date,
-        duration: pendingPayload.call_duration,
-        pointerMissed: pendingPayload.pointer_missed,
-        observation: pendingPayload.observation
+    try {
+      const dialerTargetId = auditTarget?.id || auditTarget?.phone_no;
+      await addQaAudit(pendingPayload, {
+        emailChain: { teamKey, chain: { to: modalTo, cc: modalCc } },
+        fatalEmailLog: {
+          auditId: pendingPayload.id,
+          rmName: pendingPayload.rm_name,
+          teamName: teamKey,
+          captainName: pendingPayload.captain_name,
+          managerName: pendingPayload.manager_name,
+          auditorName: pendingPayload.auditor_name,
+          breachedParams: fatalViolations,
+          to: modalTo,
+          cc: modalCc,
+          auditDate: pendingPayload.audit_date,
+          callDate: pendingPayload.call_date,
+          duration: pendingPayload.call_duration,
+          pointerMissed: pendingPayload.pointer_missed,
+          observation: pendingPayload.observation
+        },
+        dialerUpdate: dialerTargetId ? { id: dialerTargetId, status: 'Disposed - Audited (Fatal)' } : null
       });
+    } catch (err) {
+      setIsDispatching(false);
+      setMsg(err?.message || 'Failed to save fatal audit to cloud.');
+      return;
     }
 
-    // 3. Save the actual audit
-    addQaAudit(pendingPayload);
-
-    // 4. Update dialer call if needed
-    if (auditTarget?.phone_no && updateDialerCall) {
-      updateDialerCall(auditTarget.phone_no, { status: 'Disposed - Audited (Fatal)' });
-    }
-
-    // 5. Generate scorecard PDF and transmit Fatal Alert Email
+    // Generate scorecard PDF and transmit Fatal Alert Email
     const pdfBase64 = await generateScorecardPdfBase64(pendingPayload, fatalViolations);
 
     try {
@@ -859,29 +846,42 @@ Confidential • Century Joy Quality Assurance Division`;
     }
   };
 
-  const handleSkipFatalDispatch = () => {
-    if (!pendingPayload) return;
-    addQaAudit(pendingPayload);
-
-    if (auditTarget?.phone_no && updateDialerCall) {
-      updateDialerCall(auditTarget.phone_no, { status: 'Disposed - Audited (Fatal)' });
+  const handleSkipFatalDispatch = async () => {
+    if (!pendingPayload || isDispatching) return;
+    setIsDispatching(true);
+    try {
+      const dialerTargetId = auditTarget?.id || auditTarget?.phone_no;
+      await addQaAudit(pendingPayload, {
+        dialerUpdate: dialerTargetId ? { id: dialerTargetId, status: 'Disposed - Audited (Fatal)' } : null
+      });
+      setIsFatalModalOpen(false);
+      setPendingPayload(null);
+      setMsg("✓ Fatal audit recorded (email alert skipped).");
+      setTimeout(() => setMsg(""), 4000);
+    } catch (err) {
+      setMsg(err?.message || "Failed to save fatal audit.");
+    } finally {
+      setIsDispatching(false);
     }
-
-    setIsFatalModalOpen(false);
-    setPendingPayload(null);
-    setMsg("✓ Fatal audit recorded (email alert skipped).");
-    setTimeout(() => setMsg(""), 4000);
   };
 
   // Submit Audit
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canAudit) {
       setMsg("Auditor Authorization Required: Only designated QA auditors can submit call evaluations.");
       return;
     }
+    if (auditTarget?.isHistorical) {
+      setMsg("Historical Audit View: Use 'Clear & Reset Form' before submitting a new evaluation.");
+      return;
+    }
     if (!rmName) {
       setMsg("Please select an RM Name.");
+      return;
+    }
+    if (totalPossible === 0 && !hasFatalError) {
+      setMsg("Please evaluate at least one QA parameter before submitting.");
       return;
     }
 
@@ -926,15 +926,16 @@ Confidential • Century Joy Quality Assurance Division`;
       return;
     }
 
-    addQaAudit(payload);
-
-    // If this audit was initiated from an incoming dialer call target, mark the dialer call as Audited!
-    if (auditTarget?.phone_no && updateDialerCall) {
-      updateDialerCall(auditTarget.phone_no, { status: 'Disposed - Audited' });
+    try {
+      const dialerTargetId = auditTarget?.id || auditTarget?.phone_no;
+      await addQaAudit(payload, {
+        dialerUpdate: dialerTargetId ? { id: dialerTargetId, status: 'Disposed - Audited' } : null
+      });
+      setMsg(`✓ Audit successfully logged! Score: ${percentage}%`);
+      setTimeout(() => setMsg(""), 4000);
+    } catch (err) {
+      setMsg(err?.message || "Failed to save audit evaluation.");
     }
-
-    setMsg(`✓ Audit successfully logged! Score: ${percentage}%`);
-    setTimeout(() => setMsg(""), 4000);
   };
 
   const standardParams = PARAMETERS.filter((p) => !p.fatal);

@@ -527,7 +527,7 @@ export function setPreviewPublicMode(active = true) {
  */
 export function getRoleStandardModules(user) {
   if (!user) return ['l2'];
-  if (Array.isArray(user.permittedModules) && user.permittedModules.length > 0) {
+  if (Array.isArray(user.permittedModules)) {
     return user.permittedModules;
   }
   const email = (user.email || '').toLowerCase().trim();
@@ -730,7 +730,7 @@ export function canViewUploadLog(user, isDevDevice = false) {
  */
 export function canEditUploadLog(user, isDevDevice = false) {
   if (!user) return false;
-  if (isDevDevice) return true;
+  if (user.role === ROLES.ADMIN && isDevDevice) return true;
 
   const email = (user.email || '').toLowerCase().trim();
   const name = (user.name || '').toLowerCase().trim();

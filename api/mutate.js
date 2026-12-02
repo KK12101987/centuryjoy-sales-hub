@@ -202,11 +202,12 @@ export default async function handler(req, res) {
           resultTickets = [...otherMonths, ...tagged];
           return resultTickets;
         } else {
-          const existingMap = new Map(list.map((t) => [t._uid || t.ticketNo, t]));
+          const existingMap = new Map(list.map((t) => [t.ticketNo || t._uid, t]));
           for (let i = 0; i < newRecords.length; i++) {
             const nr = newRecords[i];
             const uid = nr._uid || `upload-${Date.now()}-${i}-${nr.ticketNo || i}`;
-            existingMap.set(nr.ticketNo || uid, { ...nr, _uid: uid });
+            const key = nr.ticketNo || uid;
+            existingMap.set(key, { ...nr, _uid: uid });
           }
           resultTickets = Array.from(existingMap.values());
           return resultTickets;
@@ -274,11 +275,54 @@ export default async function handler(req, res) {
         latestManifest = qaRes.manifest;
       }
 
+      // Optionally upsert newly mapped RMs into rmDirectory + hierarchy atomically
+      let updatedGov = null;
+      if (Array.isArray(body.rmMappings) && body.rmMappings.length > 0) {
+        const govRes = await updateDomain('governance', (cur) => {
+          const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+          const tree = JSON.parse(JSON.stringify(cur.hierarchy?.tree || {}));
+          for (const m of body.rmMappings) {
+            const rmName = String(m?.rmName || '').trim();
+            if (!rmName) continue;
+            const cap = String(m?.captain || 'Direct Supervision').trim();
+            const mgr = String(m?.manager || 'Surajit Laha').trim();
+            const team = normalizeTeamName(String(m?.teamName || 'Telephony').trim());
+            const idx = dir.findIndex((r) => (r.rm_name || '').toLowerCase() === rmName.toLowerCase());
+            if (idx >= 0) {
+              dir[idx] = { ...dir[idx], captain_name: cap, manager_name: mgr, team_name: team, status: 'active' };
+            } else {
+              dir.push({
+                id: Date.now() + Math.floor(Math.random() * 10000),
+                rm_name: rmName,
+                team_name: team,
+                captain_name: cap,
+                manager_name: mgr,
+                dialer_id: rmName.replace(/\s+/g, '_'),
+                designation: 'Relationship Manager',
+                status: 'active'
+              });
+            }
+            for (const mk in tree) {
+              for (const ck in tree[mk]) {
+                tree[mk][ck] = (tree[mk][ck] || []).filter((ag) => ag.toLowerCase() !== rmName.toLowerCase());
+              }
+            }
+            if (!tree[mgr]) tree[mgr] = {};
+            if (!tree[mgr][cap]) tree[mgr][cap] = [];
+            if (!tree[mgr][cap].includes(rmName)) tree[mgr][cap].push(rmName);
+          }
+          return { ...cur, rmDirectory: dir, hierarchy: { ...(cur.hierarchy || {}), tree } };
+        });
+        latestManifest = govRes.manifest;
+        updatedGov = { rmDirectory: govRes.data.rmDirectory, hierarchy: govRes.data.hierarchy };
+      }
+
       return res.status(200).json({
         success: true,
         versions: latestManifest.versions,
         count: updatedTel.length,
-        uploadEntry: logEntry
+        uploadEntry: logEntry,
+        ...(updatedGov ? { governancePatch: updatedGov } : {})
       });
     }
 
@@ -293,13 +337,19 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 400, 'Audit payload object is required.');
       }
 
+      const auditToSave = (actor.role === 'auditor' && actor.qaScope === 'self')
+        ? { ...body.audit, auditor_name: actor.name }
+        : body.audit;
+
       const { manifest } = await updateDomain('qaOps', (cur) => {
-        const qaAudits = [body.audit, ...(cur.qaAudits || [])];
+        const qaAudits = [auditToSave, ...(cur.qaAudits || [])];
         let dialerCalls = cur.dialerCalls || [];
-        if (body.dialerPhone) {
-          dialerCalls = dialerCalls.map((c) =>
-            c.phone_no === body.dialerPhone ? { ...c, status: body.dialerStatus || 'Disposed - Audited' } : c
-          );
+        if (body.dialerPhone || body.dialerId) {
+          dialerCalls = dialerCalls.map((c) => {
+            const matchById = body.dialerId && c.id === body.dialerId;
+            const matchByPhone = !body.dialerId && body.dialerPhone && c.phone_no === body.dialerPhone;
+            return (matchById || matchByPhone) ? { ...c, status: body.dialerStatus || 'Disposed - Audited' } : c;
+          });
         }
         let mailChainHistory = cur.mailChainHistory || [];
         if (body.fatalEmailRecord) {
@@ -328,19 +378,18 @@ export default async function handler(req, res) {
       const newAudits = parseRowsInput(body);
       const mode = body.mode === 'replace' ? 'replace' : 'append';
 
+      let logEntry = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const qaAudits = mode === 'replace' ? newAudits : [...newAudits, ...(cur.qaAudits || [])];
         let uploadHistory = cur.uploadHistory || [];
         if (body.uploadMeta) {
-          uploadHistory = [
-            buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: newAudits.length, mode }, actor),
-            ...uploadHistory
-          ];
+          logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: newAudits.length, mode }, actor);
+          uploadHistory = [logEntry, ...uploadHistory];
         }
         return { ...cur, qaAudits, uploadHistory };
       });
 
-      return res.status(200).json({ success: true, versions: manifest.versions });
+      return res.status(200).json({ success: true, versions: manifest.versions, uploadEntry: logEntry });
     }
 
     if (action === 'purge_qa_audits' || action === 'restore_qa_audits') {
@@ -362,29 +411,32 @@ export default async function handler(req, res) {
       const newCalls = parseRowsInput(body);
       const mode = body.mode === 'replace' ? 'replace' : 'append';
 
+      let logEntry = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const dialerCalls = mode === 'replace' ? newCalls : [...newCalls, ...(cur.dialerCalls || [])];
         let uploadHistory = cur.uploadHistory || [];
         if (body.uploadMeta) {
-          uploadHistory = [
-            buildUploadLogEntry({ ...body.uploadMeta, domain: 'dialer', recordsCount: newCalls.length, mode }, actor),
-            ...uploadHistory
-          ];
+          logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'dialer', recordsCount: newCalls.length, mode }, actor);
+          uploadHistory = [logEntry, ...uploadHistory];
         }
         return { ...cur, dialerCalls, uploadHistory };
       });
 
-      return res.status(200).json({ success: true, versions: manifest.versions });
+      return res.status(200).json({ success: true, versions: manifest.versions, uploadEntry: logEntry });
     }
 
     if (action === 'update_dialer_call') {
       if (!canConductAudits(actor)) {
         return sendSanitizedError(res, 403, 'Authorization required to update dialer calls.');
       }
-      const { phone, updates } = body;
+      const { id, phone, updates } = body;
       const { manifest } = await updateDomain('qaOps', (cur) => ({
         ...cur,
-        dialerCalls: (cur.dialerCalls || []).map((c) => (c.phone_no === phone ? { ...c, ...updates } : c))
+        dialerCalls: (cur.dialerCalls || []).map((c) => {
+          const matchById = id && c.id === id;
+          const matchByPhone = !id && phone && c.phone_no === phone;
+          return (matchById || matchByPhone) ? { ...c, ...updates } : c;
+        })
       }));
       return res.status(200).json({ success: true, versions: manifest.versions });
     }
@@ -393,9 +445,15 @@ export default async function handler(req, res) {
       if (!canConductAudits(actor)) {
         return sendSanitizedError(res, 403, 'Authorization required to discard dialer queue.');
       }
+      const targetMonth = body.month && body.month !== 'all' ? String(body.month) : null;
       const { manifest } = await updateDomain('qaOps', (cur) => ({
         ...cur,
-        dialerCalls: (cur.dialerCalls || []).map((c) => ({ ...c, status: 'Disposed - Discarded' }))
+        dialerCalls: (cur.dialerCalls || []).map((c) => {
+          const st = (c.status || '').toLowerCase();
+          if (st.includes('audited') || st.includes('discarded')) return c;
+          if (targetMonth && !(c.call_date || c.upload_time || '').startsWith(targetMonth)) return c;
+          return { ...c, status: 'Disposed - Discarded' };
+        })
       }));
       return res.status(200).json({ success: true, versions: manifest.versions });
     }
@@ -526,7 +584,11 @@ export default async function handler(req, res) {
       }
 
       const isManagerOrCaptain = targetRole === 'manager' || targetRole === 'captain';
-      const rawPwd = isManagerOrCaptain ? '123456' : (String(u.initialPassword || '').trim() || 'Century@2026');
+      const suppliedPwd = String(u.initialPassword || '').trim();
+      if (suppliedPwd && suppliedPwd.length < 6) {
+        return sendSanitizedError(res, 400, 'Password must be at least 6 characters.');
+      }
+      const rawPwd = suppliedPwd || (isManagerOrCaptain ? '123456' : 'Century@2026');
       const cred = hashPassword(rawPwd);
 
       let created = null;
@@ -549,8 +611,8 @@ export default async function handler(req, res) {
           permittedModules: Array.isArray(u.permittedModules) ? u.permittedModules : null,
           designation: String(u.designation || '').trim() || 'Staff Member',
           isPhysicalOnly: Boolean(u.isPhysicalOnly),
-          mustChangePassword: isManagerOrCaptain ? true : Boolean(u.mustChangePassword),
-          passwordChanged: !isManagerOrCaptain,
+          mustChangePassword: rawPwd === '123456' ? true : Boolean(u.mustChangePassword),
+          passwordChanged: rawPwd !== '123456',
           passwordSalt: cred.salt,
           passwordHash: cred.hash,
           status: 'active',
@@ -585,10 +647,19 @@ export default async function handler(req, res) {
           throw new Error('Cannot downgrade protected developer / superadmin role.');
         }
 
-        const { initialPassword, passwordHash, passwordSalt, ...safeUpdates } = updates;
+        const {
+          initialPassword, passwordHash, passwordSalt, isProtected,
+          name, role, managerKey, captainKey, teamName, qaScope,
+          canUploadQA, canUploadTelephony, canUploadL2, permittedModules,
+          designation, isPhysicalOnly, status
+        } = updates;
+
         let nextCreds = {};
-        if (typeof initialPassword === 'string' && initialPassword.trim().length >= 6) {
+        if (typeof initialPassword === 'string' && initialPassword.trim().length > 0) {
           const pwdTrim = initialPassword.trim();
+          if (pwdTrim.length < 6) {
+            throw new Error('New password must be at least 6 characters.');
+          }
           const cred = hashPassword(pwdTrim);
           nextCreds = {
             passwordSalt: cred.salt,
@@ -599,9 +670,24 @@ export default async function handler(req, res) {
           };
         }
 
+        const safeProfile = {};
+        if (name !== undefined) safeProfile.name = escapeHtml(String(name).trim().slice(0, 100));
+        if (role !== undefined && ALLOWED_ROLES.includes(String(role).toLowerCase())) safeProfile.role = String(role).toLowerCase();
+        if (managerKey !== undefined) safeProfile.managerKey = managerKey;
+        if (captainKey !== undefined) safeProfile.captainKey = captainKey;
+        if (teamName !== undefined) safeProfile.teamName = teamName;
+        if (qaScope !== undefined) safeProfile.qaScope = qaScope;
+        if (canUploadQA !== undefined) safeProfile.canUploadQA = Boolean(canUploadQA);
+        if (canUploadTelephony !== undefined) safeProfile.canUploadTelephony = Boolean(canUploadTelephony);
+        if (canUploadL2 !== undefined) safeProfile.canUploadL2 = Boolean(canUploadL2);
+        if (Array.isArray(permittedModules) || permittedModules === null) safeProfile.permittedModules = permittedModules;
+        if (designation !== undefined) safeProfile.designation = String(designation || '').trim();
+        if (isPhysicalOnly !== undefined) safeProfile.isPhysicalOnly = Boolean(isPhysicalOnly);
+        if (status === 'active' || status === 'suspended') safeProfile.status = status;
+
         updatedUser = {
           ...existing,
-          ...safeUpdates,
+          ...safeProfile,
           ...nextCreds,
           updatedAt: new Date().toISOString()
         };
@@ -675,11 +761,12 @@ export default async function handler(req, res) {
         ...(patch.lastOffboardAction !== undefined ? { lastOffboardAction: patch.lastOffboardAction } : {})
       }));
 
+      let latestManifest = manifest;
       // Also sync QA audit team/captain/manager if an RM reassignment specified rmSync
       if (patch.qaAuditSync && patch.qaAuditSync.rmName) {
         const s = patch.qaAuditSync;
         const normTeam = s.teamName ? normalizeTeamName(s.teamName) : undefined;
-        await updateDomain('qaOps', (cur) => ({
+        const qaRes = await updateDomain('qaOps', (cur) => ({
           ...cur,
           qaAudits: (cur.qaAudits || []).map((a) =>
             a.rm_name && a.rm_name.toLowerCase() === s.rmName.toLowerCase()
@@ -692,9 +779,10 @@ export default async function handler(req, res) {
               : a
           )
         }));
+        latestManifest = qaRes.manifest;
       }
 
-      return res.status(200).json({ success: true, versions: manifest.versions });
+      return res.status(200).json({ success: true, versions: latestManifest.versions });
     }
 
     return sendSanitizedError(res, 400, `Unrecognized mutation action: ${escapeHtml(action)}`);

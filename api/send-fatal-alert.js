@@ -236,11 +236,13 @@ export default async function handler(req, res) {
     `;
 
     // Build PDF attachment if base64 data was provided by the client
+    const plainAuditId = String(auditId || 'N/A').replace(/[\r\n<>]/g, '').slice(0, 50);
+    const plainRmName = String(rmName || 'N/A').replace(/[\r\n<>]/g, '').slice(0, 100);
     const attachments = [];
     if (pdfBase64 && typeof pdfBase64 === 'string' && pdfBase64.length > 100) {
-      const base64Data = pdfBase64.replace(/^data:application\/pdf;base64,/, '');
+      const base64Data = pdfBase64.replace(/^data:[^;]+(?:;[^;]+)*;base64,/i, '');
       attachments.push({
-        filename: `QA_Scorecard_Audit_${safeAuditId}.pdf`,
+        filename: `QA_Scorecard_Audit_${plainAuditId}.pdf`,
         content: Buffer.from(base64Data, 'base64'),
         contentType: 'application/pdf'
       });
@@ -250,7 +252,7 @@ export default async function handler(req, res) {
       from: fromSender,
       to: validTo,
       cc: validCc.length > 0 ? validCc : undefined,
-      subject: `🚨 CRITICAL QA FATAL BREACH ALERT: ${safeRmName} (Audit #${safeAuditId})`,
+      subject: `🚨 CRITICAL QA FATAL BREACH ALERT: ${plainRmName} (Audit #${plainAuditId})`,
       html: htmlContent,
       attachments: attachments.length > 0 ? attachments : undefined
     };

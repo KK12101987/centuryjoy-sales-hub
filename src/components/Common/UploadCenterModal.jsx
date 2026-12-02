@@ -22,7 +22,8 @@ import {
 import { 
   CANONICAL_FIELDS, 
   autoDetectColumnMapping, 
-  transformUploadedData 
+  transformUploadedData,
+  parseDate 
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
 import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog } from '../../utils/auth';
@@ -35,8 +36,9 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     addQaAuditsBulk, 
     addDialerCalls,
     rmDirectory,
-    updateRmMapping,
     hierarchy,
+    customTeams,
+    publicModulesConfig,
     currentUser,
     uploadHistory,
     updateUploadRecord,
@@ -45,7 +47,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     isDevDevice
   } = useData();
 
-  const allowedTabs = getAllowedUploadTabs(currentUser);
+  const allowedTabs = getAllowedUploadTabs(currentUser, publicModulesConfig);
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const isDeveloper = canEditUploadLog(currentUser, isDevDevice);
 
@@ -180,7 +182,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
     try {
       setIsProcessing(true);
-      const normalizedRecords = transformUploadedData(l2RawRows, l2ColumnMapping);
+      const normalizedRecords = transformUploadedData(l2RawRows, l2ColumnMapping, { rmDirectory, hierarchy, customTeams });
       await importTickets(normalizedRecords, l2IngestMode, {
         fileName: file?.name || 'L2_Disbursement_Nov26.xlsx',
         uploaderName: currentUser?.name || 'Authorized Uploader',
@@ -234,37 +236,30 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
         if (parts.length === 2) return (parts[0] || 0) * 60 + (parts[1] || 0);
       }
-      const num = Number(val);
-      if (!isNaN(num)) return num <= 1.0 ? Math.round(num * 86400) : Math.round(num);
+      const num = Number(String(val).replace(/,/g, ''));
+      if (!isNaN(num)) return num < 20 ? Math.round(num * 86400) : Math.round(num);
     }
     return 0;
   };
 
+  const formatDurationHMS = (val) => {
+    if (typeof val === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(val.trim())) {
+      const parts = val.trim().split(':');
+      return parts.length === 2 ? `00:${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}` : val.trim();
+    }
+    const secs = parseExcelDuration(val);
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
   const parseExcelDate = (val) => {
+    const parsed = parseDate(val);
+    if (parsed) return parsed;
+    const now = new Date();
     const p2 = (n) => String(n).padStart(2, '0');
-    if (!val) {
-      const now = new Date();
-      return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
-    }
-    if (typeof val === 'number' && val > 1000 && val < 100000) {
-      const utcMs = Date.UTC(1899, 11, 30) + Math.floor(val) * 86400000;
-      const dt = new Date(utcMs);
-      return `${dt.getUTCFullYear()}-${p2(dt.getUTCMonth() + 1)}-${p2(dt.getUTCDate())}`;
-    }
-    if (val instanceof Date && !isNaN(val)) {
-      const localAdjusted = new Date(val.getTime() + 60000);
-      return `${localAdjusted.getFullYear()}-${p2(localAdjusted.getMonth() + 1)}-${p2(localAdjusted.getDate())}`;
-    }
-    if (typeof val === 'string') {
-      if (val.match(/^\d{4}-\d{2}-\d{2}/)) return val.slice(0, 10);
-      if (val.includes('-')) {
-        const parts = val.split('-');
-        if (parts[0].length <= 2 && parts[2] && parts[2].length === 4) {
-          return `${parts[2]}-${p2(parts[1])}-${p2(parts[0])}`;
-        }
-      }
-    }
-    return String(val);
+    return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
   };
 
   const processTelephonyFile = (uploadedFile) => {
@@ -316,10 +311,13 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             rosterSeed[agentId.toLowerCase()] ||
             rosterSeed[rawName.toLowerCase()];
           const dirMatch = (rmDirectory || []).find(
-            (r) => normalizeAgentKey(r.rm_name) === k1 || normalizeAgentKey(r.rm_name) === k2
+            (r) =>
+              normalizeAgentKey(r.rm_name) === k1 ||
+              normalizeAgentKey(r.rm_name) === k2 ||
+              (r.dialer_id && (normalizeAgentKey(r.dialer_id) === k1 || normalizeAgentKey(r.dialer_id) === k2))
           );
 
-          // Priority 1: In-row explicit hierarchy from the spreadsheet
+          // Priority 1: Live Cloud rmDirectory, Priority 2: Explicit spreadsheet columns, Priority 3: Static seed
           const hasRowHierarchy =
             rawCaptain &&
             rawCaptain !== 'Unassigned' &&
@@ -327,17 +325,13 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             rawManager &&
             rawManager !== 'Unassigned';
 
-          let captain = hasRowHierarchy
-            ? rawCaptain
-            : seed?.captain || dirMatch?.captain_name || rawCaptain || 'Direct Team';
-          let manager = hasRowHierarchy
-            ? rawManager
-            : seed?.manager || dirMatch?.manager_name || rawManager || 'Surajit Laha';
+          let captain = dirMatch?.captain_name || (hasRowHierarchy ? rawCaptain : seed?.captain || rawCaptain || 'Direct Team');
+          let manager = dirMatch?.manager_name || (hasRowHierarchy ? rawManager : seed?.manager || rawManager || 'Surajit Laha');
           let fullName =
-            seed?.fullName ||
             dirMatch?.rm_name ||
-            (rawName && !rawName.includes('_') ? rawName : seed?.fullName || rawRm);
-          let process = rawProcess || seed?.process || dirMatch?.team_name || 'Telephony';
+            seed?.fullName ||
+            (rawName && !rawName.includes('_') ? rawName : rawRm);
+          let process = dirMatch?.team_name || rawProcess || seed?.process || 'Telephony';
 
           // Flag as unmapped only if not in sheet and not in roster seed / directory
           if (!hasRowHierarchy && !seed && !dirMatch && (!captain || captain === 'Direct Team' || !manager || manager === 'Surajit Laha')) {
@@ -351,10 +345,14 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             }
           }
 
-          // Numeric Call Metrics
-          const n = Number(row['TOTAL CALLS'] || row['Total Calls'] || row['TOTAL OUT CALLS'] || row['Dials'] || 0);
-          const k = Number(row['CONNECTED'] || row['Connected'] || row['Answered'] || row['Total Answered'] || 0);
-          const nc = Number(row['NOT CONNECTED'] || row['Not Connected'] || Math.max(0, n - k));
+          // Numeric Call Metrics (strip commas safely)
+          const toNum = (v) => {
+            const cleaned = Number(String(v ?? 0).replace(/,/g, '').trim());
+            return isNaN(cleaned) ? 0 : cleaned;
+          };
+          const n = toNum(row['TOTAL CALLS'] || row['Total Calls'] || row['TOTAL OUT CALLS'] || row['Dials'] || 0);
+          const k = toNum(row['CONNECTED'] || row['Connected'] || row['Answered'] || row['Total Answered'] || 0);
+          const nc = toNum(row['NOT CONNECTED'] || row['Not Connected'] || Math.max(0, n - k));
 
           // Durations & Productive Time
           const l = parseExcelDuration(row['LOGGED IN DURATION'] || row['Logged In Duration'] || row['LOGGED IN TIME']);
@@ -412,26 +410,36 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmTelephonyImport = async () => {
-    // 1. Commit any missing RM mappings
-    if (missingRMs.length > 0) {
-      missingRMs.forEach((rmName) => {
-        const assign = rmAssignments[rmName] || { captain: 'Nasima Banu', manager: 'Surajit Laha', process: 'Telephony' };
-        updateRmMapping(rmName, assign.captain, assign.manager, assign.process);
-      });
-    }
+    const rmMappings = missingRMs.map((rmName) => {
+      const assign = rmAssignments[rmName] || { captain: 'Nasima Banu', manager: 'Surajit Laha', process: 'Telephony' };
+      return { rmName, captain: assign.captain, manager: assign.manager, teamName: assign.process };
+    });
 
-    // 2. Ingest rows into cloud DataContext with chosen mode (upload ledger recorded atomically)
+    const assignByKey = new Map(
+      rmMappings.map((m) => [normalizeAgentKey(m.rmName), m])
+    );
+    const patchedTelRows = telRows.map((row) => {
+      const match = assignByKey.get(normalizeAgentKey(row.r));
+      return match ? { ...row, c: match.captain, m: match.manager, a: match.teamName } : row;
+    });
+
+    // Ingest rows + atomic missing RM mappings + upload ledger in cloud
     try {
       setIsProcessing(true);
-      await addTelephonyRows(telRows, telMode, {
-        fileName: file?.name || 'Agent_Performance_Report.xlsx',
-        uploaderName: currentUser?.name || 'Authorized Uploader',
-        uploaderRole: currentUser?.designation || currentUser?.role || 'Authorized Uploader'
-      });
+      await addTelephonyRows(
+        patchedTelRows,
+        telMode,
+        {
+          fileName: file?.name || 'Agent_Performance_Report.xlsx',
+          uploaderName: currentUser?.name || 'Authorized Uploader',
+          uploaderRole: currentUser?.designation || currentUser?.role || 'Authorized Uploader'
+        },
+        rmMappings
+      );
       setIsProcessing(false);
       setStatusMsg({
         type: 'success',
-        text: `Successfully synced ${telRows.length.toLocaleString()} telephony records to cloud${missingRMs.length > 0 ? ` and registered ${missingRMs.length} new RMs` : ''}.`
+        text: `Successfully synced ${patchedTelRows.length.toLocaleString()} telephony records to cloud${rmMappings.length > 0 ? ` and registered ${rmMappings.length} new RMs` : ''}.`
       });
       setTimeout(() => {
         onClose();
@@ -464,80 +472,79 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           return;
         }
 
-        const parsedAudits = rawData.map((row, idx) => {
-          // 1. Resilient Agent / RM Name extraction
-          const rm = row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || 'Agent';
-          const matchedRM = (rmDirectory || []).find((r) => (r.rm_name || '').toLowerCase() === String(rm).toLowerCase());
-          
-          // 2. Resilient Overall Score & Percentage extraction (handles "82.5%", "85", 85)
+        const parsedAudits = rawData
+          .filter((row) => {
+            const rmVal = String(row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || '').trim();
+            return Boolean(rmVal) && !/^(grand\s*)?total$/i.test(rmVal);
+          })
+          .map((row, idx) => {
+          const rm = String(row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || 'Agent').trim();
+          const matchedRM = (rmDirectory || []).find((r) => (r.rm_name || '').toLowerCase() === rm.toLowerCase());
+
           const rawScoreVal = row['Total Score'] ?? row['Score'] ?? row['Overall Score'] ?? row['Percentage'] ?? row['%age'] ?? row['Marks'] ?? row['Quality Score'] ?? row['Call Score'] ?? row['% Score'] ?? 80;
           let parsedScore = typeof rawScoreVal === 'string' ? parseFloat(rawScoreVal.replace('%', '').trim()) : Number(rawScoreVal);
           if (isNaN(parsedScore)) parsedScore = 80;
           parsedScore = Math.min(100, Math.max(0, parsedScore));
 
-          // 3. Resilient Date & Duration extraction
-          const rawCallDate = row['Call Date'] || row['Date'] || row['Evaluation Date'] || row['Audit Date'] || new Date().toISOString().split('T')[0];
-          const rawAuditDate = row['Audit Date'] || row['Date'] || rawCallDate;
-          const rawDuration = String(row['Call Duration'] || row['Duration'] || row['Talk Time'] || row['Length'] || '00:03:00');
+          const rawCallDate = parseExcelDate(row['Call Date'] || row['Date'] || row['Evaluation Date'] || row['Audit Date']);
+          const rawAuditDate = parseExcelDate(row['Audit Date'] || row['Date'] || row['Evaluation Date'] || row['Call Date']);
+          const rawDuration = formatDurationHMS(row['Call Duration'] || row['Duration'] || row['Talk Time'] || row['Length'] || '00:03:00');
 
-          // 4. Resilient Remarks & Feedback extraction
-          const remarks = row['Audit Observation'] || row['Remarks'] || row['Feedback'] || row['Comments'] || row['QA Feedback'] || row['Observation'] || row['Coaching Notes'] || 'Historical call audit evaluation (legacy flat spreadsheet format).';
+          const remarks = row['Audit Observation'] || row['Remarks'] || row['Feedback'] || row['Comments'] || row['QA Feedback'] || row['Observation'] || row['Coaching Notes'] || 'Historical call audit evaluation.';
+          const missedPointers = row['Missed Pointers'] || row['Pointer Missed'] || row['pointer_missed'] || '';
 
-          // 5. Fatal / Zero-override status
-          const fatalField = String(row['Fatal'] || row['Fatal Flaw'] || row['Zero Override'] || row['Status'] || '').toLowerCase();
+          const fatalField = String(row['Fatal'] || row['Fatal Flaw'] || row['Fatal Breach'] || row['fatal_breach'] || row['Is Fatal'] || row['Zero Override'] || row['Status'] || '').toLowerCase();
           const isFatal = fatalField.includes('fatal') || fatalField.includes('yes') || fatalField.includes('fail') || parsedScore === 0;
+          const finalScore = isFatal ? 0 : Math.round(parsedScore * 10) / 10;
 
-          // 6. Check if granular sub-sections exist or if it's a flat report
-          const hasSubSections = Boolean(row['Introduction'] || row['Project Registration'] || row['Softskill']);
-          const scaleFactor = parsedScore / 100;
+          const hasSubSections = Boolean(
+            row['Introduction'] !== undefined ||
+            row['Project Registration'] !== undefined ||
+            row['Softskill'] !== undefined
+          );
+          const scaleFactor = finalScore / 100;
 
-          // Proportional allocation: if sub-sections are absent, scale 10 pts proportionally
-          const scores = hasSubSections ? {
-            Introduction: Number(row['Introduction'] || 10),
-            'Project Registration': Number(row['Project Registration'] || 10),
-            'Product & Pricing requirement': Number(row['Product & Pricing requirement'] || 10),
-            'Product FeedBack': Number(row['Product FeedBack'] || 10),
-            'Cross & Upsell of product': Number(row['Cross & Upsell of product'] || 10),
-            'Marketing Benefit': Number(row['Marketing Benefit'] || 10),
-            Redemption: Number(row['Redemption'] || 10),
-            'Call Closure': Number(row['Call Closure'] || 10),
-            'GTM Adherence': Number(row['GTM Adherence'] || 10),
-            'CRM Update': Number(row['CRM Update'] || 10),
-            Softskill: Number(row['Softskill'] || 10),
-          } : {
-            Introduction: Math.round(10 * scaleFactor),
-            'Project Registration': Math.round(10 * scaleFactor),
-            'Product & Pricing requirement': Math.round(10 * scaleFactor),
-            'Product FeedBack': Math.round(10 * scaleFactor),
-            'Cross & Upsell of product': Math.round(10 * scaleFactor),
-            'Marketing Benefit': Math.round(10 * scaleFactor),
-            Redemption: Math.round(10 * scaleFactor),
-            'Call Closure': Math.round(10 * scaleFactor),
-            'GTM Adherence': Math.round(10 * scaleFactor),
-            'CRM Update': Math.round(10 * scaleFactor),
-            Softskill: Math.round(10 * scaleFactor),
+          const teamName = row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata';
+          const canonicalParams = {
+            introduction: hasSubSections ? Number(row['Introduction'] ?? 0) : Math.round(5 * scaleFactor * 10) / 10,
+            project_registration: hasSubSections ? Number(row['Project Registration'] ?? 0) : Math.round(15 * scaleFactor * 10) / 10,
+            pricing_requirement: hasSubSections ? Number(row['Product & Pricing requirement'] ?? 0) : Math.round(10 * scaleFactor * 10) / 10,
+            product_feedback: hasSubSections ? Number(row['Product FeedBack'] ?? 0) : Math.round(3 * scaleFactor * 10) / 10,
+            cross_upsell: hasSubSections ? Number(row['Cross & Upsell of product'] ?? 0) : Math.round(20 * scaleFactor * 10) / 10,
+            marketing_benefit: hasSubSections ? Number(row['Marketing Benefit'] ?? 0) : Math.round(20 * scaleFactor * 10) / 10,
+            call_closure: hasSubSections ? Number(row['Call Closure'] ?? 0) : Math.round(2 * scaleFactor * 10) / 10,
+            softskill: hasSubSections ? Number(row['Softskill'] ?? 0) : Math.round(5 * scaleFactor * 10) / 10,
+            redemption: hasSubSections ? Number(row['Redemption'] ?? 0) : (isFatal ? 0 : 5),
+            gtm_adherence: hasSubSections ? Number(row['GTM Adherence'] ?? 0) : (isFatal ? 0 : 5),
+            crm_update: hasSubSections ? Number(row['CRM Update'] ?? 0) : (isFatal ? 0 : 10),
           };
 
           return {
             id: `audit-up-${Date.now()}-${idx}`,
             audit_id: row['Sl.'] || row['Sl No'] || row['Audit ID'] || row['Call ID'] || `AUD-${idx + 100}`,
-            rm_name: rm,
+            rm_name: matchedRM?.rm_name || rm,
             captain_name: matchedRM?.captain_name || row['Captain'] || row['Team Leader'] || 'Direct Team',
-            manager_name: matchedRM?.manager_name || row['Manager'] || 'Surajit Laha',
+            manager_name: matchedRM?.manager_name || row['Manager'] || 'Unassigned / Other',
             mobile_number: String(row['Mobile Number'] || row['Phone Number'] || row['Customer Phone'] || row['Mobile'] || ''),
             call_duration: rawDuration,
             call_date: rawCallDate,
             audit_date: rawAuditDate,
-            franchise: row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata',
-            auditor_name: row['Auditor'] || row['Auditor Name'] || 'QA Team',
-            total_score: parsedScore,
-            percentage: parsedScore,
-            overall_score: parsedScore,
+            team_name: teamName,
+            franchise: teamName,
+            auditor_name: row['Auditor'] || row['Auditor Name'] || currentUser?.name || 'QA Team',
+            total_score: finalScore,
+            percentage: finalScore,
+            overall_score: finalScore,
             is_fatal: isFatal,
+            fatal_reason: isFatal ? (row['Fatal Reason'] || fatalField || 'Fatal Compliance Breach') : null,
             is_legacy_audit: !hasSubSections,
             legacy_note: !hasSubSections ? 'Flat score sheet (sub-parameters proportionally imputed)' : null,
+            observation: remarks,
             observations: remarks,
-            scores
+            feedback: remarks,
+            pointer_missed: missedPointers,
+            ...canonicalParams,
+            parameters: canonicalParams,
           };
         });
 
@@ -593,17 +600,40 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           return;
         }
 
-        const parsedCalls = rawData.map((row, idx) => ({
-          id: `dialer-up-${Date.now()}-${idx}`,
-          phone_no: String(row['Phone No'] || row['phone_no'] || row['Phone Number'] || row['Customer Phone'] || '').trim(),
-          agent_id: String(row['Agent ID'] || row['agent_id'] || row['Agent'] || 'agent_01'),
-          duration: String(row['Duration'] || row['duration'] || row['Talk Time'] || '00:01:00'),
-          status: String(row['Status'] || row['status'] || 'Completed'),
-          call_date: String(row['Call Date'] || row['call_date'] || new Date().toISOString().replace('T', ' ').slice(0, 19)),
-          recording_file: String(row['Recording File'] || row['recording_file'] || row['Audio URL'] || ''),
-          process: String(row['Process'] || row['process'] || 'CenturyJoy'),
-          discarded: 0
-        })).filter(c => Boolean(c.phone_no));
+        const seenDialer = new Set();
+        const parsedCalls = rawData.map((row, idx) => {
+          const phone = String(row['Phone No'] || row['phone_no'] || row['Phone Number'] || row['Customer Phone'] || row['Mobile'] || row['Mobile Number'] || row['Customer Mobile'] || '').trim();
+          const ag = String(row['Agent ID'] || row['agent_id'] || row['Agent'] || row['RM Name'] || row['Agent Name'] || 'agent_01').trim();
+          const rawDt = row['Call Date'] || row['call_date'] || row['Date'] || row['Timestamp'] || '';
+          const normDate = parseDate(rawDt);
+          const timePart = typeof rawDt === 'string' && /\d{2}:\d{2}(:\d{2})?/.test(rawDt) ? rawDt.match(/\d{2}:\d{2}(:\d{2})?/)[0] : '00:00:00';
+          const callDateStr = normDate ? `${normDate} ${timePart}` : new Date().toISOString().replace('T', ' ').slice(0, 19);
+          const rawDur = row['Duration'] ?? row['duration'] ?? row['Talk Time'] ?? '00:01:00';
+          const durStr = (rawDur === 0 || rawDur === '0' || rawDur === '00:00:00') ? '00:00:00' : formatDurationHMS(rawDur);
+          const rmMatch = (rmDirectory || []).find((r) =>
+            (r.dialer_id && r.dialer_id.toLowerCase() === ag.toLowerCase()) ||
+            (r.rm_name && r.rm_name.toLowerCase() === ag.toLowerCase())
+          );
+
+          return {
+            id: `dialer-up-${Date.now()}-${idx}`,
+            phone_no: phone,
+            agent_id: ag,
+            rm_name: rmMatch?.rm_name || row['RM Name'] || ag,
+            duration: durStr,
+            status: String(row['Status'] || row['status'] || 'Completed'),
+            call_date: callDateStr,
+            recording_file: String(row['Recording File'] || row['recording_file'] || row['Audio URL'] || ''),
+            process: String(row['Process'] || row['process'] || rmMatch?.team_name || 'CenturyJoy'),
+            discarded: 0
+          };
+        }).filter((c) => {
+          if (!c.phone_no) return false;
+          const dk = `${c.phone_no}__${c.call_date}`;
+          if (seenDialer.has(dk)) return false;
+          seenDialer.add(dk);
+          return true;
+        });
 
         setDialerRows(parsedCalls);
         setIsProcessing(false);
@@ -1193,6 +1223,13 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </button>
                   </div>
 
+                  {/* Mode Toggle */}
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-slate-400 font-semibold">Ingestion Mode:</span>
+                    <button type="button" onClick={() => setQaMode('append')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'append' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Append</button>
+                    <button type="button" onClick={() => setQaMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace All</button>
+                  </div>
+
                   {/* Actions */}
                   <div className="flex justify-end gap-3 pt-2">
                     <button
@@ -1265,6 +1302,13 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     >
                       Change File
                     </button>
+                  </div>
+
+                  {/* Mode Toggle */}
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-slate-400 font-semibold">Ingestion Mode:</span>
+                    <button type="button" onClick={() => setDialerMode('append')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${dialerMode === 'append' ? 'bg-purple-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Append</button>
+                    <button type="button" onClick={() => setDialerMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${dialerMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace Queue</button>
                   </div>
 
                   {/* Actions */}
@@ -1437,9 +1481,14 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
+                                      onClick={async () => {
                                         if (window.confirm(`Delete upload record ${rec.id} (${rec.fileName})? This action cannot be undone.`)) {
-                                          deleteUploadRecord(rec.id);
+                                          try {
+                                            await deleteUploadRecord(rec.id);
+                                            setStatusMsg({ type: 'success', text: `Deleted upload record ${rec.id}.` });
+                                          } catch (err) {
+                                            setStatusMsg({ type: 'error', text: `Delete failed: ${err.message}` });
+                                          }
                                         }
                                       }}
                                       className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-600/30 text-red-400 hover:text-red-300 border border-slate-700 hover:border-red-500/50 transition-colors cursor-pointer"
@@ -1565,9 +1614,14 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              updateUploadRecord(editingRecord.id, editingRecord);
-                              setEditingRecord(null);
+                            onClick={async () => {
+                              try {
+                                await updateUploadRecord(editingRecord.id, editingRecord);
+                                setEditingRecord(null);
+                                setStatusMsg({ type: 'success', text: 'Upload record updated in cloud.' });
+                              } catch (err) {
+                                setStatusMsg({ type: 'error', text: `Update failed: ${err.message}` });
+                              }
                             }}
                             className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-lg shadow-sm flex items-center gap-1.5"
                           >
@@ -1671,16 +1725,21 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               if (!manualForm.fileName) {
-                                alert('Please provide a file name.');
+                                setStatusMsg({ type: 'error', text: 'Please provide a file name.' });
                                 return;
                               }
-                              addUploadRecord({
-                                ...manualForm,
-                                recordsCount: Number(manualForm.recordsCount || 0)
-                              });
-                              setIsAddingManual(false);
+                              try {
+                                await addUploadRecord({
+                                  ...manualForm,
+                                  recordsCount: Number(manualForm.recordsCount || 0)
+                                });
+                                setIsAddingManual(false);
+                                setStatusMsg({ type: 'success', text: 'Upload log record added to cloud.' });
+                              } catch (err) {
+                                setStatusMsg({ type: 'error', text: `Failed to add record: ${err.message}` });
+                              }
                             }}
                             className="px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm flex items-center gap-1.5"
                           >

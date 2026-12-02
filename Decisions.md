@@ -1625,3 +1625,16 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
 
 
 
+
+
+---
+
+## 19. Cross-Module Cloud Sync, Dynamic QC Analytics & RBAC Hardening
+- **Date:** 2026-12-02
+- **Model Version:** Antigravity Agent
+- **Context:** After deploying Private Vercel Blob + scrypt sessions, an exhaustive 18-login audit across Consolidated, Divisions & Pods, L2 Approvals, RM Telephony, QA & 7 QC Tools, Upload Center, and User Management uncovered stale `cacheSnapshotRef` closures, hardcoded month/manager/pod lists, un-filtered L2 subsections, concurrent unawaited QA mutations, and static `profiles` in `QcToolsSuite.jsx`.
+- **Decision:**
+  1. **Atomic Cloud Mutations & Fresh Snapshot Refs:** Eliminated stale `cacheSnapshotRef` reads in `DataContext.jsx`, made `import_telephony` + `rmMappings` atomic in `api/mutate.js`, and consolidated `QaScorecard.jsx` fatal/standard submission into a single atomic `await addQaAudit(payload, meta)` call.
+  2. **100% Dynamic Live Data Derivation:** Replaced hardcoded manager/pod/month lists and static `QcToolsSuite` profiles with dynamic computations from `filteredTickets`, `userScopedTelephony`, `userScopedQaAudits`, `hierarchy`, `rmDirectory`, and `customTeams`.
+  3. **Strict RBAC & Input/Export Hygiene:** Enforced `publicModulesConfig` consistently across `Navbar.jsx` and `UploadCenterModal.jsx`, restricted `Purge Historical Data (Dev)` to `isDeveloperUser(currentUser)`, guarded `Discard Pending` & zero-duration verify behind `canAudit`, and standardized all CSV exports on UTF-8 BOM `Blob` URLs.
+- **Verification:** `npm run build` (0 errors), `scripts/testSecurityHardening.cjs` (13/13), `scripts/testFatalAlertEndpoint.cjs` (3/3), and `verify_cloud_e2e.mjs` (all 18 logins + cloud persistence).

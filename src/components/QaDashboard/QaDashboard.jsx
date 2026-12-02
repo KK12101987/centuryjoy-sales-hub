@@ -55,17 +55,8 @@ export default function QaDashboard() {
   const allowedUploadTabs = getAllowedUploadTabs(currentUser);
   const canUploadQA = allowedUploadTabs.includes('qa') || allowedUploadTabs.includes('dialer');
   const qaScope = getAuditorScope(currentUser);
-  const isDev = Boolean(
-    currentUser && (
-      currentUser.role === ROLES.ADMIN ||
-      currentUser.role === 'admin' ||
-      isDeveloperUser(currentUser) ||
-      (currentUser.name || '').toLowerCase().includes('kushal') ||
-      (currentUser.email || '').toLowerCase().includes('kushal') ||
-      (currentUser.designation || '').toLowerCase().includes('developer') ||
-      (currentUser.designation || '').toLowerCase().includes('admin')
-    )
-  );
+  const isDev = Boolean(currentUser && isDeveloperUser(currentUser));
+  const [showAllDialer, setShowAllDialer] = useState(false);
 
   // Scoped Audits: Scoped strictly based on supervisory hierarchy, auditor assignments AND selected month
   const scopedQaAudits = useMemo(() => {
@@ -449,6 +440,12 @@ export default function QaDashboard() {
         if (fishboneFilter === 'Environment & Technology') {
           return obs.includes('noise') || obs.includes('delay') || obs.includes('dialer') || obs.includes('audio') || obs.includes('drop') || obs.includes('echo');
         }
+        if (fishboneFilter === 'Manpower & Coaching') {
+          return obs.includes('soft') || obs.includes('tone') || obs.includes('hold') || obs.includes('objection') || obs.includes('rapport') || obs.includes('agent');
+        }
+        if (fishboneFilter === 'Machine & Systems') {
+          return obs.includes('softphone') || obs.includes('mic') || obs.includes('system') || obs.includes('latency') || obs.includes('truncat') || obs.includes('freeze');
+        }
       }
       if (stratFilterTeam) {
         return (a.team_name || a.franchise || '').toLowerCase().includes(stratFilterTeam.toLowerCase());
@@ -627,16 +624,22 @@ export default function QaDashboard() {
                 />
               </div>
 
-              <button
-                onClick={() => {
-                  if (window.confirm('Are you sure you want to discard all remaining pending dialer calls?')) {
-                    discardAllPendingDialerCalls();
-                  }
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 cursor-pointer whitespace-nowrap"
-              >
-                Discard Pending
-              </button>
+              {canAudit && (
+                <button
+                  onClick={async () => {
+                    if (window.confirm('Are you sure you want to discard all remaining pending dialer calls?')) {
+                      try {
+                        await discardAllPendingDialerCalls();
+                      } catch (err) {
+                        alert(err?.message || 'Failed to discard pending dialer calls.');
+                      }
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 cursor-pointer whitespace-nowrap"
+                >
+                  Discard Pending
+                </button>
+              )}
             </div>
           </div>
 
@@ -661,10 +664,21 @@ export default function QaDashboard() {
                     </td>
                   </tr>
                 ) : (
-                  currentDialerDisplay.slice(0, 50).map((call) => (
-                    <tr key={call.id || call.phone_no} className="hover:bg-slate-50/70 dark:hover:bg-slate-850/40">
+                  (showAllDialer ? currentDialerDisplay : currentDialerDisplay.slice(0, 50)).map((call) => {
+                    const rowKey = call.id || call.phone_no;
+                    return (
+                    <tr key={rowKey} className="hover:bg-slate-50/70 dark:hover:bg-slate-850/40">
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
-                        {call.phone_no}
+                        <div>{call.phone_no}</div>
+                        {call.recording_file && (
+                          /^https?:\/\//i.test(String(call.recording_file)) ? (
+                            <audio controls preload="none" src={call.recording_file} className="mt-1 h-6 w-44" />
+                          ) : (
+                            <div className="text-[10px] font-normal text-indigo-400 truncate max-w-[180px]" title={call.recording_file}>
+                              Audio: {call.recording_file}
+                            </div>
+                          )
+                        )}
                       </td>
                       <td className="py-2.5 px-3 font-mono font-semibold text-slate-600 dark:text-slate-300">
                         {call.duration}
@@ -683,31 +697,35 @@ export default function QaDashboard() {
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         {dialerSubTab === 'zero' ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <input
-                              type="text"
-                              placeholder="00:02:00"
-                              value={editingDuration[call.phone_no] !== undefined ? editingDuration[call.phone_no] : call.duration}
-                              onChange={(e) => setEditingDuration({ ...editingDuration, [call.phone_no]: e.target.value })}
-                              className="w-20 px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono"
-                            />
-                            <button
-                              onClick={() => {
-                                updateDialerCall(call.phone_no, { duration: editingDuration[call.phone_no] || '00:01:00' });
-                              }}
-                              className="px-2 py-1 rounded bg-brand-600 text-white text-[11px] font-bold"
-                            >
-                              Update
-                            </button>
-                            <button
-                              onClick={() => {
-                                updateDialerCall(call.phone_no, { status: 'Disposed - Zero Duration' });
-                              }}
-                              className="px-2 py-1 rounded bg-slate-800 text-slate-300 text-[11px]"
-                            >
-                              Dispose
-                            </button>
-                          </div>
+                          canAudit ? (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <input
+                                type="text"
+                                placeholder="00:02:00"
+                                value={editingDuration[rowKey] !== undefined ? editingDuration[rowKey] : call.duration}
+                                onChange={(e) => setEditingDuration({ ...editingDuration, [rowKey]: e.target.value })}
+                                className="w-20 px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono text-white"
+                              />
+                              <button
+                                onClick={() => {
+                                  updateDialerCall(rowKey, { duration: editingDuration[rowKey] || '00:01:00' });
+                                }}
+                                className="px-2 py-1 rounded bg-brand-600 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                Update
+                              </button>
+                              <button
+                                onClick={() => {
+                                  updateDialerCall(rowKey, { status: 'Disposed - Zero Duration' });
+                                }}
+                                className="px-2 py-1 rounded bg-slate-800 text-slate-300 text-[11px] cursor-pointer"
+                              >
+                                Dispose
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">Auditor Only</span>
+                          )
                         ) : dialerSubTab === 'disposed' ? (
                           <span className="text-[11px] text-slate-500 italic">Disposed</span>
                         ) : (
@@ -731,11 +749,26 @@ export default function QaDashboard() {
                         )}
                       </td>
                     </tr>
-                  ))
+                  );
+                  })
                 )}
               </tbody>
             </table>
           </div>
+          {currentDialerDisplay.length > 50 && (
+            <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+              <span>
+                Showing {showAllDialer ? currentDialerDisplay.length : 50} of {currentDialerDisplay.length} calls
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllDialer((v) => !v)}
+                className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              >
+                {showAllDialer ? 'Show First 50' : `Show All ${currentDialerDisplay.length} Calls`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1004,6 +1037,8 @@ export default function QaDashboard() {
             activeDatasetMeta={activeDatasetMeta}
             onOpenUploadModal={() => openUploadModal('qa')}
             onNavigateToScorecard={() => setActiveTab('scorecard')}
+            canAudit={canAudit}
+            canUploadQA={canUploadQA}
             onRestoreDefault={() => {
               restoreDefaultQaAudits();
               setPurgeNotification('Default 225 historical audits restored successfully.');
@@ -1095,15 +1130,7 @@ export default function QaDashboard() {
                             </td>
                             <td className="py-2.5 px-3 text-right">
                               <button
-                                onClick={() => {
-                                  setSelectedAuditTarget({
-                                    id: audit.id,
-                                    phone_no: audit.mobile_number || '9876543210',
-                                    rm_name: audit.rm_name,
-                                    duration: audit.call_duration || '03:15'
-                                  });
-                                  setActiveTab('scorecard');
-                                }}
+                                onClick={() => handleViewAudit(audit)}
                                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer"
                               >
                                 View Scorecard
@@ -1256,8 +1283,8 @@ export default function QaDashboard() {
                     <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
                       {audit.auditor_name}
                     </td>
-                    <td className="py-3 px-4 text-slate-500 max-w-[280px] truncate" title={audit.pointer_missed || audit.feedback}>
-                      {audit.pointer_missed || audit.feedback}
+                    <td className="py-3 px-4 text-slate-500 max-w-[280px] truncate" title={audit.pointer_missed || audit.observation || audit.feedback}>
+                      {audit.pointer_missed || audit.observation || audit.feedback || 'All checkpoints verified'}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <button

@@ -124,6 +124,7 @@ export default function UserManagement() {
     promoteEmployee,
     lastOffboardAction,
     customTeams,
+    removedTeams,
     addNewTeam,
     addNewMemberToTeam,
     removeTeam,
@@ -231,17 +232,30 @@ export default function UserManagement() {
     effectiveDate: new Date().toISOString().split('T')[0],
   });
 
-  const managersList = ['Surajit Laha', 'Niladri Bhadra', 'Arijit Nath', 'Amit Singal'];
-  const captainsList = [
-    'Arshi Afreen Jamal',
-    'Mousumi Chakraborty',
-    'Nasima Banu',
-    'Pallabi Chura',
-    'Ranjana Mohajan',
-    'Shiuli Bhattacharjee',
-    'Silpa Palchina',
-    'Direct Supervision (Physical)'
-  ];
+  const managersList = useMemo(() => {
+    const defaults = ['Surajit Laha', 'Niladri Bhadra', 'Arijit Nath', 'Amit Singal'];
+    const fromTree = Object.keys(hierarchy?.tree || {});
+    const fromRms = (rmDirectory || []).map((r) => (r.manager_name || '').trim()).filter(Boolean);
+    return [...new Set([...defaults, ...fromTree, ...fromRms])];
+  }, [hierarchy, rmDirectory]);
+
+  const captainsList = useMemo(() => {
+    const defaults = [
+      'Arshi Afreen Jamal',
+      'Mousumi Chakraborty',
+      'Nasima Banu',
+      'Pallabi Chura',
+      'Ranjana Mohajan',
+      'Shiuli Bhattacharjee',
+      'Silpa Palchina',
+      'Direct Supervision (Physical)'
+    ];
+    const fromRms = (rmDirectory || [])
+      .filter((r) => r.status !== 'inactive' && (r.designation || '').toLowerCase().includes('captain'))
+      .map((r) => (r.rm_name || '').trim())
+      .filter(Boolean);
+    return [...new Set([...defaults, ...fromRms])];
+  }, [rmDirectory]);
 
   // Distinct Teams List (All Canonical Digital Teams + Custom Pods, excluding dissolved teams)
   const teamsList = useMemo(() => {
@@ -254,11 +268,7 @@ export default function UserManagement() {
       'SoarZone-II',
       'Zenith Pod'
     ];
-    let removedTeams = [];
-    try {
-      const saved = localStorage.getItem('century_removed_teams_v2');
-      if (saved) removedTeams = JSON.parse(saved);
-    } catch (e) {}
+    const removedList = Array.isArray(removedTeams) ? removedTeams : [];
 
     const fromRms = (rmDirectory || [])
       .map((r) => (r.team_name || '').trim())
@@ -266,9 +276,9 @@ export default function UserManagement() {
     const fromCustom = customTeams || [];
     const combined = [...new Set([...canonical, ...fromCustom, ...fromRms])];
     return combined
-      .filter((t) => !removedTeams.some((rt) => rt.toLowerCase() === t.toLowerCase()))
+      .filter((t) => !removedList.some((rt) => rt.toLowerCase() === t.toLowerCase()))
       .sort();
-  }, [rmDirectory, customTeams]);
+  }, [rmDirectory, customTeams, removedTeams]);
 
   // Filtered users for Tab 1 User Accounts
   const filteredUsers = useMemo(() => {
@@ -594,7 +604,7 @@ export default function UserManagement() {
 
   // Keep resigningCaptainName pointing to an active captain
   useEffect(() => {
-    if (!resigningCaptainName && activeCaptainsList.length > 0) {
+    if (activeCaptainsList.length > 0 && !activeCaptainsList.some((c) => c.rm_name === resigningCaptainName)) {
       setResigningCaptainName(activeCaptainsList[0].rm_name);
     }
   }, [activeCaptainsList, resigningCaptainName]);
@@ -763,9 +773,11 @@ export default function UserManagement() {
   };
 
   const handleApplyAllModules = () => {
+    const allMods = ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
+    if (formData.role === ROLES.ADMIN) allMods.push('users');
     setFormData((prev) => ({ 
       ...prev, 
-      permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] 
+      permittedModules: allMods
     }));
   };
 
@@ -1039,9 +1051,9 @@ export default function UserManagement() {
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 inline-flex items-center gap-1">
                             <span>✓ Full Ingestion (4 Sources)</span>
                           </span>
-                        ) : userUploadTabs.includes('dialer') ? (
+                        ) : userUploadTabs.includes('dialer') || userUploadTabs.includes('telephony') || userUploadTabs.includes('qa') ? (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 inline-flex items-center gap-1">
-                            <span>✓ Dialer, Telephony &amp; QA</span>
+                            <span>✓ {[userUploadTabs.includes('dialer') && 'Dialer', userUploadTabs.includes('telephony') && 'Telephony', userUploadTabs.includes('qa') && 'QA'].filter(Boolean).join(' & ')}</span>
                           </span>
                         ) : userUploadTabs.includes('l2') ? (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 inline-flex items-center gap-1">
@@ -1859,7 +1871,7 @@ export default function UserManagement() {
                           <div className="text-[11px] text-slate-500 mt-0.5">{rm.team_name} • Sup: {rm.captain_name || 'Direct'}</div>
                         </td>
                         <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                          <div className="font-medium">{rm.deactivationDate || 'Recent'}</div>
+                          <div className="font-medium">{rm.deactivatedAt || rm.deactivationDate || 'Recent'}</div>
                           <div className="text-[11px] text-slate-400 italic">{rm.deactivationReason || 'Resignation'}</div>
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -2311,21 +2323,27 @@ export default function UserManagement() {
 
             <div className="flex items-center gap-2 flex-wrap">
               <button
-                onClick={() => setAllPublicModules({ consolidated: false, divisions: false, l2: true, productivity: false, qa: false })}
+                onClick={async () => {
+                  try { await setAllPublicModules({ consolidated: false, divisions: false, l2: true, productivity: false, qa: false }); } catch (err) { alert(err?.message || 'Failed to update gates'); }
+                }}
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
                 <span>L2 Only (Staging)</span>
               </button>
               <button
-                onClick={() => setAllPublicModules({ consolidated: true, divisions: true, l2: true, productivity: true, qa: true })}
+                onClick={async () => {
+                  try { await setAllPublicModules({ consolidated: true, divisions: true, l2: true, productivity: true, qa: true }); } catch (err) { alert(err?.message || 'Failed to update gates'); }
+                }}
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <Unlock className="w-3.5 h-3.5" />
                 <span>Turn All ON</span>
               </button>
               <button
-                onClick={() => setAllPublicModules({ consolidated: false, divisions: false, l2: false, productivity: false, qa: false })}
+                onClick={async () => {
+                  try { await setAllPublicModules({ consolidated: false, divisions: false, l2: false, productivity: false, qa: false }); } catch (err) { alert(err?.message || 'Failed to update gates'); }
+                }}
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -2422,7 +2440,9 @@ export default function UserManagement() {
                       type="button"
                       role="switch"
                       aria-checked={isPublic}
-                      onClick={() => updatePublicModuleToggle(m.key, !isPublic)}
+                      onClick={async () => {
+                        try { await updatePublicModuleToggle(m.key, !isPublic); } catch (err) { alert(err?.message || 'Failed to toggle module'); }
+                      }}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
                         isPublic ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
                       }`}

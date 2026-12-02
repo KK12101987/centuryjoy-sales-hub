@@ -23,16 +23,9 @@ import {
   Check
 } from 'lucide-react';
 
-const SENIOR_MANAGERS = [
-  { id: 'Niladri Bhadra', name: 'Niladri Bhadra', type: 'digital', pods: ['SoarZone-I', 'SoarZone-II'] },
-  { id: 'Surajit Laha', name: 'Surajit Laha', type: 'digital', pods: ['Catlyst-I', 'Catlyst-II'] },
-  { id: 'Arijit Nath', name: 'Arijit Nath', type: 'digital', pods: ['Unity-II', 'Unity-I', 'Zenith Pod'] },
-  { id: 'Amit Singal', name: 'Amit Singal', type: 'physical', pods: [] }
-];
-
-const POD_CAPTAINS = [
+const CANONICAL_POD_META = [
   { captain: 'Arshi Afreen Jamal', team: 'Unity-II', manager: 'Arijit Nath', badge: 'High Volume' },
-  { captain: 'Mousumi Chakraborty', team: 'Unity-I', manager: 'Arijit Nath', badge: 'Balanced' },
+  { captain: 'Arijit Nath', team: 'Unity-I', manager: 'Arijit Nath', badge: 'Interim Failover' },
   { captain: 'Silpa Palchina', team: 'Zenith Pod', manager: 'Arijit Nath', badge: 'Specialist' },
   { captain: 'Nasima Banu', team: 'Catlyst-II', manager: 'Surajit Laha', badge: 'High Volume' },
   { captain: 'Pallabi Chura', team: 'Catlyst-I', manager: 'Surajit Laha', badge: 'Balanced' },
@@ -47,7 +40,6 @@ const evaluatePerformanceTier = (dials, connRate, qaScore, fatalCount) => {
       color: 'bg-slate-800/80 text-slate-400 border-slate-700/80'
     };
   }
-  // Fatal Parameter Breaches strictly override general QA/productivity
   if (fatalCount >= 2) {
     return {
       tier: `Critical (${fatalCount} Fatals)`,
@@ -60,8 +52,12 @@ const evaluatePerformanceTier = (dials, connRate, qaScore, fatalCount) => {
       color: 'bg-rose-950/60 text-rose-300 border-rose-800/60'
     };
   }
-  // Zero Fatalities - standard operational criteria
   const rateNum = Number(connRate) || 0;
+  if (qaScore === '—' || qaScore === null || qaScore === undefined) {
+    return rateNum >= 48
+      ? { tier: 'Active (QA Pending)', color: 'bg-blue-950/60 text-blue-300 border-blue-800/60' }
+      : { tier: 'Needs Coaching', color: 'bg-amber-950/60 text-amber-300 border-amber-800/60' };
+  }
   const scoreNum = Number(qaScore) || 0;
   if (rateNum >= 54 && scoreNum >= 86) {
     return {
@@ -88,15 +84,73 @@ export default function ManagerHub() {
     scopedTickets, 
     tickets, 
     scopedTelephony, 
+    userScopedTelephony,
     telephony, 
     scopedQaAudits, 
+    userScopedQaAudits,
     qaAudits,
     rmDirectory,
     hierarchy,
+    customTeams,
+    removedTeams,
+    availableMonths,
     selectedMonth,
     coachingLogs,
     logCoachingAction
   } = useData();
+
+  // Dynamic Senior Managers & Pod Captains derived from live hierarchy + active rmDirectory + customTeams
+  const removedSet = useMemo(
+    () => new Set((removedTeams || []).map((t) => String(t).toLowerCase().trim())),
+    [removedTeams]
+  );
+
+  const seniorManagersList = useMemo(() => {
+    const names = new Set(['Niladri Bhadra', 'Surajit Laha', 'Arijit Nath', 'Amit Singal']);
+    for (const m of Object.keys(hierarchy?.tree || {})) {
+      if (m && m !== 'all') names.add(m);
+    }
+    for (const rm of rmDirectory || []) {
+      if (rm.status !== 'inactive' && rm.manager_name && rm.manager_name !== 'all') {
+        names.add(rm.manager_name);
+      }
+    }
+    return Array.from(names).map((name) => ({
+      id: name,
+      name,
+      type: name === 'Amit Singal' || name.toLowerCase().includes('singal') ? 'physical' : 'digital',
+    }));
+  }, [hierarchy, rmDirectory]);
+
+  const podCaptainsList = useMemo(() => {
+    const map = new Map();
+    for (const p of CANONICAL_POD_META) {
+      if (!removedSet.has(p.team.toLowerCase())) {
+        map.set(p.team.toLowerCase(), { ...p });
+      }
+    }
+    for (const rm of rmDirectory || []) {
+      if (rm.status === 'inactive') continue;
+      const tName = (rm.team_name || '').trim();
+      const cap = (rm.captain_name || '').trim();
+      const mgr = (rm.manager_name || '').trim();
+      if (!tName || !mgr || removedSet.has(tName.toLowerCase()) || tName.toLowerCase().includes('physical')) continue;
+      if (!map.has(tName.toLowerCase())) {
+        map.set(tName.toLowerCase(), {
+          captain: cap || mgr,
+          team: tName,
+          manager: mgr,
+          badge: 'Active Pod',
+        });
+      }
+    }
+    for (const ct of customTeams || []) {
+      if (ct && !removedSet.has(ct.toLowerCase()) && !map.has(ct.toLowerCase())) {
+        map.set(ct.toLowerCase(), { captain: ct, team: ct, manager: 'Arijit Nath', badge: 'Custom Pod' });
+      }
+    }
+    return Array.from(map.values());
+  }, [rmDirectory, customTeams, removedSet]);
 
   // Role resolution
   const isSuperAdmin = currentUser?.role === 'admin' || currentUser?.email?.includes('kushal') || currentUser?.email?.includes('tanmoy') || currentUser?.email?.includes('nabonita') || currentUser?.email?.includes('admin@centuryply.com');
@@ -108,7 +162,7 @@ export default function ManagerHub() {
     : (isManager ? currentUser.name : 'Niladri Bhadra');
   const effectiveCaptainName = (currentUser?.captainKey && currentUser.captainKey !== 'all')
     ? currentUser.captainKey
-    : (isCaptain ? (currentUser.teamName || currentUser.name) : 'Arshi Afreen Jamal');
+    : (isCaptain ? (currentUser.teamName || currentUser.name) : (podCaptainsList[0]?.captain || 'Arshi Afreen Jamal'));
 
   // Admin View State
   const [viewType, setViewType] = useState(() => (isCaptain ? 'pod' : 'manager'));
@@ -116,8 +170,12 @@ export default function ManagerHub() {
   const [selectedPodCaptain, setSelectedPodCaptain] = useState(() => effectiveCaptainName);
 
   // Active Manager or Pod Determination
-  const activeManagerName = isManager ? effectiveManagerName : (isSuperAdmin ? (selectedManager && selectedManager !== 'all' ? selectedManager : 'Niladri Bhadra') : 'Niladri Bhadra');
-  const activeCaptainName = isCaptain ? effectiveCaptainName : (isSuperAdmin ? (selectedPodCaptain && selectedPodCaptain !== 'all' ? selectedPodCaptain : 'Arshi Afreen Jamal') : 'Arshi Afreen Jamal');
+  const activeManagerName = isManager
+    ? effectiveManagerName
+    : isCaptain
+    ? (currentUser?.managerKey && currentUser.managerKey !== 'all' ? currentUser.managerKey : 'Arijit Nath')
+    : (selectedManager && selectedManager !== 'all' ? selectedManager : 'Niladri Bhadra');
+  const activeCaptainName = isCaptain ? effectiveCaptainName : (selectedPodCaptain && selectedPodCaptain !== 'all' ? selectedPodCaptain : (podCaptainsList[0]?.captain || 'Arshi Afreen Jamal'));
   const isPhysicalManager = activeManagerName === 'Amit Singal' || activeManagerName.toLowerCase().includes('singal');
 
   // Coaching Action Modal States
@@ -177,11 +235,7 @@ export default function ManagerHub() {
   }, [divisionTickets]);
 
   const divisionAuditableCount = useMemo(() => {
-    return divisionTickets.filter((t) => {
-      const inv = (t.invType || t.inv_type || '').toLowerCase();
-      const isAud = (t.isAuditable || t.is_auditable || '').toLowerCase() === 'yes';
-      return isAud || (inv.includes('auditable') && !inv.includes('non'));
-    }).length;
+    return divisionTickets.filter((t) => (t.invType || t.inv_type || 'Auditable') !== 'Non-Auditable').length;
   }, [divisionTickets]);
 
   const divisionTelephony = useMemo(() => {
@@ -189,15 +243,15 @@ export default function ManagerHub() {
   }, [baseTelephony, activeManagerName]);
 
   const divisionDials = useMemo(() => {
-    return divisionTelephony.reduce((sum, r) => sum + (r.t || 0), 0);
+    return divisionTelephony.reduce((sum, r) => sum + (r.t ?? r.n ?? 0), 0);
   }, [divisionTelephony]);
 
   const divisionConnected = useMemo(() => {
-    return divisionTelephony.reduce((sum, r) => sum + (r.conn || 0), 0);
+    return divisionTelephony.reduce((sum, r) => sum + (r.conn ?? r.k ?? 0), 0);
   }, [divisionTelephony]);
 
   const divisionDuration = useMemo(() => {
-    return divisionTelephony.reduce((sum, r) => sum + (r.dur || 0), 0);
+    return divisionTelephony.reduce((sum, r) => sum + (r.dur ?? r.h ?? 0), 0);
   }, [divisionTelephony]);
 
   const divisionConnRate = divisionDials > 0 ? ((divisionConnected / divisionDials) * 100).toFixed(1) : '0.0';
@@ -220,9 +274,8 @@ export default function ManagerHub() {
   // Subordinate Pod Breakdown for Manager
   const divisionPods = useMemo(() => {
     if (isPhysicalManager) return [];
-    
-    // Legitimate subordinate digital pods assigned to this Senior Manager
-    const managerPods = POD_CAPTAINS.filter(
+
+    const managerPods = podCaptainsList.filter(
       (p) => p.manager.toLowerCase() === activeManagerName.toLowerCase()
     );
 
@@ -230,7 +283,6 @@ export default function ManagerHub() {
       const capName = p.captain;
       const podTeam = p.team;
 
-      // Telephony strictly scoped to this manager AND this specific pod / captain (exact matching to avoid prefix collision)
       const capTele = baseTelephony.filter((r) => {
         const mMatch = r.m && r.m.toLowerCase() === activeManagerName.toLowerCase();
         if (!mMatch) return false;
@@ -239,11 +291,10 @@ export default function ManagerHub() {
         return cMatch || tMatch;
       });
 
-      const podDials = capTele.reduce((sum, r) => sum + (r.t || 0), 0);
-      const podConn = capTele.reduce((sum, r) => sum + (r.conn || 0), 0);
+      const podDials = capTele.reduce((sum, r) => sum + (r.t ?? r.n ?? 0), 0);
+      const podConn = capTele.reduce((sum, r) => sum + (r.conn ?? r.k ?? 0), 0);
       const connRate = podDials > 0 ? ((podConn / podDials) * 100).toFixed(1) : '0.0';
 
-      // QA Audits strictly scoped to this manager AND this specific pod / captain (exact matching)
       const capQa = baseQa.filter((a) => {
         const mMatch = a.manager_name && a.manager_name.toLowerCase() === activeManagerName.toLowerCase();
         if (!mMatch) return false;
@@ -253,11 +304,10 @@ export default function ManagerHub() {
       });
 
       const validQa = capQa.filter((a) => !a.is_fatal);
-      const qaScore = validQa.length > 0 
-        ? (validQa.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / validQa.length).toFixed(1) 
-        : '85.0';
-      
-      // Tickets strictly scoped to this manager AND this specific pod (exact matching)
+      const qaScore = validQa.length > 0
+        ? (validQa.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / validQa.length).toFixed(1)
+        : (capQa.length > 0 ? '0.0' : '—');
+
       const podTickets = baseTickets.filter((t) => {
         const mMatch = t.manager && t.manager.toLowerCase() === activeManagerName.toLowerCase();
         if (!mMatch) return false;
@@ -270,8 +320,8 @@ export default function ManagerHub() {
       });
       const podDisb = podTickets.reduce((s, t) => s + (Number(t.finalTotalAmount) || 0), 0);
 
-      // Active RMs count for this pod
       const podRmsCount = (rmDirectory || []).filter((rm) => {
+        if (rm.status === 'inactive') return false;
         const mMatch = rm.manager_name && rm.manager_name.toLowerCase() === activeManagerName.toLowerCase();
         if (!mMatch) return false;
         const cMatch = rm.captain_name && rm.captain_name.toLowerCase() === capName.toLowerCase();
@@ -292,55 +342,84 @@ export default function ManagerHub() {
         auditsCount: capQa.length
       };
     });
-  }, [activeManagerName, isPhysicalManager, baseTelephony, baseQa, baseTickets, rmDirectory]);
+  }, [activeManagerName, isPhysicalManager, podCaptainsList, baseTelephony, baseQa, baseTickets, rmDirectory]);
 
-  // RM Roster for this Division
+  // Helper to check if RM coached in the active month
+  const isRmCoachedInMonth = (rmName) => (coachingLogs || []).some((c) => {
+    const matchName = c.rmName?.toLowerCase() === rmName?.toLowerCase();
+    const matchStatus = c.status === 'Completed';
+    const matchMonth = !selectedMonth || selectedMonth === 'all' || !c.date || c.date.startsWith(selectedMonth);
+    return matchName && matchStatus && matchMonth;
+  });
+
+  // RM Roster for this Division (active rmDirectory + any newly uploaded RMs)
   const divisionRms = useMemo(() => {
     if (isPhysicalManager) return [];
-    return (rmDirectory || [])
-      .filter((rm) => rm.manager_name === activeManagerName)
-      .map((rm) => {
-        const rmTele = baseTelephony.filter((r) => ((r.r || r.rm || '')).toLowerCase() === (rm.rm_name || '').toLowerCase());
-        const dials = rmTele.reduce((s, r) => s + (r.t || 0), 0);
-        const conn = rmTele.reduce((s, r) => s + (r.conn || 0), 0);
-        const dur = rmTele.reduce((s, r) => s + (r.dur || 0), 0);
-        const connRate = dials > 0 ? ((conn / dials) * 100).toFixed(1) : '0.0';
-        const rmAudits = baseQa.filter((a) => (a.rm_name || '').toLowerCase() === (rm.rm_name || '').toLowerCase());
-        const fatalCount = rmAudits.filter((a) => a.is_fatal).length;
-        const validQa = rmAudits.filter((a) => !a.is_fatal);
-        const qaScore = validQa.length > 0 
-          ? (validQa.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / validQa.length).toFixed(1) 
-          : (rmAudits.length > 0 ? '0.0' : '85.0');
-        const perf = evaluatePerformanceTier(dials, connRate, qaScore, fatalCount);
+    const activeDir = (rmDirectory || []).filter(
+      (rm) => rm.status !== 'inactive' && (rm.manager_name || '').toLowerCase() === activeManagerName.toLowerCase()
+    );
+    const seen = new Set(activeDir.map((r) => (r.rm_name || '').toLowerCase()));
+    const combined = [...activeDir];
+    for (const r of baseTelephony) {
+      if ((r.m || '').toLowerCase() !== activeManagerName.toLowerCase()) continue;
+      const rn = (r.r || r.rm || '').trim();
+      if (rn && !seen.has(rn.toLowerCase())) {
+        seen.add(rn.toLowerCase());
+        combined.push({ rm_name: rn, captain_name: r.c || 'Direct Team', team_name: r.a || 'Telephony', manager_name: activeManagerName });
+      }
+    }
 
-        const isCoached = (coachingLogs || []).some(
-          (c) => c.rmName?.toLowerCase() === rm.rm_name?.toLowerCase() && c.status === 'Completed'
-        );
+    return combined.map((rm) => {
+      const rmTele = baseTelephony.filter((r) => ((r.r || r.rm || '')).toLowerCase() === (rm.rm_name || '').toLowerCase());
+      const dials = rmTele.reduce((s, r) => s + (r.t ?? r.n ?? 0), 0);
+      const conn = rmTele.reduce((s, r) => s + (r.conn ?? r.k ?? 0), 0);
+      const dur = rmTele.reduce((s, r) => s + (r.dur ?? r.h ?? 0), 0);
+      const connRate = dials > 0 ? ((conn / dials) * 100).toFixed(1) : '0.0';
+      const rmAudits = baseQa.filter((a) => (a.rm_name || '').toLowerCase() === (rm.rm_name || '').toLowerCase());
+      const fatalCount = rmAudits.filter((a) => a.is_fatal).length;
+      const validQa = rmAudits.filter((a) => !a.is_fatal);
+      const qaScore = validQa.length > 0
+        ? (validQa.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / validQa.length).toFixed(1)
+        : (rmAudits.length > 0 ? '0.0' : '—');
+      const perf = evaluatePerformanceTier(dials, connRate, qaScore, fatalCount);
 
-        return {
-          rm_name: rm.rm_name,
-          captain_name: rm.captain_name,
-          team_name: rm.team_name,
-          dials,
-          connected: conn,
-          connRate,
-          duration: dur,
-          qaScore,
-          fatalCount,
-          badge: perf.tier,
-          badgeColor: perf.color,
-          isCoached
-        };
-      })
-      .sort((a, b) => b.dials - a.dials);
-  }, [activeManagerName, isPhysicalManager, rmDirectory, baseTelephony, baseQa, coachingLogs]);
+      return {
+        rm_name: rm.rm_name,
+        captain_name: rm.captain_name,
+        manager_name: rm.manager_name || activeManagerName,
+        team_name: rm.team_name,
+        dials,
+        connected: conn,
+        connRate,
+        duration: dur,
+        qaScore,
+        fatalCount,
+        badge: perf.tier,
+        badgeColor: perf.color,
+        isCoached: isRmCoachedInMonth(rm.rm_name)
+      };
+    }).sort((a, b) => b.dials - a.dials);
+  }, [activeManagerName, isPhysicalManager, rmDirectory, baseTelephony, baseQa, coachingLogs, selectedMonth]);
 
   // -------------------------------------------------------------
   // B. POD CAPTAIN COMMAND DASHBOARD COMPUTATIONS
   // -------------------------------------------------------------
   const activePodConfig = useMemo(() => {
-    return POD_CAPTAINS.find((p) => p.captain.toLowerCase() === activeCaptainName.toLowerCase()) || POD_CAPTAINS[0];
-  }, [activeCaptainName]);
+    const q = (activeCaptainName || '').toLowerCase().trim();
+    const matched = podCaptainsList.find(
+      (p) => p.captain.toLowerCase() === q || p.team.toLowerCase() === q
+    );
+    if (matched) return matched;
+    if (isCaptain) {
+      return {
+        captain: currentUser?.captainKey || currentUser?.name || activeCaptainName,
+        team: currentUser?.teamName || activeCaptainName,
+        manager: currentUser?.managerKey || activeManagerName,
+        badge: 'Active Pod',
+      };
+    }
+    return podCaptainsList[0] || { captain: activeCaptainName, team: activeCaptainName, manager: activeManagerName, badge: 'Active Pod' };
+  }, [podCaptainsList, activeCaptainName, isCaptain, currentUser, activeManagerName]);
 
   const podTelephony = useMemo(() => {
     return baseTelephony.filter((r) => {
@@ -351,15 +430,15 @@ export default function ManagerHub() {
   }, [baseTelephony, activePodConfig]);
 
   const podTotalDials = useMemo(() => {
-    return podTelephony.reduce((s, r) => s + (r.t || 0), 0);
+    return podTelephony.reduce((s, r) => s + (r.t ?? r.n ?? 0), 0);
   }, [podTelephony]);
 
   const podTotalConnected = useMemo(() => {
-    return podTelephony.reduce((s, r) => s + (r.conn || 0), 0);
+    return podTelephony.reduce((s, r) => s + (r.conn ?? r.k ?? 0), 0);
   }, [podTelephony]);
 
   const podTotalDuration = useMemo(() => {
-    return podTelephony.reduce((s, r) => s + (r.dur || 0), 0);
+    return podTelephony.reduce((s, r) => s + (r.dur ?? r.h ?? 0), 0);
   }, [podTelephony]);
 
   const podConnRate = podTotalDials > 0 ? ((podTotalConnected / podTotalDials) * 100).toFixed(1) : '0.0';
@@ -375,7 +454,7 @@ export default function ManagerHub() {
 
   const podAvgQaScore = useMemo(() => {
     const valid = podQa.filter((a) => !a.is_fatal);
-    if (valid.length === 0) return '85.8';
+    if (valid.length === 0) return podQa.length > 0 ? '0.0' : '—';
     return (valid.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / valid.length).toFixed(1);
   }, [podQa]);
 
@@ -383,89 +462,101 @@ export default function ManagerHub() {
     return podQa.filter((a) => a.is_fatal).length;
   }, [podQa]);
 
-  // Pod RMs Roster
   const podRms = useMemo(() => {
-    return (rmDirectory || [])
-      .filter((rm) => {
-        const cMatch = rm.captain_name?.toLowerCase() === activePodConfig.captain.toLowerCase();
-        const tMatch = rm.team_name?.toLowerCase() === activePodConfig.team.toLowerCase();
-        return cMatch || tMatch;
-      })
-      .map((rm) => {
-        const rmTele = podTelephony.filter((r) => ((r.r || r.rm || '')).toLowerCase() === (rm.rm_name || '').toLowerCase());
-        const dials = rmTele.reduce((s, r) => s + (r.t || 0), 0);
-        const conn = rmTele.reduce((s, r) => s + (r.conn || 0), 0);
-        const dur = rmTele.reduce((s, r) => s + (r.dur || 0), 0);
-        const connRate = dials > 0 ? ((conn / dials) * 100).toFixed(1) : '0.0';
-        const rmAudits = podQa.filter((a) => (a.rm_name || '').toLowerCase() === (rm.rm_name || '').toLowerCase());
-        const fatalCount = rmAudits.filter((a) => a.is_fatal).length;
-        const validQa = rmAudits.filter((a) => !a.is_fatal);
-        const qaScore = validQa.length > 0 
-          ? (validQa.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / validQa.length).toFixed(1) 
-          : (rmAudits.length > 0 ? '0.0' : '85.0');
-        const perf = evaluatePerformanceTier(dials, connRate, qaScore, fatalCount);
+    const activePodDir = (rmDirectory || []).filter((rm) => {
+      if (rm.status === 'inactive') return false;
+      const cMatch = rm.captain_name?.toLowerCase() === activePodConfig.captain.toLowerCase();
+      const tMatch = rm.team_name?.toLowerCase() === activePodConfig.team.toLowerCase();
+      return cMatch || tMatch;
+    });
+    const seen = new Set(activePodDir.map((r) => (r.rm_name || '').toLowerCase()));
+    const combined = [...activePodDir];
+    for (const r of podTelephony) {
+      const rn = (r.r || r.rm || '').trim();
+      if (rn && !seen.has(rn.toLowerCase())) {
+        seen.add(rn.toLowerCase());
+        combined.push({ rm_name: rn, captain_name: activePodConfig.captain, team_name: activePodConfig.team, manager_name: activePodConfig.manager });
+      }
+    }
 
-        const isCoached = (coachingLogs || []).some(
-          (c) => c.rmName?.toLowerCase() === rm.rm_name?.toLowerCase() && c.status === 'Completed'
-        );
+    return combined.map((rm) => {
+      const rmTele = podTelephony.filter((r) => ((r.r || r.rm || '')).toLowerCase() === (rm.rm_name || '').toLowerCase());
+      const dials = rmTele.reduce((s, r) => s + (r.t ?? r.n ?? 0), 0);
+      const conn = rmTele.reduce((s, r) => s + (r.conn ?? r.k ?? 0), 0);
+      const dur = rmTele.reduce((s, r) => s + (r.dur ?? r.h ?? 0), 0);
+      const connRate = dials > 0 ? ((conn / dials) * 100).toFixed(1) : '0.0';
+      const rmAudits = podQa.filter((a) => (a.rm_name || '').toLowerCase() === (rm.rm_name || '').toLowerCase());
+      const fatalCount = rmAudits.filter((a) => a.is_fatal).length;
+      const validQa = rmAudits.filter((a) => !a.is_fatal);
+      const qaScore = validQa.length > 0
+        ? (validQa.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / validQa.length).toFixed(1)
+        : (rmAudits.length > 0 ? '0.0' : '—');
+      const perf = evaluatePerformanceTier(dials, connRate, qaScore, fatalCount);
 
-        return {
-          rm_name: rm.rm_name,
-          dials,
-          connected: conn,
-          connRate,
-          duration: dur,
-          qaScore,
-          fatalCount,
-          badge: perf.tier,
-          badgeColor: perf.color,
-          isCoached
-        };
-      })
-      .sort((a, b) => b.dials - a.dials);
-  }, [activePodConfig, rmDirectory, podTelephony, podQa, coachingLogs]);
+      return {
+        rm_name: rm.rm_name,
+        captain_name: rm.captain_name || activePodConfig.captain,
+        manager_name: rm.manager_name || activePodConfig.manager,
+        team_name: rm.team_name || activePodConfig.team,
+        dials,
+        connected: conn,
+        connRate,
+        duration: dur,
+        qaScore,
+        fatalCount,
+        badge: perf.tier,
+        badgeColor: perf.color,
+        isCoached: isRmCoachedInMonth(rm.rm_name)
+      };
+    }).sort((a, b) => b.dials - a.dials);
+  }, [activePodConfig, rmDirectory, podTelephony, podQa, coachingLogs, selectedMonth]);
 
-  // Month-over-Month Comparative Analytics
+  // Dynamic Previous Month Key for Month-over-Month Comparative Analytics
+  const prevMonthKey = useMemo(() => {
+    if (!selectedMonth || selectedMonth === 'all') return null;
+    const sortedKeys = (availableMonths || []).map((m) => m.key).sort();
+    const idx = sortedKeys.indexOf(selectedMonth);
+    if (idx > 0) return sortedKeys[idx - 1];
+    return selectedMonth === '2026-10' ? null : '2026-10';
+  }, [availableMonths, selectedMonth]);
+
   const momAnalytics = useMemo(() => {
-    // 1. Division MoM (Oct baseline)
-    const octDivTele = (telephony || []).filter(r => r.m === activeManagerName && (r.d || '').startsWith('2026-10'));
-    const octDivDials = octDivTele.reduce((s, r) => s + (r.t || 0), 0);
-    const octDivConn = octDivTele.reduce((s, r) => s + (r.conn || 0), 0);
-    const octDivConnRate = octDivDials > 0 ? (octDivConn / octDivDials) * 100 : 0;
-    const octDivQa = (qaAudits || []).filter(a => a.manager_name === activeManagerName && !a.is_fatal && (a.audit_date || a.call_date || a.created_at || '').startsWith('2026-10'));
-    const octDivAvgQa = octDivQa.length > 0 ? (octDivQa.reduce((s, a) => s + Number(a.overall_score || 0), 0) / octDivQa.length) : 0;
+    if (!prevMonthKey) {
+      return { octDivDials: 0, octDivConnRate: 0, octDivAvgQa: 0, octPodDials: 0, octPodConnRate: 0, octPodAvgQa: 0 };
+    }
+    const scopedTeleAll = userScopedTelephony || telephony || [];
+    const scopedQaAll = userScopedQaAudits || qaAudits || [];
 
-    // 2. Pod MoM (Oct baseline)
-    const octPodTele = (telephony || []).filter(r => {
+    const prevDivTele = scopedTeleAll.filter((r) => r.m === activeManagerName && (r.d || '').startsWith(prevMonthKey));
+    const octDivDials = prevDivTele.reduce((s, r) => s + (r.t ?? r.n ?? 0), 0);
+    const octDivConn = prevDivTele.reduce((s, r) => s + (r.conn ?? r.k ?? 0), 0);
+    const octDivConnRate = octDivDials > 0 ? (octDivConn / octDivDials) * 100 : 0;
+    const prevDivQa = scopedQaAll.filter((a) => a.manager_name === activeManagerName && !a.is_fatal && (a.audit_date || a.call_date || a.created_at || '').startsWith(prevMonthKey));
+    const octDivAvgQa = prevDivQa.length > 0 ? (prevDivQa.reduce((s, a) => s + Number(a.overall_score || 0), 0) / prevDivQa.length) : 0;
+
+    const prevPodTele = scopedTeleAll.filter((r) => {
       const cMatch = r.c?.toLowerCase() === activePodConfig.captain.toLowerCase();
       const tMatch = r.a?.toLowerCase() === (activePodConfig.team || '').toLowerCase();
-      return (cMatch || tMatch) && (r.d || '').startsWith('2026-10');
+      return (cMatch || tMatch) && (r.d || '').startsWith(prevMonthKey);
     });
-    const octPodDials = octPodTele.reduce((s, r) => s + (r.t || 0), 0);
-    const octPodConn = octPodTele.reduce((s, r) => s + (r.conn || 0), 0);
+    const octPodDials = prevPodTele.reduce((s, r) => s + (r.t ?? r.n ?? 0), 0);
+    const octPodConn = prevPodTele.reduce((s, r) => s + (r.conn ?? r.k ?? 0), 0);
     const octPodConnRate = octPodDials > 0 ? (octPodConn / octPodDials) * 100 : 0;
-    const octPodQa = (qaAudits || []).filter(a => {
+    const prevPodQa = scopedQaAll.filter((a) => {
       const cMatch = a.captain_name?.toLowerCase() === activePodConfig.captain.toLowerCase();
-      const tMatch = a.team_name?.toLowerCase() === activePodConfig.team.toLowerCase();
-      return (cMatch || tMatch) && !a.is_fatal && (a.audit_date || a.call_date || a.created_at || '').startsWith('2026-10');
+      const tMatch = a.team_name?.toLowerCase() === (activePodConfig.team || '').toLowerCase();
+      return (cMatch || tMatch) && !a.is_fatal && (a.audit_date || a.call_date || a.created_at || '').startsWith(prevMonthKey);
     });
-    const octPodAvgQa = octPodQa.length > 0 ? (octPodQa.reduce((s, a) => s + Number(a.overall_score || 0), 0) / octPodQa.length) : 0;
+    const octPodAvgQa = prevPodQa.length > 0 ? (prevPodQa.reduce((s, a) => s + Number(a.overall_score || 0), 0) / prevPodQa.length) : 0;
 
-    return {
-      octDivDials,
-      octDivConnRate,
-      octDivAvgQa,
-      octPodDials,
-      octPodConnRate,
-      octPodAvgQa
-    };
-  }, [telephony, qaAudits, activeManagerName, activePodConfig]);
+    return { octDivDials, octDivConnRate, octDivAvgQa, octPodDials, octPodConnRate, octPodAvgQa };
+  }, [prevMonthKey, userScopedTelephony, userScopedQaAudits, telephony, qaAudits, activeManagerName, activePodConfig]);
 
-  const renderMomBadge = (currentVal, octVal, unit = '%', isRateOrScore = false) => {
-    if (selectedMonth === '2026-10') {
+  const renderMomBadge = (currentVal, prevVal, unit = '%', isRateOrScore = false) => {
+    if (!prevMonthKey) {
       return (
         <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700">
-          Baseline
+          {selectedMonth === 'all' ? 'Consolidated' : 'Baseline'}
         </span>
       );
     }
@@ -476,14 +567,13 @@ export default function ManagerHub() {
         </span>
       );
     }
-    if (!octVal || octVal === 0) return null;
-
-    let delta = 0;
-    if (isRateOrScore) {
-      delta = Number(currentVal) - Number(octVal);
-    } else {
-      delta = ((Number(currentVal) - Number(octVal)) / Number(octVal)) * 100;
+    if (currentVal === '—' || currentVal === null || currentVal === undefined || !prevVal || prevVal === 0 || Number(currentVal) === 0) {
+      return null;
     }
+
+    const delta = isRateOrScore
+      ? Number(currentVal) - Number(prevVal)
+      : ((Number(currentVal) - Number(prevVal)) / Number(prevVal)) * 100;
     const isPositive = delta >= 0;
     const formattedDelta = Math.abs(delta).toFixed(1);
 
@@ -509,7 +599,7 @@ export default function ManagerHub() {
         const matchCap = (rm.captain_name || '').toLowerCase().includes(q);
         if (!matchName && !matchTeam && !matchCap) return false;
       }
-      const isCoached = (coachingLogs || []).some(c => c.rmName?.toLowerCase() === rm.rm_name?.toLowerCase());
+      const isCoached = rm.isCoached;
       if (managerFilter === 'top') return rm.badge.includes('Top Performer');
       if (managerFilter === 'ontrack') return rm.badge.includes('On Track');
       if (managerFilter === 'atrisk') return rm.fatalCount > 0 || rm.badge.includes('At Risk') || rm.badge.includes('Critical');
@@ -517,7 +607,7 @@ export default function ManagerHub() {
       if (managerFilter === 'completed') return isCoached;
       return true;
     });
-  }, [divisionRms, managerSearch, managerFilter, coachingLogs]);
+  }, [divisionRms, managerSearch, managerFilter]);
 
   const filteredPodRms = useMemo(() => {
     return podRms.filter((rm) => {
@@ -525,7 +615,7 @@ export default function ManagerHub() {
         const q = podSearch.toLowerCase();
         if (!rm.rm_name.toLowerCase().includes(q)) return false;
       }
-      const isCoached = (coachingLogs || []).some(c => c.rmName?.toLowerCase() === rm.rm_name?.toLowerCase());
+      const isCoached = rm.isCoached;
       if (podFilter === 'top') return rm.badge.includes('Top Performer');
       if (podFilter === 'ontrack') return rm.badge.includes('On Track');
       if (podFilter === 'atrisk') return rm.fatalCount > 0 || rm.badge.includes('At Risk') || rm.badge.includes('Critical');
@@ -533,7 +623,7 @@ export default function ManagerHub() {
       if (podFilter === 'completed') return isCoached;
       return true;
     });
-  }, [podRms, podSearch, podFilter, coachingLogs]);
+  }, [podRms, podSearch, podFilter]);
 
   // CSV Export Handlers
   const handleExportDivisionRoster = () => {
@@ -553,7 +643,7 @@ export default function ManagerHub() {
     const rows = filteredDivisionRms.map(r => ({
       ...r,
       talkTimeFmt: fmtDuration(r.duration),
-      coachingStatus: (coachingLogs || []).some(c => c.rmName?.toLowerCase() === r.rm_name?.toLowerCase()) ? 'Coached' : 'Pending'
+      coachingStatus: r.isCoached ? 'Coached' : 'Pending'
     }));
     exportToCsv(`${activeManagerName.replace(/\s+/g, '_')}_Division_RM_Roster_${selectedMonth}`, headers, rows);
   };
@@ -573,7 +663,7 @@ export default function ManagerHub() {
     const rows = filteredPodRms.map(r => ({
       ...r,
       talkTimeFmt: fmtDuration(r.duration),
-      coachingStatus: (coachingLogs || []).some(c => c.rmName?.toLowerCase() === r.rm_name?.toLowerCase()) ? 'Coached' : 'Pending'
+      coachingStatus: r.isCoached ? 'Coached' : 'Pending'
     }));
     exportToCsv(`${activePodConfig.team}_RM_Leaderboard_${selectedMonth}`, headers, rows);
   };
@@ -588,7 +678,9 @@ export default function ManagerHub() {
     const rmFatalAudits = (baseQa || qaAudits || []).filter(
       (a) => (a.rm_name || '').toLowerCase() === (rm.rm_name || '').toLowerCase() && a.is_fatal
     );
-    const latestFatal = [...rmFatalAudits].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))[0];
+    const latestFatal = [...rmFatalAudits].sort((a, b) =>
+      String(b.audit_date || b.call_date || b.created_at || '').localeCompare(String(a.audit_date || a.call_date || a.created_at || ''))
+    )[0];
 
     // Auto-detect designated Quality Auditor who evaluated the fatal call
     const detectedAuditor = latestFatal?.auditor_name || "Nabonita Roy";
@@ -597,32 +689,30 @@ export default function ManagerHub() {
     // 2. Auto-select Coaching Focus Area based on specific fatal parameter failure
     let autoFocus = "Call Opening & Introduction Pitch";
     if (latestFatal) {
-      const reasonText = `${latestFatal.fatal_reason || ''} ${latestFatal.feedback || ''} ${latestFatal.observation || ''}`.toLowerCase();
-      if (latestFatal.redemption === 0 || reasonText.includes('redemption') || reasonText.includes('gratitude') || reasonText.includes('points')) {
+      const reasonText = `${latestFatal.fatal_reason || ''} ${latestFatal.pointer_missed || ''} ${latestFatal.feedback || ''} ${latestFatal.observation || ''} ${latestFatal.observations || ''}`.toLowerCase();
+      if (latestFatal.redemption === 0 || latestFatal.scores?.Redemption === 0 || reasonText.includes('redemption') || reasonText.includes('gratitude') || reasonText.includes('points')) {
         autoFocus = "Redemption & Gratitude Points Process";
-      } else if (latestFatal.crm_update === 0 || reasonText.includes('crm') || reasonText.includes('meeting')) {
+      } else if (latestFatal.crm_update === 0 || latestFatal.scores?.['CRM Update'] === 0 || reasonText.includes('crm') || reasonText.includes('meeting')) {
         autoFocus = "CRM Meeting Notes & Documentation";
-      } else if (latestFatal.gtm_adherence === 0 || reasonText.includes('gtm') || reasonText.includes('misinformation') || reasonText.includes('rude') || reasonText.includes('pricing') || reasonText.includes('misleading')) {
+      } else if (latestFatal.gtm_adherence === 0 || latestFatal.scores?.['GTM Adherence'] === 0 || reasonText.includes('gtm') || reasonText.includes('misinformation') || reasonText.includes('rude') || reasonText.includes('pricing') || reasonText.includes('misleading')) {
         autoFocus = "GTM Adherence & Product Guidelines";
       } else {
         autoFocus = "GTM Adherence & Product Guidelines";
       }
     } else if (rm.fatalCount > 0) {
       autoFocus = "GTM Adherence & Product Guidelines";
-    } else if (Number(rm.qaScore) < 85) {
+    } else if (rm.qaScore !== '—' && Number(rm.qaScore) < 85) {
       autoFocus = "Product Pricing & Objection Handling";
     } else if (Number(rm.connRate) < 50) {
       autoFocus = "Call Opening & Introduction Pitch";
     }
 
-    // 3. Multi-tier delegation rule:
-    // When RM gets 3 or more fatals (>= 3): Request must be sent by Senior Manager to the QA who gave the fatal
-    // When RM gets less than 3 fatals (< 3): Request can be sent by the Pod Captain to the QA who gave the fatal
     const isEscalation = (rm.fatalCount || 0) >= 3;
     const senderRole = isEscalation ? 'Senior Manager' : 'Pod Captain';
-    const senderName = isEscalation 
-      ? (activeManagerName || rm.manager_name || currentUser?.name || 'Senior Manager')
-      : (rm.captain_name || activeCaptainName || currentUser?.name || 'Pod Captain');
+    const resolvedMgr = rm.manager_name || activePodConfig.manager || activeManagerName || 'Senior Manager';
+    const senderName = isEscalation
+      ? (resolvedMgr || currentUser?.name || 'Senior Manager')
+      : (rm.captain_name || activePodConfig.captain || activeCaptainName || currentUser?.name || 'Pod Captain');
 
     setCoachingDelegation({ isEscalation, senderRole, senderName });
 
@@ -649,8 +739,8 @@ export default function ManagerHub() {
       logCoachingAction({
         rmName: coachingTarget.rm_name,
         teamName: coachingTarget.team_name || activePodConfig.team,
-        captainName: coachingTarget.captain_name || activeCaptainName,
-        managerName: activeManagerName,
+        captainName: coachingTarget.captain_name || activePodConfig.captain || activeCaptainName,
+        managerName: coachingTarget.manager_name || (viewType === 'pod' || isCaptain ? activePodConfig.manager : activeManagerName),
         supervisor: coachingDelegation.senderName,
         senderRole: coachingDelegation.senderRole,
         senderName: coachingDelegation.senderName,
@@ -709,7 +799,7 @@ export default function ManagerHub() {
             {/* Sub-Entity Selector */}
             {viewType === 'manager' ? (
               <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950/80 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs shadow-2xs">
-                {SENIOR_MANAGERS.map((m) => (
+                {seniorManagersList.map((m) => (
                   <button
                     key={m.id}
                     onClick={() => setSelectedManager(m.id)}
@@ -725,7 +815,7 @@ export default function ManagerHub() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950/80 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs shadow-2xs">
-                {POD_CAPTAINS.map((p) => (
+                {podCaptainsList.map((p) => (
                   <button
                     key={p.team}
                     onClick={() => setSelectedPodCaptain(p.captain)}
@@ -1121,12 +1211,16 @@ export default function ManagerHub() {
                   {activePodConfig.team} Pod Dashboard
                 </h1>
                 <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm max-w-3xl">
-                  Pod Captain: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.captain}</span> • Senior Manager: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.manager}</span> • {podRms.length} Active Relationship Managers • High Productivity Cluster.
+                  Pod Captain: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.captain}</span> • Senior Manager: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.manager}</span> • {podRms.length} Active Relationship Managers.
                 </p>
               </div>
               <div className="bg-white/80 dark:bg-emerald-900/40 border border-slate-200 dark:border-emerald-700/60 rounded-xl px-4 py-2 text-xs text-right shadow-2xs">
                 <div className="text-[10px] text-slate-500 dark:text-emerald-300 uppercase font-semibold">Pod Performance Tier</div>
-                <div className="font-bold text-slate-900 dark:text-white">High Performer ({podConnRate}% Conn)</div>
+                <div className="font-bold text-slate-900 dark:text-white">
+                  {podTotalDials === 0
+                    ? 'Awaiting Activity'
+                    : `${evaluatePerformanceTier(podTotalDials, podConnRate, podAvgQaScore, podFatalities).tier} (${podConnRate}% Conn)`}
+                </div>
               </div>
             </div>
           </div>
@@ -1167,7 +1261,9 @@ export default function ManagerHub() {
               </p>
               <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
                 <span className="text-slate-500">Active Dialers</span>
-                <span className="font-bold text-blue-600 dark:text-blue-400">{podRms.length} of {podRms.length} RMs Dialing</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400">
+                  {podRms.filter((r) => r.dials > 0).length} of {podRms.length} RMs Dialing
+                </span>
               </div>
             </div>
 

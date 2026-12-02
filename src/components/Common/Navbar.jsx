@@ -38,6 +38,7 @@ export default function Navbar() {
     theme, 
     toggleTheme,
     tickets,
+    userScopedTickets,
     scopedTickets,
     telephony,
     scopedTelephony,
@@ -88,8 +89,8 @@ export default function Navbar() {
 
   const isDeveloperOrAdmin = currentUser.role === ROLES.ADMIN;
   const isManager = currentUser.role === ROLES.MANAGER;
-  const permittedModules = getPermittedModules(currentUser);
-  const allowedUploadTabs = getAllowedUploadTabs(currentUser);
+  const permittedModules = getPermittedModules(currentUser, publicModulesConfig);
+  const allowedUploadTabs = getAllowedUploadTabs(currentUser, publicModulesConfig);
   const canUpload = allowedUploadTabs.length > 0;
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const roleConfig = ROLE_DEFINITIONS[currentUser.role] || ROLE_DEFINITIONS[ROLES.VIEWER];
@@ -163,7 +164,9 @@ export default function Navbar() {
                                   </span>
                                 </div>
                                 <div className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                  {m.count.toLocaleString()} tickets • ₹{(m.amount / 10000000).toFixed(2)} Cr
+                                  {m.count > 0
+                                    ? `${m.count.toLocaleString()} tickets • ₹${(m.amount / 10000000).toFixed(2)} Cr`
+                                    : 'QA / Telemetry Active'}
                                 </div>
                               </div>
                               {isSelected && (
@@ -188,7 +191,9 @@ export default function Navbar() {
                             <div>
                               <div className="text-slate-700 dark:text-slate-200">All Months (Consolidated)</div>
                               <div className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                {tickets.length.toLocaleString()} tickets • ₹{(tickets.reduce((s, t) => s + (t.finalTotalAmount || 0), 0) / 10000000).toFixed(2)} Cr
+                                {(userScopedTickets || tickets).length > 0
+                                  ? `${(userScopedTickets || tickets).length.toLocaleString()} tickets • ₹${((userScopedTickets || tickets).reduce((s, t) => s + (t.finalTotalAmount || 0), 0) / 10000000).toFixed(2)} Cr`
+                                  : 'Consolidated QA & Telemetry'}
                               </div>
                             </div>
                             {selectedMonth === 'all' && (

@@ -37,8 +37,8 @@ export default function L2DashboardMain() {
     
     let maxDate = '';
     for (let i = 0; i < list.length; i++) {
-      const d = list[i].l2ApprovedDate || list[i].date;
-      if (d && (!maxDate || d > maxDate)) {
+      const d = list[i].l2ApprovedDate || list[i].createdDate || list[i].date;
+      if (d && /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && (!maxDate || d > maxDate)) {
         maxDate = d;
       }
     }
@@ -63,15 +63,17 @@ export default function L2DashboardMain() {
     return maxDate;
   }, [scopedTickets]);
 
+  const isRoleLockedManager = currentUser?.role === 'manager' || currentUser?.role === 'captain';
+  const isRoleLockedCaptain = currentUser?.role === 'captain';
   const isFiltered = 
     streamFilter !== 'all' ||
     auditPodFilter !== 'all' ||
-    selectedManager !== 'all' || 
-    selectedCaptain !== 'all' || 
+    (!isRoleLockedManager && selectedManager !== 'all') || 
+    (!isRoleLockedCaptain && selectedCaptain !== 'all') || 
     selectedL2Assign !== 'all' || 
     Boolean(searchQuery);
 
-  const isLeadership = currentUser?.role === 'admin' || currentUser?.role === 'upload_view_all' || currentUser?.role === 'view_all' || currentUser?.role === 'manager';
+  const isLeadership = ['admin', 'manager', 'captain', 'viewer', 'executive'].includes(currentUser?.role);
   const allowedUploadTabs = getAllowedUploadTabs(currentUser);
   const canUpload = allowedUploadTabs.includes('l2');
 
@@ -87,7 +89,7 @@ export default function L2DashboardMain() {
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-[#e31e24] dark:bg-red-950/50 dark:text-red-400 border border-red-200 dark:border-red-900/60">
               <Calendar className="w-3 h-3" />
-              <span>{activeDatasetMeta?.badgeText || 'October 2026 Live'}</span>
+              <span>{activeDatasetMeta?.badgeText || activeDatasetMeta?.label || 'Live Dataset'}</span>
             </span>
             {latestUploadDateFormatted && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
@@ -103,12 +105,12 @@ export default function L2DashboardMain() {
                 title="Click to view Central Upload Records & Ingestion Ledger"
               >
                 <User className="w-3 h-3 text-slate-400 group-hover:text-emerald-400 transition-colors" />
-                <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || 'Surajit Laha'}</strong></span>
+                <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || '—'}</strong></span>
               </button>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800/90 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
                 <User className="w-3 h-3 text-slate-400" />
-                <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || 'Surajit Laha'}</strong></span>
+                <span>Uploaded by : <strong className="text-slate-900 dark:text-white font-bold">{latestUploaders?.l2 || '—'}</strong></span>
               </span>
             )}
           </div>

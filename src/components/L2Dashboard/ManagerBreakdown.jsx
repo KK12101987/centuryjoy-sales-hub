@@ -9,14 +9,17 @@ function formatINR(val) {
 }
 
 export default function ManagerBreakdown() {
-  const { scopedTickets, selectedManager, setSelectedManager, currentUser } = useData();
+  const { filteredTickets, selectedManager, setSelectedManager, currentUser, hierarchy } = useData();
 
   const managerStats = React.useMemo(() => {
-    const managers = currentUser?.role === 'manager' && currentUser?.managerKey
-      ? [currentUser.managerKey]
-      : currentUser?.role === 'captain' && currentUser?.managerKey
-      ? [currentUser.managerKey]
+    const defaultManagers = Object.keys(hierarchy || {});
+    const seedManagers = defaultManagers.length > 0
+      ? defaultManagers
       : ['Niladri Bhadra', 'Surajit Laha', 'Arijit Nath', 'Amit Singal'];
+
+    const managers = (currentUser?.role === 'manager' || currentUser?.role === 'captain') && currentUser?.managerKey
+      ? [currentUser.managerKey]
+      : seedManagers;
 
     const map = {};
     for (const m of managers) {
@@ -36,9 +39,25 @@ export default function ManagerBreakdown() {
       };
     }
 
-    for (const t of scopedTickets) {
-      const mgr = t.manager;
-      if (!map[mgr]) continue;
+    for (const t of filteredTickets) {
+      const mgr = t.manager || 'Unassigned';
+      if (!map[mgr]) {
+        if (currentUser?.role === 'manager' || currentUser?.role === 'captain') continue;
+        map[mgr] = {
+          name: mgr,
+          totalAmount: 0,
+          totalCount: 0,
+          digitalAmount: 0,
+          digitalCount: 0,
+          physicalAmount: 0,
+          physicalCount: 0,
+          auditableAmount: 0,
+          auditableCount: 0,
+          nonAuditableAmount: 0,
+          nonAuditableCount: 0,
+          rms: new Set()
+        };
+      }
       map[mgr].totalAmount += t.finalTotalAmount || 0;
       map[mgr].totalCount += 1;
       if (t.relationshipManager) map[mgr].rms.add(t.relationshipManager);
@@ -71,7 +90,7 @@ export default function ManagerBreakdown() {
       auditableShare: m.totalAmount > 0 ? (m.auditableAmount / m.totalAmount) * 100 : 0,
       nonAuditableShare: m.totalAmount > 0 ? (m.nonAuditableAmount / m.totalAmount) * 100 : 0
     })).sort((a, b) => b.totalAmount - a.totalAmount);
-  }, [scopedTickets, currentUser]);
+  }, [filteredTickets, currentUser, hierarchy]);
 
   return (
     <div className="bg-white dark:bg-[#0f172a] border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 shadow-sm relative overflow-hidden transition-colors">
@@ -84,14 +103,14 @@ export default function ManagerBreakdown() {
               <Shield className="w-4 h-4" />
             </div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {currentUser?.role === 'manager'
-                ? `Senior Management Operations • ${currentUser.name}`
-                : 'Senior Management Leadership • 4 Senior Managers'}
+              {currentUser?.role === 'manager' || currentUser?.role === 'captain'
+                ? `Senior Management Operations • ${currentUser.managerKey || currentUser.name}`
+                : `Senior Management Leadership • ${managerStats.length} Senior Manager${managerStats.length === 1 ? '' : 's'}`}
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {currentUser?.role === 'manager'
-              ? `Operational performance and revenue breakdown for ${currentUser.name}'s teams.`
+            {currentUser?.role === 'manager' || currentUser?.role === 'captain'
+              ? `Operational performance and revenue breakdown for ${currentUser.managerKey || currentUser.name}'s division.`
               : 'Executive supervisors overseeing both Digital Pods (Captain-Led) and Physical Teams (Direct Supervision).'}
           </p>
         </div>

@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { formatINR, nf, fmtDuration } from '../../utils/formatters';
+import { getPermittedModules } from '../../utils/auth';
 import { 
   CreditCard, 
   PhoneCall, 
   CheckCircle2, 
-  Filter, 
   Award, 
   Activity,
   ChevronRight
@@ -22,14 +22,18 @@ export default function ConsolidatedDashboard() {
     switchModule, 
     scopeFilter, 
     setScopeFilter,
-    dateRange,
-    setDateRange,
     hierarchy,
     currentUser,
+    publicModulesConfig,
     selectedMonth
   } = useData();
 
-  // Filtered Datasets strictly scoped to user role, division & selected month
+  const permittedModules = useMemo(
+    () => getPermittedModules(currentUser, publicModulesConfig),
+    [currentUser, publicModulesConfig]
+  );
+
+  // Filtered Datasets strictly scoped to user role, division, stream & selected month
   const filteredTickets = useMemo(() => {
     let base = scopedTickets || tickets;
     if (selectedMonth && selectedMonth !== 'all') {
@@ -37,32 +41,47 @@ export default function ConsolidatedDashboard() {
     }
     return base.filter((t) => {
       if (scopeFilter?.manager && scopeFilter.manager !== 'all' && t.manager !== scopeFilter.manager) return false;
-      if (scopeFilter?.stream === 'digital' && t.stream !== 'Digital Pod') return false;
-      if (scopeFilter?.stream === 'physical' && t.stream !== 'Physical Team') return false;
+      if (scopeFilter?.captain && scopeFilter.captain !== 'all') {
+        const sc = scopeFilter.captain.toLowerCase();
+        const capMatch = (t.captain || '').toLowerCase() === sc || (t.team || '').toLowerCase() === sc;
+        if (!capMatch) return false;
+      }
+      if (scopeFilter?.stream === 'digital' && t.isPhysical) return false;
+      if (scopeFilter?.stream === 'physical' && !t.isPhysical) return false;
       return true;
     });
   }, [scopedTickets, tickets, scopeFilter, selectedMonth]);
 
   const filteredTelephony = useMemo(() => {
+    if (scopeFilter?.stream === 'physical') return [];
     let base = scopedTelephony || telephony;
     if (selectedMonth && selectedMonth !== 'all') {
       base = base.filter((r) => (r.d || '').startsWith(selectedMonth));
     }
     return base.filter((rec) => {
       if (scopeFilter?.manager && scopeFilter.manager !== 'all' && rec.m !== scopeFilter.manager) return false;
-      if (scopeFilter?.captain && scopeFilter.captain !== 'all' && rec.c !== scopeFilter.captain) return false;
+      if (scopeFilter?.captain && scopeFilter.captain !== 'all') {
+        const sc = scopeFilter.captain.toLowerCase();
+        const capMatch = (rec.c || '').toLowerCase() === sc || (rec.a || '').toLowerCase() === sc;
+        if (!capMatch) return false;
+      }
       return true;
     });
   }, [scopedTelephony, telephony, scopeFilter, selectedMonth]);
 
   const filteredQa = useMemo(() => {
+    if (scopeFilter?.stream === 'physical') return [];
     let base = scopedQaAudits || qaAudits;
     if (selectedMonth && selectedMonth !== 'all') {
       base = base.filter((a) => (a.audit_date || a.call_date || a.created_at || '').startsWith(selectedMonth));
     }
     return base.filter((a) => {
       if (scopeFilter?.manager && scopeFilter.manager !== 'all' && a.manager_name !== scopeFilter.manager) return false;
-      if (scopeFilter?.captain && scopeFilter.captain !== 'all' && a.captain_name !== scopeFilter.captain) return false;
+      if (scopeFilter?.captain && scopeFilter.captain !== 'all') {
+        const sc = scopeFilter.captain.toLowerCase();
+        const capMatch = (a.captain_name || '').toLowerCase() === sc || (a.team_name || '').toLowerCase() === sc;
+        if (!capMatch) return false;
+      }
       return true;
     });
   }, [scopedQaAudits, qaAudits, scopeFilter, selectedMonth]);
@@ -74,24 +93,20 @@ export default function ConsolidatedDashboard() {
   }, [filteredTickets]);
 
   const auditableTickets = useMemo(() => {
-    return filteredTickets.filter((t) => {
-      const inv = (t.invType || t.inv_type || '').toLowerCase();
-      const isAud = (t.isAuditable || t.is_auditable || '').toLowerCase() === 'yes';
-      return isAud || (inv.includes('auditable') && !inv.includes('non'));
-    });
+    return filteredTickets.filter((t) => (t.invType || t.inv_type || 'Auditable') !== 'Non-Auditable');
   }, [filteredTickets]);
 
   // 2. Productivity (Telephony)
   const totalDials = useMemo(() => {
-    return filteredTelephony.reduce((sum, r) => sum + (r.t || 0), 0);
+    return filteredTelephony.reduce((sum, r) => sum + (r.t ?? r.n ?? 0), 0);
   }, [filteredTelephony]);
 
   const totalConnected = useMemo(() => {
-    return filteredTelephony.reduce((sum, r) => sum + (r.conn || 0), 0);
+    return filteredTelephony.reduce((sum, r) => sum + (r.conn ?? r.k ?? 0), 0);
   }, [filteredTelephony]);
 
   const totalDuration = useMemo(() => {
-    return filteredTelephony.reduce((sum, r) => sum + (r.dur || 0), 0);
+    return filteredTelephony.reduce((sum, r) => sum + (r.dur ?? r.h ?? 0), 0);
   }, [filteredTelephony]);
 
   const connectivityRate = totalDials > 0 ? ((totalConnected / totalDials) * 100).toFixed(1) : '0.0';
@@ -99,9 +114,9 @@ export default function ConsolidatedDashboard() {
 
   // 3. QA Audits
   const avgQaScore = useMemo(() => {
-    if (filteredQa.length === 0) return 0;
+    if (filteredQa.length === 0) return '0.0';
     const valid = filteredQa.filter((a) => !a.is_fatal);
-    if (valid.length === 0) return 0;
+    if (valid.length === 0) return '0.0';
     const sum = valid.reduce((s, a) => s + (Number(a.overall_score) || 0), 0);
     return (sum / valid.length).toFixed(1);
   }, [filteredQa]);
@@ -112,39 +127,45 @@ export default function ConsolidatedDashboard() {
 
   const fatalRate = filteredQa.length > 0 ? ((fatalCount / filteredQa.length) * 100).toFixed(1) : '0.0';
 
-  // Senior Managers Cross-Comparison Breakdown scoped to user hierarchy
+  // Senior Managers Cross-Comparison Breakdown scoped to user hierarchy & active filters
   const effectiveManagerKey = currentUser?.managerKey || (currentUser?.role === 'manager' ? currentUser?.name : null);
+  const allDynamicManagers = useMemo(() => {
+    const base = new Set(['Surajit Laha', 'Niladri Bhadra', 'Arijit Nath', 'Amit Singal']);
+    for (const m of Object.keys(hierarchy?.tree || {})) {
+      if (m && m !== 'all') base.add(m);
+    }
+    for (const t of scopedTickets || []) {
+      if (t.manager && t.manager !== 'Unassigned / Other') base.add(t.manager);
+    }
+    return Array.from(base);
+  }, [hierarchy, scopedTickets]);
+
   const managers = useMemo(() => {
     if (currentUser?.role === 'manager' && effectiveManagerKey && effectiveManagerKey !== 'all') {
       return [effectiveManagerKey];
     }
     if (currentUser?.role === 'captain') {
-      return currentUser.managerKey ? [currentUser.managerKey] : [];
+      return [currentUser.teamName || currentUser.captainKey || currentUser.name];
     }
-    return ['Surajit Laha', 'Niladri Bhadra', 'Arijit Nath', 'Amit Singal'];
-  }, [currentUser, effectiveManagerKey]);
+    if (scopeFilter?.manager && scopeFilter.manager !== 'all') {
+      return [scopeFilter.manager];
+    }
+    return allDynamicManagers;
+  }, [currentUser, effectiveManagerKey, scopeFilter, allDynamicManagers]);
 
   const managerComparison = useMemo(() => {
-    let baseTickets = scopedTickets || tickets;
-    let baseTele = scopedTelephony || telephony;
-    let baseQa = scopedQaAudits || qaAudits;
-
-    if (selectedMonth && selectedMonth !== 'all') {
-      baseTickets = baseTickets.filter((t) => (t.l2ApprovedDate || t.createdDate || '').startsWith(selectedMonth));
-      baseTele = baseTele.filter((r) => (r.d || '').startsWith(selectedMonth));
-      baseQa = baseQa.filter((a) => (a.audit_date || a.call_date || a.created_at || '').startsWith(selectedMonth));
-    }
+    const isCaptainView = currentUser?.role === 'captain';
 
     return managers.map((mgr) => {
-      const isPhysical = mgr === 'Amit Singal' || (typeof mgr === 'string' && mgr.toLowerCase().includes('singal'));
-      const mgrTickets = baseTickets.filter((t) => t.manager === mgr);
+      const isPhysical = !isCaptainView && (mgr === 'Amit Singal' || (typeof mgr === 'string' && mgr.toLowerCase().includes('singal')));
+      const mgrTickets = isCaptainView ? filteredTickets : filteredTickets.filter((t) => t.manager === mgr);
       const mgrFin = mgrTickets.reduce((sum, t) => sum + (Number(t.finalTotalAmount) || 0), 0);
-      const mgrTele = baseTele.filter((r) => r.m === mgr);
-      const dials = mgrTele.reduce((sum, r) => sum + (r.t || 0), 0);
-      const conn = mgrTele.reduce((sum, r) => sum + (r.conn || 0), 0);
+      const mgrTele = isCaptainView ? filteredTelephony : filteredTelephony.filter((r) => r.m === mgr);
+      const dials = mgrTele.reduce((sum, r) => sum + (r.t ?? r.n ?? 0), 0);
+      const conn = mgrTele.reduce((sum, r) => sum + (r.conn ?? r.k ?? 0), 0);
       const connRate = dials > 0 ? ((conn / dials) * 100).toFixed(1) : '0.0';
 
-      const mgrQa = baseQa.filter((a) => a.manager_name === mgr);
+      const mgrQa = isCaptainView ? filteredQa : filteredQa.filter((a) => a.manager_name === mgr);
       const qaValid = mgrQa.filter((a) => !a.is_fatal);
       const qaScore = qaValid.length > 0 ? (qaValid.reduce((sum, a) => sum + (Number(a.overall_score) || 0), 0) / qaValid.length).toFixed(1) : '0.0';
 
@@ -153,6 +174,9 @@ export default function ConsolidatedDashboard() {
       if (isPhysical) {
         status = 'Physical Operations • Active';
         statusColor = 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300';
+      } else if (dials === 0 && mgrQa.length === 0) {
+        status = 'Awaiting Data';
+        statusColor = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
       } else if (Number(qaScore) >= 88 && Number(connRate) >= 48) {
         status = 'High Performer';
         statusColor = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300';
@@ -175,7 +199,7 @@ export default function ConsolidatedDashboard() {
         statusColor,
       };
     });
-  }, [managers, scopedTickets, tickets, scopedTelephony, telephony, scopedQaAudits, qaAudits, selectedMonth]);
+  }, [managers, currentUser, filteredTickets, filteredTelephony, filteredQa]);
 
   return (
     <div className="space-y-6">
@@ -214,7 +238,8 @@ export default function ConsolidatedDashboard() {
 
           {/* Quick Filters */}
           <div className="flex flex-wrap items-center gap-3">
-            {/* Stream Filter */}
+            {/* Stream Filter (hidden for single-stream Captains and Physical-only Managers) */}
+            {!currentUser?.isPhysicalOnly && currentUser?.role !== 'captain' && (
             <div className="bg-white/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-1 flex items-center text-xs shadow-2xs">
               <button
                 onClick={() => setScopeFilter((prev) => ({ ...prev, stream: 'all' }))}
@@ -241,6 +266,7 @@ export default function ConsolidatedDashboard() {
                 Physical Field
               </button>
             </div>
+            )}
 
             {/* Manager Filter / Badge */}
             {currentUser?.role === 'manager' ? (
@@ -272,17 +298,19 @@ export default function ConsolidatedDashboard() {
         
         {/* Pillar 1: Financial L2 Reconciliations */}
         <div 
-          onClick={() => switchModule('l2')}
-          className="group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:border-brand-500/50 transition-all cursor-pointer relative overflow-hidden"
+          onClick={() => permittedModules.includes('l2') && switchModule('l2')}
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden ${permittedModules.includes('l2') ? 'hover:shadow-xl hover:border-brand-500/50 cursor-pointer' : ''}`}
         >
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform">
               <CreditCard className="w-6 h-6" />
             </div>
-            <span className="flex items-center text-xs font-semibold text-brand-600 dark:text-brand-400 group-hover:translate-x-1 transition-transform">
-              <span>Inspect L2</span>
-              <ChevronRight className="w-4 h-4 ml-0.5" />
-            </span>
+            {permittedModules.includes('l2') && (
+              <span className="flex items-center text-xs font-semibold text-brand-600 dark:text-brand-400 group-hover:translate-x-1 transition-transform">
+                <span>Inspect L2</span>
+                <ChevronRight className="w-4 h-4 ml-0.5" />
+              </span>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -305,59 +333,79 @@ export default function ConsolidatedDashboard() {
 
         {/* Pillar 2: RM Calling Productivity */}
         <div 
-          onClick={() => switchModule('productivity')}
-          className="group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:border-emerald-500/50 transition-all cursor-pointer relative overflow-hidden"
+          onClick={() => permittedModules.includes('productivity') && switchModule('productivity')}
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden ${permittedModules.includes('productivity') ? 'hover:shadow-xl hover:border-emerald-500/50 cursor-pointer' : ''}`}
         >
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform">
               <PhoneCall className="w-6 h-6" />
             </div>
-            <span className="flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform">
-              <span>View Telephony</span>
-              <ChevronRight className="w-4 h-4 ml-0.5" />
-            </span>
+            {permittedModules.includes('productivity') && (
+              <span className="flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform">
+                <span>View Telephony</span>
+                <ChevronRight className="w-4 h-4 ml-0.5" />
+              </span>
+            )}
           </div>
 
           <div className="space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Pillar 2 • Calling Telephony</span>
             <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {nf.format(totalDials)} <span className="text-lg font-normal text-slate-400">Dials</span>
+              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                <span className="text-lg font-semibold text-slate-400">Field Ops (No Dialer)</span>
+              ) : (
+                <>{nf.format(totalDials)} <span className="text-lg font-normal text-slate-400">Dials</span></>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">{connectivityRate}%</span> Connected ({nf.format(totalConnected)} calls)
+              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                <span>Direct field visits without dialer queue</span>
+              ) : (
+                <><span className="font-semibold text-emerald-600 dark:text-emerald-400">{connectivityRate}%</span> Connected ({nf.format(totalConnected)} calls)</>
+              )}
             </p>
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
             <span className="text-slate-500">Avg Call Talk Time</span>
             <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-              {fmtDuration(avgTalkTimeSec)}
+              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? '—' : fmtDuration(avgTalkTimeSec)}
             </span>
           </div>
         </div>
 
         {/* Pillar 3: Quality Assurance & 7 QC Analytics */}
         <div 
-          onClick={() => switchModule('qa')}
-          className="group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:border-amber-500/50 transition-all cursor-pointer relative overflow-hidden"
+          onClick={() => permittedModules.includes('qa') && switchModule('qa')}
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden ${permittedModules.includes('qa') ? 'hover:shadow-xl hover:border-amber-500/50 cursor-pointer' : ''}`}
         >
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <span className="flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400 group-hover:translate-x-1 transition-transform">
-              <span>Explore QA</span>
-              <ChevronRight className="w-4 h-4 ml-0.5" />
-            </span>
+            {permittedModules.includes('qa') && (
+              <span className="flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400 group-hover:translate-x-1 transition-transform">
+                <span>Explore QA</span>
+                <ChevronRight className="w-4 h-4 ml-0.5" />
+              </span>
+            )}
           </div>
 
           <div className="space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Pillar 3 • Quality Assurance</span>
             <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {avgQaScore}% <span className="text-lg font-normal text-slate-400">Avg Score</span>
+              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                <span className="text-lg font-semibold text-slate-400">Field Ops (QA Exempt)</span>
+              ) : (
+                <>{avgQaScore}% <span className="text-lg font-normal text-slate-400">Avg Score</span></>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Evaluated across <span className="font-semibold text-slate-700 dark:text-slate-300">41 sub-parameters</span>
+              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                <span>Not applicable to field stream</span>
+              ) : (
+                <>Evaluated across <span className="font-semibold text-slate-700 dark:text-slate-300">41 sub-parameters</span></>
+              )}
             </p>
           </div>
 
@@ -396,7 +444,7 @@ export default function ConsolidatedDashboard() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">Senior Manager</th>
+                <th className="py-3 px-4">{currentUser?.role === 'captain' ? 'Pod / Team' : 'Senior Manager'}</th>
                 <th className="py-3 px-4">L2 Financial Vol</th>
                 <th className="py-3 px-4">Tickets</th>
                 <th className="py-3 px-4">Total Dials</th>

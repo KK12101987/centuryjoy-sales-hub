@@ -96,34 +96,46 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
 
   const publicActiveCount = Object.values(publicModulesConfig || {}).filter(Boolean).length;
 
-  const handlePresetL2Only = () => {
-    setAllPublicModules({
-      consolidated: false,
-      divisions: false,
-      l2: true,
-      productivity: false,
-      qa: false
-    });
+  const handlePresetL2Only = async () => {
+    try {
+      await setAllPublicModules({
+        consolidated: false,
+        divisions: false,
+        l2: true,
+        productivity: false,
+        qa: false
+      });
+    } catch (err) {
+      alert(err?.message || 'Failed to update public module gates.');
+    }
   };
 
-  const handlePresetAllOn = () => {
-    setAllPublicModules({
-      consolidated: true,
-      divisions: true,
-      l2: true,
-      productivity: true,
-      qa: true
-    });
+  const handlePresetAllOn = async () => {
+    try {
+      await setAllPublicModules({
+        consolidated: true,
+        divisions: true,
+        l2: true,
+        productivity: true,
+        qa: true
+      });
+    } catch (err) {
+      alert(err?.message || 'Failed to update public module gates.');
+    }
   };
 
-  const handlePresetAllOff = () => {
-    setAllPublicModules({
-      consolidated: false,
-      divisions: false,
-      l2: false,
-      productivity: false,
-      qa: false
-    });
+  const handlePresetAllOff = async () => {
+    try {
+      await setAllPublicModules({
+        consolidated: false,
+        divisions: false,
+        l2: false,
+        productivity: false,
+        qa: false
+      });
+    } catch (err) {
+      alert(err?.message || 'Failed to update public module gates.');
+    }
   };
 
   const handleCopyShareLink = () => {
@@ -260,7 +272,13 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
                     type="button"
                     role="switch"
                     aria-checked={isPublic}
-                    onClick={() => updatePublicModuleToggle(mod.key, !isPublic)}
+                    onClick={async () => {
+                      try {
+                        await updatePublicModuleToggle(mod.key, !isPublic);
+                      } catch (err) {
+                        alert(err?.message || 'Failed to toggle module gate.');
+                      }
+                    }}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
                       isPublic ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
                     }`}

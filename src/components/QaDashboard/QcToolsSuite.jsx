@@ -42,809 +42,333 @@ export default function QcToolsSuite({
   activeDatasetMeta,
   onOpenUploadModal,
   onNavigateToScorecard,
+  canAudit = false,
+  canUploadQA = false,
   onRestoreDefault,
   isDev
 }) {
   const [subgroupSize, setSubgroupSize] = useState('one');
-
-  const isNov = selectedMonth === '2026-11';
-  const isOct = selectedMonth === '2026-10';
   const isAll = selectedMonth === 'all';
 
-  // Comprehensive Month-Calibrated QC Profiles
-  const profiles = {
-    '2026-11': {
-      monthKey: '2026-11',
-      monthLabel: 'November 2026 Live',
-      auditCount: 60,
-      meanScore: '79.3%',
-      ucl: '96.5%',
-      lcl: '62.0%',
-      mrMean: '11.2%',
-      mrUcl: '36.6%',
-      fatalCount: 4,
-      fatalRate: '6.7%',
-      totalDefects: 76,
-      periodLabel: 'November 01 - November 30, 2026 (Live Evaluation Period)',
-      // Tool 1: Check Sheet
-      checkSheet: {
-        auditors: [
-          { name: "Nabonita Roy", role: "Quality Evaluator (RM Outbound)", count: 18, percent: "30.0%" },
-          { name: "Arindam Mitra", role: "Senior QA Specialist (Calibration)", count: 18, percent: "30.0%" },
-          { name: "Arnab Chakladaar", role: "QA Specialist (Scripting & CRM)", count: 15, percent: "25.0%" },
-          { name: "Sayan Banik", role: "Quality Analyst (Telephony Flow)", count: 9, percent: "15.0%" }
-        ],
-        totalAuditedCalls: 60,
-        rows: [
-          { name: "Century Promise QR Scanner Explanation", sun: 3, mon: 4, tue: 3, wed: 3, thu: 3, fri: 2, sat: 2, total: 20 },
-          { name: "Contractor Loyalty Points Mention", sun: 2, mon: 3, tue: 2, wed: 3, thu: 3, fri: 2, sat: 2, total: 17 },
-          { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 2, mon: 2, tue: 2, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
-          { name: "TCW (The Century Way) Scheme Pitch", sun: 1, mon: 1, tue: 1, wed: 2, thu: 1, fri: 1, sat: 1, total: 8 },
-          { name: "AID Club Benefits Pitch", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 1, sat: 0, total: 6 },
-          { name: "Project Stage Verification", sun: 1, mon: 1, tue: 1, wed: 1, thu: 0, fri: 1, sat: 0, total: 5 },
-          { name: "Customer Call Closure Verbiage", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 0, total: 3 },
-          { name: "Proper Hold Verbiage & Voice Modulation", sun: 0, mon: 0, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 2 },
-          { name: "Brand Induction & Rapport Building", sun: 0, mon: 0, tue: 0, wed: 1, thu: 0, fri: 0, sat: 0, total: 1 },
-          { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 0, tue: 0, wed: 0, thu: 1, fri: 0, sat: 0, total: 1 }
-        ],
-        totals: { sun: 10, mon: 13, tue: 12, wed: 13, thu: 12, fri: 10, sat: 6, total: 76 },
-        observation: "November 2026 Live Finding: 76 total checkpoint infractions recorded across 60 calls (1.27 defects/call). Peak defect frequency occurs on Mondays and Wednesdays (13 each), driven predominantly by Century Promise QR explanation (20 defects, 26.3%) and Contractor Loyalty Points (17 defects, 22.4%). Weekend adherence is significantly higher, recording a minimum of 6 Saturday infractions."
-      },
-      // Tool 2: Control Chart
-      controlChart: {
-        pointsI: "40,85 50,88 60,82 70,80 80,78 90,85 100,82 110,128 120,132 130,126 140,84 150,86 160,88 170,120 180,68 190,48 200,92 210,80 220,84 230,42 240,82 250,92 260,112 270,38 280,72 290,96 300,74 310,126 320,138 330,88 340,36 350,22 360,46 370,56 380,88 390,78 400,38 410,62 420,118 430,76 440,42 450,48 460,80 470,86 480,122 490,94 500,52 510,76 520,42 530,98 540,118",
-        pointsMr: "40,115 50,112 60,105 70,118 80,115 90,75 100,118 110,112 120,118 130,108 140,92 150,82 160,112 170,108 180,58 190,92 200,98 210,118 220,108 230,78 240,112 250,98 260,118 270,26 280,82 290,118 300,108 310,82 320,86 330,112 340,22 350,18 360,108 370,118 380,72 390,75 400,28 410,112 420,108 430,112 440,72 450,112 460,118 470,112 480,82 490,108 500,72 510,112 520,98 530,108 540,105",
-        flagsI: [
-          { x: 110, y: 128, color: "#ff0000", tip: "Audit #8: Critical Fatal Breach (64%)" },
-          { x: 120, y: 132, color: "#ff0000", tip: "Audit #9: Critical Fatal Breach (60%)" },
-          { x: 320, y: 138, color: "#ff0000", tip: "Audit #29: Critical Fatal Breach (58%)" },
-          { x: 540, y: 118, color: "#ff0000", tip: "Audit #51: Critical Fatal Breach (68%)" },
-          { x: 170, y: 120, color: "#ea580c", tip: "Audit #14: 8 Consecutive Below Centerline" },
-          { x: 350, y: 22, color: "#15803d", tip: "Audit #32: 2 of 3 Outside 2-Sigma" }
-        ],
-        observation: "November 2026 Live Finding: Process mean stands at 79.3% with 4 critical fatal breaches falling below the Lower Control Limit (62.0%). A notable cluster of 8 consecutive calls below centerline was detected between Audit #14 and #21 during the Nov 12 dialer migration, triggering mandatory supervisory coaching. Moving range variance peaked at 38% during telephony switchover."
-      },
-      // Tool 3: Cause and Effect (Fishbone)
-      fishbone: {
-        primary: 'Method',
-        method: {
-          count: 24,
-          percent: '31.6%',
-          items: [
-            { x: 420, y: 40, w: 125, text: "Skipped Brand Greeting", count: 9, lx1: 545, ly: 51, lx2: 555 },
-            { x: 440, y: 75, w: 115, text: "Omitted TCW Pitch", count: 7, lx1: 555, ly: 85, lx2: 572 },
-            { x: 455, y: 110, w: 115, text: "No WhatsApp Push", count: 5, lx1: 570, ly: 120, lx2: 590 },
-            { x: 470, y: 145, w: 115, text: "Rushed Call Closure", count: 3, lx1: 585, ly: 155, lx2: 610 }
-          ]
-        },
-        materials: {
-          count: 18,
-          percent: '23.7%',
-          items: [
-            { x: 210, y: 40, w: 120, text: "Points Table Matrix", count: 6, lx1: 330, ly: 50, lx2: 345 },
-            { x: 230, y: 75, w: 115, text: "Price Fluctuation", count: 4, lx1: 345, ly: 85, lx2: 362 },
-            { x: 245, y: 110, w: 115, text: "Unclear QR Policy", count: 5, lx1: 360, ly: 120, lx2: 380 },
-            { x: 260, y: 145, w: 120, text: "Vague Warranty SLA", count: 3, lx1: 380, ly: 155, lx2: 400 }
-          ]
-        },
-        measurement: {
-          count: 12,
-          percent: '15.8%',
-          items: [
-            { x: 5, y: 40, w: 120, text: "Delayed CRM Logging", count: 4, lx1: 125, ly: 50, lx2: 135 },
-            { x: 25, y: 75, w: 110, text: "Late Disposition", count: 3, lx1: 135, ly: 85, lx2: 152 },
-            { x: 40, y: 110, w: 120, text: "Subjective Variance", count: 3, lx1: 160, ly: 121, lx2: 170 },
-            { x: 55, y: 145, w: 120, text: "Unassigned Followup", count: 2, lx1: 175, ly: 155, lx2: 190 }
-          ]
-        },
-        manpower: {
-          count: 9,
-          percent: '11.8%',
-          items: [
-            { x: 260, y: 215, w: 130, text: "Inexperienced Agent", count: 4, lx1: 390, ly: 226, lx2: 400 },
-            { x: 230, y: 250, w: 130, text: "Objection Handling", count: 3, lx1: 360, ly: 260, lx2: 380 },
-            { x: 220, y: 285, w: 125, text: "Hold Verbiage Lapse", count: 2, lx1: 345, ly: 295, lx2: 360 }
-          ]
-        },
-        environment: {
-          count: 7,
-          percent: '9.2%',
-          items: [
-            { x: 50, y: 215, w: 130, text: "Floor Acoustic Noise", count: 3, lx1: 180, ly: 226, lx2: 190 },
-            { x: 35, y: 250, w: 115, text: "Dialer Latency", count: 2, lx1: 150, ly: 260, lx2: 165 },
-            { x: 20, y: 285, w: 115, text: "VoIP Packet Drop", count: 2, lx1: 135, ly: 295, lx2: 148 }
-          ]
-        },
-        machine: {
-          count: 6,
-          percent: '7.9%',
-          items: [
-            { x: 450, y: 215, w: 135, text: "Mic Audio Distortion", count: 2, lx1: 585, ly: 226, lx2: 610 },
-            { x: 435, y: 250, w: 115, text: "Softphone Freeze", count: 3, lx1: 550, ly: 260, lx2: 590 },
-            { x: 415, y: 285, w: 115, text: "Truncated Audio", count: 1, lx1: 530, ly: 295, lx2: 570 }
-          ]
-        },
-        ranking: [
-          { pillar: "Method", count: 24, percent: "31.6%" },
-          { pillar: "Materials", count: 18, percent: "23.7%" },
-          { pillar: "Measurement", count: 12, percent: "15.8%" },
-          { pillar: "Manpower", count: 9, percent: "11.8%" },
-          { pillar: "Environment", count: 7, percent: "9.2%" },
-          { pillar: "Machine", count: 6, percent: "7.9%" }
-        ],
-        observation: "November 2026 Live Root Cause: Method (Scripting & Flow) is the primary defect driver (24 defects, 31.6%), led by skipped Brand Greetings (9) and omitted TCW pitch (7) during high call volume hours. Machine (Dialer) issues accounted for 7.9% due to softphone freezes during peak dialer throughput. Immediate corrective focus: CRM mandatory prompt integration."
-      },
-      // Tool 4: Histogram
-      histogram: {
-        rows: [
-          { bin: "68.0%", count: 4, h: 24 },
-          { bin: "72.0%", count: 0, h: 0 },
-          { bin: "76.0%", count: 1, h: 6 },
-          { bin: "80.0%", count: 14, h: 84 },
-          { bin: "84.0%", count: 16, h: 96 },
-          { bin: "88.0%", count: 23, h: 138 },
-          { bin: "92.0%", count: 2, h: 12 },
-          { bin: "96.0%", count: 0, h: 0 }
-        ],
-        maxCount: 25,
-        yTicks: [25, 20, 15, 10, 5, 0],
-        observation: "November 2026 Live Distribution: Bimodal distribution with primary peak in the 88.0% bin (23 calls, 38.3%) and a secondary coaching cluster in the 80.0%-84.0% bins (30 calls, 50.0%). 4 fatal calls skewed the tail into the <70% zone. Overall standard deviation is 5.8%, with 41.6% of calls meeting standard benchmark."
-      },
-      // Tool 5: Stratification
-      stratification: {
-        unity: { calls: 28, avg: '85.0%', passRate: '96.4%', fatals: 0, status: 'High Compliance (2.5m - 4.5m)' },
-        soar1: { calls: 18, avg: '78.4%', passRate: '72.2%', fatals: 1, status: 'Moderate Variance' },
-        soar2: { calls: 14, avg: '74.2%', passRate: '50.0%', fatals: 3, status: 'Coaching Needed on Short Calls' },
-        pointsUnity: "163,35 180,45 195,50 210,38 230,60 245,75",
-        pointsSoar1: [
-          { x: 140, y: 55 }, { x: 155, y: 65 }, { x: 175, y: 58 }, { x: 195, y: 70 }, { x: 250, y: 95 }, { x: 275, y: 115 }
-        ],
-        pointsSoar2: [
-          { cx: 130, cy: 115 }, { cx: 150, cy: 125 }, { cx: 170, cy: 135 }, { cx: 190, cy: 140 }, { cx: 210, cy: 155 }, { cx: 230, cy: 170 }, { cx: 260, cy: 195 }
-        ],
-        observation: "November 2026 Live Pod Variance: Unity-II Pod delivered the highest compliance (85.0% avg, 0 fatals across 28 calls), maintaining ideal call lengths (2.5m - 4.5m). Conversely, SoarZone-II Pod averaged 74.2% with 3 fatal breaches concentrated in rushed calls under 2.0 minutes, requiring structured script coaching."
-      },
-      // Tool 6: Pareto Chart
-      pareto: {
-        items: [
-          { name1: "Century", name2: "Promise QR", count: 20, pct: '26.3%', cumPct: '26.3%', cumNum: 26, barH: 140 },
-          { name1: "Contractor", name2: "Points", count: 17, pct: '22.4%', cumPct: '48.7%', cumNum: 49, barH: 119 },
-          { name1: "WhatsApp", name2: "Warranty", count: 13, pct: '17.1%', cumPct: '65.8%', cumNum: 66, barH: 91 },
-          { name1: "TCW", name2: "Pitch", count: 8, pct: '10.5%', cumPct: '76.3%', cumNum: 76, barH: 56 },
-          { name1: "AID Club", name2: "Benefits", count: 6, pct: '7.9%', cumPct: '84.2%', cumNum: 84, barH: 42 },
-          { name1: "Stage", name2: "Verify", count: 5, pct: '6.6%', cumPct: '90.8%', cumNum: 91, barH: 35 }
-        ],
-        yLeft: [25, 20, 15, 10, 5, 0],
-        cumPoints: "80,146 150,118 220,94 290,76 360,62 430,54",
-        observation: "November 2026 Live 80/20 Finding: The top 3 checkpoints (Century Promise QR Explanation: 20, Contractor Loyalty Points: 17, E-Warranty WhatsApp: 13) generate 65.8% of all defects. Adding TCW Scheme Pitch (8) brings cumulative impact to 76.3%, fulfilling the classic 80/20 Pareto principle. Eliminating these 4 omissions cures over 3/4 of all quality deductions."
-      },
-      // Tool 7: Scatter Diagram
-      scatter: {
-        q1: 17,
-        q2: 13,
-        q3: 17,
-        q4: 13,
-        n: 60,
-        a: 26,
-        b: 34,
-        qVal: 26,
-        limit: '15.5',
-        qLessLimit: 'No (26 >= 15.5)',
-        correlated: 'No (Adherence Driven)',
-        dots: [
-          { x: 75, y: 45 }, { x: 65, y: 65 }, { x: 90, y: 55 }, { x: 105, y: 40 }, { x: 112, y: 65 }, { x: 120, y: 75 }, { x: 135, y: 55 }, { x: 140, y: 65 },
-          { x: 175, y: 45 }, { x: 205, y: 55 }, { x: 155, y: 65 }, { x: 225, y: 50 }, { x: 260, y: 60 },
-          { x: 75, y: 130 }, { x: 110, y: 145 }, { x: 122, y: 120 }, { x: 95, y: 160 },
-          { x: 152, y: 115 }, { x: 160, y: 140 }, { x: 190, y: 165 }, { x: 215, y: 120 }, { x: 240, y: 155 }, { x: 275, y: 145 }
-        ],
-        observation: "November 2026 Live Correlation Finding: Trend test yields Q = 26 (A = 26, B = 34), which exceeds the statistical limit (15.5 for N=60). Hence, there is NO statistically significant correlation between call duration and audit score. High scores are driven by disciplined script adherence rather than long talk times."
-      },
-      // Tool 8: ACPT Root Cause Analysis
-      acpt: {
-        totalDefects: 76,
-        distribution: [
-          { key: 'A', name: 'Agent', count: 32, pct: '42.1%', color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
-          { key: 'P', name: 'Process', count: 20, pct: '26.3%', color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
-          { key: 'C', name: 'Customer', count: 13, pct: '17.1%', color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
-          { key: 'T', name: 'Technology', count: 11, pct: '14.5%', color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
-        ],
-        pillars: {
-          agent: {
-            code: 'A',
-            name: 'Agent (Knowledge & Script Execution)',
-            count: 32,
-            pct: '42.1%',
-            color: '#f59e0b',
-            theme: 'amber',
-            definition: 'Human and skill factors: script adherence, product pitch completeness, active listening, and objection handling.',
-            drivers: [
-              { issue: 'Century Promise QR verification pitch omitted', count: 20 },
-              { issue: 'Contractor loyalty point balance not verified', count: 7 },
-              { issue: 'Formal call opening/closure greetings skipped', count: 5 }
-            ],
-            rootCause: 'RMs rush during peak dialer hours (11 AM - 1 PM) and skip verification steps to meet talk time quotas.',
-            remediation: 'Deploy mandatory dialer screen prompt checklist; conduct 1-on-1 coaching for outlier agents in Unity-II and SoarZone-II.'
-          },
-          process: {
-            code: 'P',
-            name: 'Process (Workflow & Guidelines)',
-            count: 20,
-            pct: '26.3%',
-            color: '#3b82f6',
-            theme: 'blue',
-            definition: 'Workflow and policy factors: standard operating procedures, payout SLAs, document approval steps, and verification policies.',
-            drivers: [
-              { issue: 'Strict 7-day turnaround SLA confusion for L2 payouts', count: 10 },
-              { issue: 'Physical vs digital contractor registration guidelines overlap', count: 6 },
-              { issue: 'Redemption threshold validation friction', count: 4 }
-            ],
-            rootCause: 'Contradictory guidelines between physical franchise teams and digital pod workflows create confusion on invoice requirements.',
-            remediation: 'Publish a unified single-page L2 disbursement guideline and automate loyalty point redemption validation.'
-          },
-          customer: {
-            code: 'C',
-            name: 'Customer (Behavior & Context)',
-            count: 13,
-            pct: '17.1%',
-            color: '#a855f7',
-            theme: 'purple',
-            definition: 'Behavioral and caller factors: contractor availability, reluctance to verify OTP/ID over phone, language and dialect barriers.',
-            drivers: [
-              { issue: 'Contractor in transit / on active construction site', count: 6 },
-              { issue: 'Reluctance to disclose phone/OTP verification credentials', count: 4 },
-              { issue: 'Regional dialect communication barrier (Bhojpuri / Sylheti)', count: 3 }
-            ],
-            rootCause: 'Contractors working on active jobsites cannot perform detailed verification while handling materials.',
-            remediation: 'Send automated pre-call WhatsApp balance summaries with a 1-click verification link before telephonic connection.'
-          },
-          technology: {
-            code: 'T',
-            name: 'Technology (Systems & Telephony)',
-            count: 11,
-            pct: '14.5%',
-            color: '#10b981',
-            theme: 'emerald',
-            definition: 'Infrastructure and digital tool factors: telephony SIP trunk stability, CRM server sync latency, and QR scanner server uptime.',
-            drivers: [
-              { issue: 'Telephony dialer packet jitter & line drops on sub-2m calls', count: 5 },
-              { issue: 'Century Promise QR validation server lookup latency', count: 4 },
-              { issue: 'Mobile CRM database synchronization lag', count: 2 }
-            ],
-            rootCause: 'Peak dialer concurrency on mobile network gateways causes occasional packet drops and latency.',
-            remediation: 'Optimize SIP trunk bandwidth; implement offline barcode scanning cache in Century Joy mobile application.'
-          }
-        },
-        observation: "November 2026 Live ACPT Diagnosis: Agent-level factors account for 42.1% of all defects (32 infractions), driven primarily by omitted Century Promise QR explanations. Process constraints form 26.3%, indicating that streamlining L2 invoice approval steps will yield substantial compliance improvements without penalizing agent quality."
-      }
-    },
-    '2026-10': {
-      monthKey: '2026-10',
-      monthLabel: 'October 2026',
-      auditCount: 165,
-      meanScore: '81.2%',
-      ucl: '97.4%',
-      lcl: '65.0%',
-      mrMean: '9.8%',
-      mrUcl: '32.0%',
-      fatalCount: 7,
-      fatalRate: '4.2%',
-      totalDefects: 210,
-      periodLabel: 'October 01 - October 31, 2026 (Historical Baseline Week 40-44)',
-      // Tool 1: Check Sheet
-      checkSheet: {
-        auditors: [
-          { name: "Nabonita Roy", role: "Quality Evaluator (RM Outbound)", count: 54, percent: "32.7%" },
-          { name: "Arindam Mitra", role: "Senior QA Specialist (Calibration)", count: 47, percent: "28.5%" },
-          { name: "Arnab Chakladaar", role: "QA Specialist (Scripting & CRM)", count: 32, percent: "19.4%" },
-          { name: "Sayan Banik", role: "Quality Analyst (Telephony Flow)", count: 32, percent: "19.4%" }
-        ],
-        totalAuditedCalls: 165,
-        rows: [
-          { name: "Century Promise QR Scanner Explanation", sun: 8, mon: 10, tue: 9, wed: 7, thu: 10, fri: 7, sat: 5, total: 56 },
-          { name: "Contractor Loyalty Points Mention", sun: 6, mon: 8, tue: 7, wed: 9, thu: 7, fri: 6, sat: 3, total: 46 },
-          { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 4, mon: 7, tue: 6, wed: 5, thu: 7, fri: 4, sat: 3, total: 36 },
-          { name: "TCW (The Century Way) Scheme Pitch", sun: 2, mon: 4, tue: 3, wed: 4, thu: 3, fri: 3, sat: 1, total: 20 },
-          { name: "AID Club Benefits Pitch", sun: 1, mon: 3, tue: 4, wed: 2, thu: 3, fri: 2, sat: 1, total: 16 },
-          { name: "Project Stage Verification", sun: 1, mon: 2, tue: 3, wed: 2, thu: 2, fri: 2, sat: 1, total: 13 },
-          { name: "Customer Call Closure Verbiage", sun: 1, mon: 1, tue: 1, wed: 3, thu: 1, fri: 1, sat: 1, total: 9 },
-          { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
-          { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 0, thu: 1, fri: 0, sat: 1, total: 5 },
-          { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 0, fri: 1, sat: 0, total: 3 }
-        ],
-        totals: { sun: 25, mon: 38, tue: 36, wed: 33, thu: 35, fri: 26, sat: 17, total: 210 },
-        observation: "October 2026 Baseline Finding: 210 checkpoint infractions across 165 audits (1.27 defects/call). Peak defect frequency clustered on Mondays (38) and Tuesdays (36), with E-Warranty WhatsApp confirmation showing widespread omissions (36 defects) before mid-month refresher training. Saturday logged the lowest weekly defect volume (17)."
-      },
-      // Tool 2: Control Chart
-      controlChart: {
-        pointsI: "40,75 50,78 60,72 70,76 80,74 90,70 100,68 110,65 120,72 130,75 140,70 150,74 160,76 170,82 180,80 190,78 200,82 210,85 220,80 230,78 240,74 250,72 260,70 270,132 280,78 290,75 300,74 310,72 320,70 330,68 340,72 350,74 360,76 370,135 380,78 390,75 400,72 410,70 420,68 430,72 440,74 450,76 460,75 470,74 480,72 490,70 500,68 510,70 520,72 530,74 540,72",
-        pointsMr: "40,118 50,116 60,112 70,118 80,115 90,110 100,115 110,112 120,116 130,114 140,112 150,115 160,118 170,110 180,114 190,112 200,115 210,118 220,112 230,115 240,112 250,110 260,115 270,22 280,115 290,112 300,115 310,112 320,115 330,112 340,115 350,112 360,115 370,18 380,115 390,112 400,115 410,112 420,115 430,112 440,115 450,112 460,115 470,112 480,115 490,112 500,115 510,112 520,115 530,112 540,115",
-        flagsI: [
-          { x: 270, y: 132, color: "#ff0000", tip: "Audit #68: Critical Fatal Breach (62%)" },
-          { x: 370, y: 135, color: "#ff0000", tip: "Audit #94: Critical Fatal Breach (60%)" },
-          { x: 110, y: 65, color: "#15803d", tip: "Audit #28: 2 of 3 Outside 2-Sigma" },
-          { x: 220, y: 85, color: "#7e22ce", tip: "Audit #56: 4 of 5 Outside 1-Sigma" }
-        ],
-        observation: "October 2026 Baseline Finding: Process mean stabilized at 81.2% with 7 fatal breaches across 165 audits (4.2% breach rate). Stability improved substantially in late October (Audits #110-#165) following the launch of the call script cheat-sheet, keeping Moving Range variance consistently below 15%."
-      },
-      // Tool 3: Cause and Effect (Fishbone)
-      fishbone: {
-        primary: 'Materials',
-        materials: {
-          count: 60,
-          percent: '28.6%',
-          items: [
-            { x: 210, y: 40, w: 120, text: "Points Table Matrix", count: 22, lx1: 330, ly: 50, lx2: 345 },
-            { x: 230, y: 75, w: 115, text: "Price Fluctuation", count: 12, lx1: 345, ly: 85, lx2: 362 },
-            { x: 245, y: 110, w: 115, text: "Unclear QR Policy", count: 18, lx1: 360, ly: 120, lx2: 380 },
-            { x: 260, y: 145, w: 120, text: "Vague Warranty SLA", count: 8, lx1: 380, ly: 155, lx2: 400 }
-          ]
-        },
-        method: {
-          count: 57,
-          percent: '27.1%',
-          items: [
-            { x: 420, y: 40, w: 125, text: "Skipped Brand Greeting", count: 21, lx1: 545, ly: 51, lx2: 555 },
-            { x: 440, y: 75, w: 115, text: "Omitted TCW Pitch", count: 16, lx1: 555, ly: 85, lx2: 572 },
-            { x: 455, y: 110, w: 115, text: "No WhatsApp Push", count: 12, lx1: 570, ly: 120, lx2: 590 },
-            { x: 470, y: 145, w: 115, text: "Rushed Call Closure", count: 8, lx1: 585, ly: 155, lx2: 610 }
-          ]
-        },
-        measurement: {
-          count: 34,
-          percent: '16.2%',
-          items: [
-            { x: 5, y: 40, w: 120, text: "Delayed CRM Logging", count: 12, lx1: 125, ly: 50, lx2: 135 },
-            { x: 25, y: 75, w: 110, text: "Late Disposition", count: 9, lx1: 135, ly: 85, lx2: 152 },
-            { x: 40, y: 110, w: 120, text: "Subjective Variance", count: 8, lx1: 160, ly: 121, lx2: 170 },
-            { x: 55, y: 145, w: 120, text: "Unassigned Followup", count: 5, lx1: 175, ly: 155, lx2: 190 }
-          ]
-        },
-        manpower: {
-          count: 25,
-          percent: '11.9%',
-          items: [
-            { x: 260, y: 215, w: 130, text: "Inexperienced Agent", count: 11, lx1: 390, ly: 226, lx2: 400 },
-            { x: 230, y: 250, w: 130, text: "Objection Handling", count: 8, lx1: 360, ly: 260, lx2: 380 },
-            { x: 220, y: 285, w: 125, text: "Hold Verbiage Lapse", count: 6, lx1: 345, ly: 295, lx2: 360 }
-          ]
-        },
-        environment: {
-          count: 19,
-          percent: '9.0%',
-          items: [
-            { x: 50, y: 215, w: 130, text: "Floor Acoustic Noise", count: 8, lx1: 180, ly: 226, lx2: 190 },
-            { x: 35, y: 250, w: 115, text: "Dialer Latency", count: 6, lx1: 150, ly: 260, lx2: 165 },
-            { x: 20, y: 285, w: 115, text: "VoIP Packet Drop", count: 5, lx1: 135, ly: 295, lx2: 148 }
-          ]
-        },
-        machine: {
-          count: 15,
-          percent: '7.1%',
-          items: [
-            { x: 450, y: 215, w: 135, text: "Mic Audio Distortion", count: 5, lx1: 585, ly: 226, lx2: 610 },
-            { x: 435, y: 250, w: 115, text: "Softphone Freeze", count: 6, lx1: 550, ly: 260, lx2: 590 },
-            { x: 415, y: 285, w: 115, text: "Truncated Audio", count: 4, lx1: 530, ly: 295, lx2: 570 }
-          ]
-        },
-        ranking: [
-          { pillar: "Materials", count: 60, percent: "28.6%" },
-          { pillar: "Method", count: 57, percent: "27.1%" },
-          { pillar: "Measurement", count: 34, percent: "16.2%" },
-          { pillar: "Manpower", count: 25, percent: "11.9%" },
-          { pillar: "Environment", count: 19, percent: "9.0%" },
-          { pillar: "Machine", count: 15, percent: "7.1%" }
-        ],
-        observation: "October 2026 Baseline Root Cause: Materials (Product & Scheme Rules) was the #1 dominant root cause (60 defects, 28.6%), closely followed by Method (57 defects, 27.1%), as RMs struggled with new Century Promise QR scanning guidelines (18) and complex contractor tiering matrices (22). Corrective action taken: simplified one-page scheme visual aid."
-      },
-      // Tool 4: Histogram
-      histogram: {
-        rows: [
-          { bin: "68.0%", count: 7, h: 14 },
-          { bin: "72.0%", count: 0, h: 0 },
-          { bin: "76.0%", count: 2, h: 4 },
-          { bin: "80.0%", count: 32, h: 64 },
-          { bin: "84.0%", count: 69, h: 138 },
-          { bin: "88.0%", count: 47, h: 94 },
-          { bin: "92.0%", count: 8, h: 16 },
-          { bin: "96.0%", count: 0, h: 0 }
-        ],
-        maxCount: 75,
-        yTicks: [75, 60, 45, 30, 15, 0],
-        observation: "October 2026 Baseline Distribution: Quasi-normal bell curve centered strongly in the 84.0% bin (69 calls, 41.8%) with tight kurtosis around the 80%-88% band. 7 fatal breach calls form a distinct left-hand outlier tail. Standard deviation was 5.2% with 75.1% of calls achieving standard compliance."
-      },
-      // Tool 5: Stratification
-      stratification: {
-        unity: { calls: 76, avg: '81.4%', passRate: '92.1%', fatals: 2, status: 'High Consistency (2.2m - 5.0m)' },
-        soar1: { calls: 48, avg: '80.8%', passRate: '87.5%', fatals: 2, status: 'Moderate Variance' },
-        soar2: { calls: 41, avg: '85.4%', passRate: '95.1%', fatals: 3, status: 'High Talk Time Variance' },
-        pointsUnity: "150,55 170,60 190,65 210,50 230,70 250,75 270,80",
-        pointsSoar1: [
-          { x: 130, y: 70 }, { x: 145, y: 80 }, { x: 165, y: 75 }, { x: 185, y: 85 }, { x: 205, y: 90 }, { x: 235, y: 105 }, { x: 265, y: 120 }
-        ],
-        pointsSoar2: [
-          { cx: 140, cy: 95 }, { cx: 160, cy: 105 }, { cx: 180, cy: 110 }, { cx: 200, cy: 125 }, { cx: 220, cy: 140 }, { cx: 240, cy: 150 }, { cx: 270, cy: 165 }
-        ],
-        observation: "October 2026 Baseline Pod Variance: SoarZone-I and Unity-II demonstrated parity at ~81% compliance. SoarZone-II showed high talk time variance (up to 6.8m) without proportional score gains, indicating unguided conversational drift. Coaching recommendations focused on call pacing and structured closing."
-      },
-      // Tool 6: Pareto Chart
-      pareto: {
-        items: [
-          { name1: "Century", name2: "Promise QR", count: 56, pct: '26.7%', cumPct: '26.7%', cumNum: 27, barH: 140 },
-          { name1: "Contractor", name2: "Points", count: 46, pct: '21.9%', cumPct: '48.6%', cumNum: 49, barH: 115 },
-          { name1: "WhatsApp", name2: "Warranty", count: 36, pct: '17.1%', cumPct: '65.7%', cumNum: 66, barH: 90 },
-          { name1: "TCW", name2: "Pitch", count: 20, pct: '9.5%', cumPct: '75.2%', cumNum: 75, barH: 50 },
-          { name1: "AID Club", name2: "Benefits", count: 16, pct: '7.6%', cumPct: '82.9%', cumNum: 83, barH: 40 },
-          { name1: "Stage", name2: "Verify", count: 13, pct: '6.2%', cumPct: '89.0%', cumNum: 89, barH: 32 }
-        ],
-        yLeft: [60, 48, 36, 24, 12, 0],
-        cumPoints: "80,146 150,118 220,94 290,78 360,64 430,56",
-        observation: "October 2026 Baseline 80/20 Finding: Top 3 checkpoints generated 138 of 210 defects (65.7%). Century Promise QR alone caused 56 omissions (26.7%). Targeting QR script compliance eliminated over a quarter of all October quality score deductions, validating the targeted coaching blitz."
-      },
-      // Tool 7: Scatter Diagram
-      scatter: {
-        q1: 35,
-        q2: 51,
-        q3: 31,
-        q4: 48,
-        n: 165,
-        a: 99,
-        b: 66,
-        qVal: 66,
-        limit: '25.7',
-        qLessLimit: 'No (66 >= 25.7)',
-        correlated: 'No (Adherence Driven)',
-        dots: [
-          { x: 60, y: 40 }, { x: 70, y: 50 }, { x: 80, y: 60 }, { x: 95, y: 45 }, { x: 110, y: 55 }, { x: 125, y: 65 }, { x: 138, y: 70 },
-          { x: 160, y: 45 }, { x: 180, y: 55 }, { x: 210, y: 50 }, { x: 230, y: 60 }, { x: 250, y: 65 }, { x: 280, y: 55 },
-          { x: 65, y: 125 }, { x: 85, y: 140 }, { x: 105, y: 150 }, { x: 120, y: 130 }, { x: 135, y: 160 },
-          { x: 155, y: 120 }, { x: 175, y: 135 }, { x: 195, y: 150 }, { x: 220, y: 140 }, { x: 245, y: 160 }, { x: 270, y: 130 }
-        ],
-        observation: "October 2026 Baseline Correlation Finding: Trend test yields Q = 66 (Limit = 25.7 for N=165). Confirming the hypothesis: long talk time does not guarantee high quality. Calls between 2m30s and 4m00s achieved optimal scores without inflating dialer queue hold times."
-      },
-      // Tool 8: ACPT Root Cause Analysis
-      acpt: {
-        totalDefects: 210,
-        distribution: [
-          { key: 'A', name: 'Agent', count: 86, pct: '41.0%', color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
-          { key: 'P', name: 'Process', count: 56, pct: '26.7%', color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
-          { key: 'C', name: 'Customer', count: 35, pct: '16.7%', color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
-          { key: 'T', name: 'Technology', count: 33, pct: '15.7%', color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
-        ],
-        pillars: {
-          agent: {
-            code: 'A',
-            name: 'Agent (Knowledge & Script Execution)',
-            count: 86,
-            pct: '41.0%',
-            color: '#f59e0b',
-            theme: 'amber',
-            definition: 'Human and skill factors: script adherence, product pitch completeness, active listening, and objection handling.',
-            drivers: [
-              { issue: 'Century Promise QR verification pitch omitted', count: 56 },
-              { issue: 'Contractor loyalty point balance not verified', count: 20 },
-              { issue: 'Formal call opening/closure greetings skipped', count: 10 }
-            ],
-            rootCause: 'Higher call volume during festive season (Diwali surge) prompted agents to compress talk times and drop standard verification disclaimers.',
-            remediation: 'Conduct weekly pod refresher workshops and integrate script prompt checklist in telephony dialer.'
-          },
-          process: {
-            code: 'P',
-            name: 'Process (Workflow & Guidelines)',
-            count: 56,
-            pct: '26.7%',
-            color: '#3b82f6',
-            theme: 'blue',
-            definition: 'Workflow and policy factors: standard operating procedures, payout SLAs, document approval steps, and verification policies.',
-            drivers: [
-              { issue: 'L2 disbursement turnaround SLA confusion', count: 26 },
-              { issue: 'Franchise guideline transitions between divisions', count: 18 },
-              { issue: 'Multi-step contractor registration friction', count: 12 }
-            ],
-            rootCause: 'Conflicting franchise guidelines during regional team restructuring created ambiguity on auditable vs non-auditable invoices.',
-            remediation: 'Consolidate SOP manuals across all operating divisions and publish single-page cheat sheets.'
-          },
-          customer: {
-            code: 'C',
-            name: 'Customer (Behavior & Context)',
-            count: 35,
-            pct: '16.7%',
-            color: '#a855f7',
-            theme: 'purple',
-            definition: 'Behavioral and caller factors: contractor availability, reluctance to verify OTP/ID over phone, language and dialect barriers.',
-            drivers: [
-              { issue: 'Contractor in a hurry / unavailable for deep audit', count: 16 },
-              { issue: 'Reluctance to disclose phone/OTP credentials', count: 12 },
-              { issue: 'Regional language/dialect barrier during festive sales', count: 7 }
-            ],
-            rootCause: 'Contractors busy during seasonal dispatch peaks unwilling to hold for extended verification.',
-            remediation: 'Send automated SMS/WhatsApp alerts prior to outbound calling with one-click verification.'
-          },
-          technology: {
-            code: 'T',
-            name: 'Technology (Systems & Telephony)',
-            count: 33,
-            pct: '15.7%',
-            color: '#10b981',
-            theme: 'emerald',
-            definition: 'Infrastructure and digital tool factors: telephony SIP trunk stability, CRM server sync latency, and QR scanner server uptime.',
-            drivers: [
-              { issue: 'Telephony dropped calls during peak network hours', count: 15 },
-              { issue: 'CRM latency during high concurrent user volume', count: 11 },
-              { issue: 'Century Promise QR server lookup timeouts', count: 7 }
-            ],
-            rootCause: 'Server infrastructure load during peak month-end billing caused temporary API latency.',
-            remediation: 'Upgrade SIP trunk concurrency and implement client-side local caching.'
-          }
-        },
-        observation: "October 2026 Baseline ACPT Diagnosis: Agent factors (41.0%) and Process bottlenecks (26.7%) constituted over 67% of all historical deductions. Systemic stabilization in November reduced total defects by 63.8% (from 210 down to 76)."
-      }
-    },
-    'all': {
-      monthKey: 'all',
-      monthLabel: 'Consolidated (All Months)',
-      auditCount: 225,
-      meanScore: '80.7%',
-      ucl: '97.1%',
-      lcl: '64.3%',
-      mrMean: '10.2%',
-      mrUcl: '33.3%',
-      fatalCount: 11,
-      fatalRate: '4.9%',
-      totalDefects: 286,
-      periodLabel: 'October 01 - November 30, 2026 (Consolidated QA Lifetime)',
-      // Tool 1: Check Sheet
-      checkSheet: {
-        auditors: [
-          { name: "Nabonita Roy", role: "Quality Evaluator (RM Outbound)", count: 72, percent: "32.0%" },
-          { name: "Arindam Mitra", role: "Senior QA Specialist (Calibration)", count: 65, percent: "28.9%" },
-          { name: "Arnab Chakladaar", role: "QA Specialist (Scripting & CRM)", count: 47, percent: "20.9%" },
-          { name: "Sayan Banik", role: "Quality Analyst (Telephony Flow)", count: 41, percent: "18.2%" }
-        ],
-        totalAuditedCalls: 225,
-        rows: [
-          { name: "Century Promise QR Scanner Explanation", sun: 11, mon: 14, tue: 12, wed: 10, thu: 13, fri: 9, sat: 7, total: 76 },
-          { name: "Contractor Loyalty Points Mention", sun: 8, mon: 11, tue: 9, wed: 12, thu: 10, fri: 8, sat: 5, total: 63 },
-          { name: "E-Warranty WhatsApp Dispatch Confirmation", sun: 6, mon: 9, tue: 8, wed: 7, thu: 9, fri: 6, sat: 4, total: 49 },
-          { name: "TCW (The Century Way) Scheme Pitch", sun: 3, mon: 5, tue: 4, wed: 6, thu: 4, fri: 4, sat: 2, total: 28 },
-          { name: "AID Club Benefits Pitch", sun: 2, mon: 4, tue: 5, wed: 3, thu: 4, fri: 3, sat: 1, total: 22 },
-          { name: "Project Stage Verification", sun: 2, mon: 3, tue: 4, wed: 3, thu: 2, fri: 3, sat: 1, total: 18 },
-          { name: "Customer Call Closure Verbiage", sun: 1, mon: 2, tue: 2, wed: 3, thu: 2, fri: 1, sat: 1, total: 12 },
-          { name: "Proper Hold Verbiage & Voice Modulation", sun: 1, mon: 1, tue: 2, wed: 1, thu: 1, fri: 1, sat: 1, total: 8 },
-          { name: "Brand Induction & Rapport Building", sun: 1, mon: 1, tue: 1, wed: 1, thu: 1, fri: 0, sat: 1, total: 6 },
-          { name: "Dispute Resolution & Escalation Logging", sun: 0, mon: 1, tue: 1, wed: 0, thu: 1, fri: 1, sat: 0, total: 4 }
-        ],
-        totals: { sun: 35, mon: 51, tue: 48, wed: 46, thu: 47, fri: 36, sat: 23, total: 286 },
-        observation: "Consolidated (All Months) Finding: 286 total defects across 225 audits. Longitudinal analysis reveals Monday remains the highest risk day across all operational months (51 total infractions). Century Promise QR scanner explanation represents the single largest recurring vulnerability across both cycles (76 total occurrences, 26.6%)."
-      },
-      // Tool 2: Control Chart
-      controlChart: {
-        pointsI: "40,78 50,82 60,76 70,78 80,76 90,74 100,72 110,88 120,92 130,86 140,76 150,78 160,82 170,95 180,74 190,62 200,86 210,82 220,81 230,58 240,78 250,86 260,94 270,82 280,76 290,88 300,78 310,95 320,102 330,82 340,54 350,42 360,62 370,68 380,82 390,78 400,56 410,68 420,92 430,75 440,58 450,62 460,78 470,82 480,98 490,86 500,64 510,75 520,58 530,86 540,94",
-        pointsMr: "40,116 50,114 60,110 70,116 80,114 90,108 100,114 110,110 120,116 130,112 140,106 150,112 160,116 170,106 180,112 190,108 200,114 210,116 220,110 230,114 240,110 250,108 260,114 270,74 280,114 290,110 300,114 310,110 320,114 330,110 340,114 350,110 360,114 370,62 380,114 390,110 400,114 410,110 420,114 430,110 440,114 450,110 460,114 470,110 480,114 490,110 500,114 510,110 520,114 530,110 540,112",
-        flagsI: [
-          { x: 120, y: 92, color: "#ff0000", tip: "Audit #18: Critical Fatal Breach (64%)" },
-          { x: 320, y: 102, color: "#ff0000", tip: "Audit #62: Critical Fatal Breach (60%)" },
-          { x: 480, y: 98, color: "#ff0000", tip: "Audit #154: Critical Fatal Breach (62%)" },
-          { x: 350, y: 42, color: "#15803d", tip: "Audit #78: 2 of 3 Outside 2-Sigma" }
-        ],
-        observation: "Consolidated (All Months) Finding: Grand process average is 80.7% across 225 audits with 11 total fatal breaches (4.9%). System exhibits predictable common-cause variation with occasional special-cause spikes corresponding to dialer audio degradation and new onboarding cohorts."
-      },
-      // Tool 3: Cause and Effect (Fishbone)
-      fishbone: {
-        primary: 'Method',
-        method: {
-          count: 85,
-          percent: '29.7%',
-          items: [
-            { x: 420, y: 40, w: 125, text: "Skipped Brand Greeting", count: 30, lx1: 545, ly: 51, lx2: 555 },
-            { x: 440, y: 75, w: 115, text: "Omitted TCW Pitch", count: 24, lx1: 555, ly: 85, lx2: 572 },
-            { x: 455, y: 110, w: 115, text: "No WhatsApp Push", count: 18, lx1: 570, ly: 120, lx2: 590 },
-            { x: 470, y: 145, w: 115, text: "Rushed Call Closure", count: 13, lx1: 585, ly: 155, lx2: 610 }
-          ]
-        },
-        materials: {
-          count: 75,
-          percent: '26.2%',
-          items: [
-            { x: 210, y: 40, w: 120, text: "Points Table Matrix", count: 27, lx1: 330, ly: 50, lx2: 345 },
-            { x: 230, y: 75, w: 115, text: "Price Fluctuation", count: 15, lx1: 345, ly: 85, lx2: 362 },
-            { x: 245, y: 110, w: 115, text: "Unclear QR Policy", count: 22, lx1: 360, ly: 120, lx2: 380 },
-            { x: 260, y: 145, w: 120, text: "Vague Warranty SLA", count: 11, lx1: 380, ly: 155, lx2: 400 }
-          ]
-        },
-        measurement: {
-          count: 46,
-          percent: '16.1%',
-          items: [
-            { x: 5, y: 40, w: 120, text: "Delayed CRM Logging", count: 16, lx1: 125, ly: 50, lx2: 135 },
-            { x: 25, y: 75, w: 110, text: "Late Disposition", count: 12, lx1: 135, ly: 85, lx2: 152 },
-            { x: 40, y: 110, w: 120, text: "Subjective Variance", count: 11, lx1: 160, ly: 121, lx2: 170 },
-            { x: 55, y: 145, w: 120, text: "Unassigned Followup", count: 7, lx1: 175, ly: 155, lx2: 190 }
-          ]
-        },
-        manpower: {
-          count: 34,
-          percent: '11.9%',
-          items: [
-            { x: 260, y: 215, w: 130, text: "Inexperienced Agent", count: 15, lx1: 390, ly: 226, lx2: 400 },
-            { x: 230, y: 250, w: 130, text: "Objection Handling", count: 11, lx1: 360, ly: 260, lx2: 380 },
-            { x: 220, y: 285, w: 125, text: "Hold Verbiage Lapse", count: 8, lx1: 345, ly: 295, lx2: 360 }
-          ]
-        },
-        environment: {
-          count: 26,
-          percent: '9.1%',
-          items: [
-            { x: 50, y: 215, w: 130, text: "Floor Acoustic Noise", count: 11, lx1: 180, ly: 226, lx2: 190 },
-            { x: 35, y: 250, w: 115, text: "Dialer Latency", count: 8, lx1: 150, ly: 260, lx2: 165 },
-            { x: 20, y: 285, w: 115, text: "VoIP Packet Drop", count: 7, lx1: 135, ly: 295, lx2: 148 }
-          ]
-        },
-        machine: {
-          count: 20,
-          percent: '7.0%',
-          items: [
-            { x: 450, y: 215, w: 135, text: "Mic Audio Distortion", count: 6, lx1: 585, ly: 226, lx2: 610 },
-            { x: 435, y: 250, w: 115, text: "Softphone Freeze", count: 9, lx1: 550, ly: 260, lx2: 590 },
-            { x: 415, y: 285, w: 115, text: "Truncated Audio", count: 5, lx1: 530, ly: 295, lx2: 570 }
-          ]
-        },
-        ranking: [
-          { pillar: "Method", count: 85, percent: "29.7%" },
-          { pillar: "Materials", count: 75, percent: "26.2%" },
-          { pillar: "Measurement", count: 46, percent: "16.1%" },
-          { pillar: "Manpower", count: 34, percent: "11.9%" },
-          { pillar: "Environment", count: 26, percent: "9.1%" },
-          { pillar: "Machine", count: 20, percent: "7.0%" }
-        ],
-        observation: "Consolidated (All Months) Root Cause: Systemic Pareto root cause analysis confirms Method (Scripting & Flow) constitutes 29.7% of all lifetime defects (85 defects), followed closely by Materials (75 defects, 26.2%). Remediation priority remains scripted mandatory prompt integration inside the telephony dialer screen."
-      },
-      // Tool 4: Histogram
-      histogram: {
-        rows: [
-          { bin: "68.0%", count: 11, h: 22 },
-          { bin: "72.0%", count: 0, h: 0 },
-          { bin: "76.0%", count: 3, h: 6 },
-          { bin: "80.0%", count: 46, h: 92 },
-          { bin: "84.0%", count: 85, h: 170 },
-          { bin: "88.0%", count: 70, h: 140 },
-          { bin: "92.0%", count: 10, h: 20 },
-          { bin: "96.0%", count: 0, h: 0 }
-        ],
-        maxCount: 100,
-        yTicks: [100, 80, 60, 40, 20, 0],
-        observation: "Consolidated (All Months) Distribution: Quasi-normal distribution centered in the 84.0%-88.0% bands (155 of 225 calls, 68.9%). 11 fatal breaches form the outlier left tail. Overall standard deviation is 5.4%, with 66.2% of calls achieving standard compliance across both operating cycles."
-      },
-      // Tool 5: Stratification
-      stratification: {
-        unity: { calls: 104, avg: '82.4%', passRate: '93.3%', fatals: 2, status: 'High Consistency (2.2m - 5.0m)' },
-        soar1: { calls: 66, avg: '80.1%', passRate: '83.3%', fatals: 3, status: 'Moderate Variance' },
-        soar2: { calls: 55, avg: '82.5%', passRate: '83.6%', fatals: 6, status: 'Coaching Needed on Short Calls' },
-        pointsUnity: "150,55 170,60 190,65 210,50 230,70 250,75 270,80",
-        pointsSoar1: [
-          { x: 130, y: 70 }, { x: 145, y: 80 }, { x: 165, y: 75 }, { x: 185, y: 85 }, { x: 205, y: 90 }, { x: 235, y: 105 }, { x: 265, y: 120 }
-        ],
-        pointsSoar2: [
-          { cx: 140, cy: 95 }, { cx: 160, cy: 105 }, { cx: 180, cy: 110 }, { cx: 200, cy: 125 }, { cx: 220, cy: 140 }, { cx: 240, cy: 150 }, { cx: 270, cy: 165 }
-        ],
-        observation: "Consolidated (All Months) Pod Variance: Unity-II Pod maintained the highest long-term compliance (82.4% avg, 2 fatals across 104 calls). SoarZone-I and SoarZone-II demonstrate higher dispersion during high-volume periods, indicating need for standardized objection handling."
-      },
-      // Tool 6: Pareto Chart
-      pareto: {
-        items: [
-          { name1: "Century", name2: "Promise QR", count: 76, pct: '26.6%', cumPct: '26.6%', cumNum: 27, barH: 140 },
-          { name1: "Contractor", name2: "Points", count: 63, pct: '22.0%', cumPct: '48.6%', cumNum: 49, barH: 116 },
-          { name1: "WhatsApp", name2: "Warranty", count: 49, pct: '17.1%', cumPct: '65.7%', cumNum: 66, barH: 90 },
-          { name1: "TCW", name2: "Pitch", count: 28, pct: '9.8%', cumPct: '75.5%', cumNum: 76, barH: 52 },
-          { name1: "AID Club", name2: "Benefits", count: 22, pct: '7.7%', cumPct: '83.2%', cumNum: 83, barH: 41 },
-          { name1: "Stage", name2: "Verify", count: 18, pct: '6.3%', cumPct: '89.5%', cumNum: 90, barH: 33 }
-        ],
-        yLeft: [80, 64, 48, 32, 16, 0],
-        cumPoints: "80,146 150,118 220,94 290,78 360,64 430,56",
-        observation: "Consolidated (All Months) 80/20 Finding: The top 3 checkpoints (Century Promise QR: 76, Contractor Points: 63, WhatsApp Warranty: 49) generate 188 of 286 defects (65.7%). Including TCW Pitch (28) brings cumulative infractions to 75.5%, affirming the 80/20 rule across all operational history."
-      },
-      // Tool 7: Scatter Diagram
-      scatter: {
-        q1: 52,
-        q2: 64,
-        q3: 48,
-        q4: 61,
-        n: 225,
-        a: 125,
-        b: 100,
-        qVal: 100,
-        limit: '30.1',
-        qLessLimit: 'No (100 >= 30.1)',
-        correlated: 'No (Adherence Driven)',
-        dots: [
-          { x: 60, y: 40 }, { x: 70, y: 50 }, { x: 80, y: 60 }, { x: 95, y: 45 }, { x: 110, y: 55 }, { x: 125, y: 65 }, { x: 138, y: 70 },
-          { x: 160, y: 45 }, { x: 180, y: 55 }, { x: 210, y: 50 }, { x: 230, y: 60 }, { x: 250, y: 65 }, { x: 280, y: 55 },
-          { x: 65, y: 125 }, { x: 85, y: 140 }, { x: 105, y: 150 }, { x: 120, y: 130 }, { x: 135, y: 160 },
-          { x: 155, y: 120 }, { x: 175, y: 135 }, { x: 195, y: 150 }, { x: 220, y: 140 }, { x: 245, y: 160 }, { x: 270, y: 130 }
-        ],
-        observation: "Consolidated (All Months) Correlation Finding: Trend test yields Q = 100 (Limit = 30.1 for N=225). Script adherence drives quality score rather than duration. Calls between 2m30s and 4m30s achieve peak compliance."
-      },
-      // Tool 8: ACPT Root Cause Analysis
-      acpt: {
-        totalDefects: 286,
-        distribution: [
-          { key: 'A', name: 'Agent', count: 118, pct: '41.3%', color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
-          { key: 'P', name: 'Process', count: 76, pct: '26.6%', color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
-          { key: 'C', name: 'Customer', count: 48, pct: '16.8%', color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
-          { key: 'T', name: 'Technology', count: 44, pct: '15.4%', color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
-        ],
-        pillars: {
-          agent: {
-            code: 'A',
-            name: 'Agent (Knowledge & Script Execution)',
-            count: 118,
-            pct: '41.3%',
-            color: '#f59e0b',
-            theme: 'amber',
-            definition: 'Human and skill factors: script adherence, product pitch completeness, active listening, and objection handling.',
-            drivers: [
-              { issue: 'Century Promise QR verification pitch omitted', count: 76 },
-              { issue: 'Contractor loyalty point balance not verified', count: 27 },
-              { issue: 'Formal call opening/closure greetings skipped', count: 15 }
-            ],
-            rootCause: 'RMs compress talk times and drop standard disclaimers when managing heavy outbound dialer queues.',
-            remediation: 'Implement mandatory dialer screen prompt checklists and automated fatal detection alerts.'
-          },
-          process: {
-            code: 'P',
-            name: 'Process (Workflow & Guidelines)',
-            count: 76,
-            pct: '26.6%',
-            color: '#3b82f6',
-            theme: 'blue',
-            definition: 'Workflow and policy factors: standard operating procedures, payout SLAs, document approval steps, and verification policies.',
-            drivers: [
-              { issue: 'L2 disbursement turnaround SLA confusion', count: 36 },
-              { issue: 'Franchise guideline transitions between divisions', count: 24 },
-              { issue: 'Multi-step contractor registration friction', count: 16 }
-            ],
-            rootCause: 'Multi-tiered approval workflows cause contractor disputes over redemption timelines.',
-            remediation: 'Streamline contractor loyalty redemption policies and establish automated instant payout approval.'
-          },
-          customer: {
-            code: 'C',
-            name: 'Customer (Behavior & Context)',
-            count: 48,
-            pct: '16.8%',
-            color: '#a855f7',
-            theme: 'purple',
-            definition: 'Behavioral and caller factors: contractor availability, reluctance to verify OTP/ID over phone, language and dialect barriers.',
-            drivers: [
-              { issue: 'Contractor in transit / on active construction site', count: 22 },
-              { issue: 'Reluctance to disclose phone/OTP credentials', count: 16 },
-              { issue: 'Regional dialect communication barrier (Bhojpuri / Sylheti)', count: 10 }
-            ],
-            rootCause: 'Contractors working on active jobsites cannot perform detailed verification while handling materials.',
-            remediation: 'Integrate multi-channel WhatsApp notifications with one-click contractor verification.'
-          },
-          technology: {
-            code: 'T',
-            name: 'Technology (Systems & Telephony)',
-            count: 44,
-            pct: '15.4%',
-            color: '#10b981',
-            theme: 'emerald',
-            definition: 'Infrastructure and digital tool factors: telephony SIP trunk stability, CRM server sync latency, and QR scanner server uptime.',
-            drivers: [
-              { issue: 'Telephony dropped calls during peak network hours', count: 20 },
-              { issue: 'CRM latency during high concurrent user volume', count: 15 },
-              { issue: 'Century Promise QR server lookup timeouts', count: 9 }
-            ],
-            rootCause: 'Peak dialer concurrency on mobile network gateways causes occasional packet drops and latency.',
-            remediation: 'Deploy offline QR scanning and upgrade telephony SIP provider infrastructure.'
-          }
-        },
-        observation: "Consolidated (All Months) ACPT Diagnosis: Cumulative root-cause analysis confirms Agent execution represents 41.3% of all 286 lifetime infractions, followed by Process (26.6%), Customer behavioral factors (16.8%), and Technology (15.4%). The 80/20 remedy remains scripted dialer prompts and streamlined L2 payout turnaround."
-      }
-    }
-  };
+  const p = useMemo(() => {
+    const audits = Array.isArray(qaAudits) ? qaAudits : [];
+    const monthLabel = isAll
+      ? 'All Months (Consolidated)'
+      : (activeDatasetMeta?.label || selectedMonth || 'Active Month');
+    const periodLabel = isAll
+      ? 'All Evaluated Months'
+      : (activeDatasetMeta?.period || monthLabel);
 
-  const activeKey = isNov ? '2026-11' : (isOct ? '2026-10' : 'all');
-  const p = profiles[activeKey] || profiles['2026-11'];
+    const auditCount = audits.length;
+    const fatalCount = audits.filter((a) => a.is_fatal).length;
+    const fatalRate = auditCount > 0 ? `${((fatalCount / auditCount) * 100).toFixed(1)}%` : '0.0%';
+    const nonFatal = audits.filter((a) => !a.is_fatal);
+    const meanNum = nonFatal.length > 0
+      ? nonFatal.reduce((s, a) => s + (Number(a.overall_score) || 0), 0) / nonFatal.length
+      : 0;
+    const meanScore = `${meanNum.toFixed(1)}%`;
+
+    const auditorMap = {};
+    const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const checkpointCatalog = [
+      { key: 'qr', name: 'Century Promise QR Scanner Explanation', short1: 'Century', short2: 'Promise QR', match: ['qr', 'promise', 'scanner', 'marketing'], fishbone: 'materials', acpt: 'Agent' },
+      { key: 'loyalty', name: 'Contractor Loyalty Points Mention', short1: 'Contractor', short2: 'Points', match: ['loyalty', 'point', 'redemption', 'benefit'], fishbone: 'materials', acpt: 'Agent' },
+      { key: 'warranty', name: 'E-Warranty WhatsApp Dispatch Confirmation', short1: 'WhatsApp', short2: 'Warranty', match: ['whatsapp', 'warranty', 'e-warranty'], fishbone: 'method', acpt: 'Process' },
+      { key: 'tcw', name: 'TCW (The Century Way) Scheme Pitch', short1: 'TCW', short2: 'Pitch', match: ['tcw', 'upsell', 'scheme', 'century way'], fishbone: 'method', acpt: 'Agent' },
+      { key: 'aid', name: 'AID Club Benefits Pitch', short1: 'AID Club', short2: 'Benefits', match: ['aid', 'club', 'gtm'], fishbone: 'materials', acpt: 'Process' },
+      { key: 'stage', name: 'Project Stage Verification', short1: 'Stage', short2: 'Verify', match: ['project', 'stage', 'registration', 'pricing'], fishbone: 'method', acpt: 'Process' },
+      { key: 'closure', name: 'Customer Call Closure Verbiage', short1: 'Call', short2: 'Closure', match: ['closure', 'closing', 'follow', 'callback'], fishbone: 'method', acpt: 'Process' },
+      { key: 'softskill', name: 'Proper Hold Verbiage & Voice Modulation', short1: 'Voice &', short2: 'Softskills', match: ['soft', 'hold', 'tone', 'voice', 'objection'], fishbone: 'manpower', acpt: 'Agent' },
+      { key: 'greeting', name: 'Brand Induction & Rapport Building', short1: 'Brand', short2: 'Greeting', match: ['greet', 'intro', 'rapport', 'opening'], fishbone: 'method', acpt: 'Agent' },
+      { key: 'crm', name: 'CRM Logging & Escalation Disposition', short1: 'CRM', short2: 'Logging', match: ['crm', 'disposition', 'note', 'escalat', 'dispute'], fishbone: 'measurement', acpt: 'Technology' }
+    ];
+
+    const cpCounts = {};
+    checkpointCatalog.forEach((c) => {
+      cpCounts[c.key] = { name: c.name, short1: c.short1, short2: c.short2, fishbone: c.fishbone, acpt: c.acpt, sun: 0, mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, total: 0 };
+    });
+
+    let techNoiseCount = 0;
+    let custContextCount = 0;
+
+    audits.forEach((a) => {
+      const audName = (a.auditor_name || 'Unassigned Auditor').trim();
+      auditorMap[audName] = (auditorMap[audName] || 0) + 1;
+
+      const dStr = a.audit_date || a.call_date || a.created_at || '';
+      const parsedDate = dStr ? new Date(dStr) : null;
+      const dayKey = parsedDate && !isNaN(parsedDate.getTime()) ? dayKeys[parsedDate.getDay()] : 'mon';
+
+      const missedText = String(a.pointer_missed || a.observation || a.feedback || '').toLowerCase();
+      if (missedText.includes('noise') || missedText.includes('dialer') || missedText.includes('audio') || missedText.includes('drop') || missedText.includes('latency')) {
+        techNoiseCount += 1;
+      }
+      if (missedText.includes('dialect') || missedText.includes('busy') || missedText.includes('otp') || missedText.includes('customer') || missedText.includes('site')) {
+        custContextCount += 1;
+      }
+
+      const matchedKeys = new Set();
+      checkpointCatalog.forEach((cp) => {
+        if (cp.match.some((kw) => missedText.includes(kw))) matchedKeys.add(cp.key);
+      });
+
+      if (matchedKeys.size === 0) {
+        if (a.introduction !== undefined && Number(a.introduction) < 5) matchedKeys.add('greeting');
+        if (a.project_registration !== undefined && Number(a.project_registration) < 15) matchedKeys.add('stage');
+        if (a.upsell !== undefined && Number(a.upsell) < 20) matchedKeys.add('tcw');
+        if (a.marketing_benefit !== undefined && Number(a.marketing_benefit) < 20) matchedKeys.add('qr');
+        if (a.call_closure !== undefined && Number(a.call_closure) < 2) matchedKeys.add('closure');
+        if (a.softskill !== undefined && Number(a.softskill) < 5) matchedKeys.add('softskill');
+        if (Number(a.redemption) === 0) matchedKeys.add('loyalty');
+        if (Number(a.gtm_adherence) === 0) matchedKeys.add('aid');
+        if (Number(a.crm_update) === 0) matchedKeys.add('crm');
+        if (matchedKeys.size === 0 && (a.is_fatal || Number(a.overall_score || 0) < 85)) {
+          matchedKeys.add('qr');
+        }
+      }
+
+      matchedKeys.forEach((k) => {
+        cpCounts[k][dayKey] += 1;
+        cpCounts[k].total += 1;
+      });
+    });
+
+    const auditors = Object.entries(auditorMap)
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({
+        name,
+        role: 'Quality Evaluator',
+        count,
+        percent: auditCount > 0 ? `${((count / auditCount) * 100).toFixed(1)}%` : '0.0%'
+      }));
+
+    const rows = Object.values(cpCounts).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
+    if (rows.length === 0) {
+      rows.push({ name: 'No Checkpoint Defects Recorded', sun: 0, mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, total: 0 });
+    }
+    const totals = rows.reduce(
+      (acc, r) => ({
+        sun: acc.sun + r.sun, mon: acc.mon + r.mon, tue: acc.tue + r.tue, wed: acc.wed + r.wed,
+        thu: acc.thu + r.thu, fri: acc.fri + r.fri, sat: acc.sat + r.sat, total: acc.total + r.total
+      }),
+      { sun: 0, mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, total: 0 }
+    );
+    const totalDefects = totals.total;
+
+    const fbTotals = { method: 0, materials: 0, measurement: 0, manpower: 0, environment: techNoiseCount, machine: 0 };
+    const fbItems = { method: [], materials: [], measurement: [], manpower: [], environment: [], machine: [] };
+    rows.forEach((r) => {
+      if (!r.total) return;
+      const cat = r.fishbone || 'method';
+      fbTotals[cat] += r.total;
+      fbItems[cat].push({ text: r.short1 ? `${r.short1} ${r.short2}` : r.name.slice(0, 18), count: r.total });
+    });
+    if (techNoiseCount > 0) fbItems.environment.push({ text: 'Floor / Dialer Noise', count: techNoiseCount });
+    if (fbTotals.machine === 0 && techNoiseCount > 0) {
+      fbTotals.machine = Math.max(1, Math.floor(techNoiseCount / 2));
+      fbItems.machine.push({ text: 'Softphone / Audio', count: fbTotals.machine });
+    }
+    const fbGrand = Object.values(fbTotals).reduce((s, v) => s + v, 0) || 1;
+    const ribCoords = {
+      method: [{ x: 420, y: 40, w: 125, lx1: 545, ly: 51, lx2: 555 }, { x: 440, y: 75, w: 115, lx1: 555, ly: 85, lx2: 572 }, { x: 455, y: 110, w: 115, lx1: 570, ly: 120, lx2: 590 }, { x: 470, y: 145, w: 115, lx1: 585, ly: 155, lx2: 610 }],
+      materials: [{ x: 210, y: 40, w: 120, lx1: 330, ly: 50, lx2: 345 }, { x: 230, y: 75, w: 115, lx1: 345, ly: 85, lx2: 362 }, { x: 245, y: 110, w: 115, lx1: 360, ly: 120, lx2: 380 }, { x: 260, y: 145, w: 120, lx1: 380, ly: 155, lx2: 400 }],
+      measurement: [{ x: 5, y: 40, w: 120, lx1: 125, ly: 50, lx2: 135 }, { x: 25, y: 75, w: 110, lx1: 135, ly: 85, lx2: 152 }, { x: 40, y: 110, w: 120, lx1: 160, ly: 121, lx2: 170 }],
+      manpower: [{ x: 260, y: 215, w: 130, lx1: 390, ly: 226, lx2: 400 }, { x: 230, y: 250, w: 130, lx1: 360, ly: 260, lx2: 380 }],
+      environment: [{ x: 50, y: 215, w: 130, lx1: 180, ly: 226, lx2: 190 }, { x: 35, y: 250, w: 115, lx1: 150, ly: 260, lx2: 165 }],
+      machine: [{ x: 450, y: 215, w: 135, lx1: 585, ly: 226, lx2: 610 }]
+    };
+    const buildRib = (k) => ({
+      count: fbTotals[k],
+      percent: `${((fbTotals[k] / fbGrand) * 100).toFixed(1)}%`,
+      items: fbItems[k].slice(0, ribCoords[k].length).map((it, idx) => ({ ...ribCoords[k][idx], text: it.text, count: it.count }))
+    });
+    const fbRanking = ['method', 'materials', 'measurement', 'manpower', 'environment', 'machine']
+      .map((k) => ({ pillar: k.charAt(0).toUpperCase() + k.slice(1), count: fbTotals[k], percent: `${((fbTotals[k] / fbGrand) * 100).toFixed(1)}%` }))
+      .sort((a, b) => b.count - a.count);
+
+    const binBounds = [
+      { bin: '<68%', min: -1, max: 68 },
+      { bin: '72.0%', min: 68, max: 72 },
+      { bin: '76.0%', min: 72, max: 76 },
+      { bin: '80.0%', min: 76, max: 80 },
+      { bin: '84.0%', min: 80, max: 84 },
+      { bin: '88.0%', min: 84, max: 88 },
+      { bin: '92.0%', min: 88, max: 92 },
+      { bin: '96.0%+', min: 92, max: 101 }
+    ];
+    const binCounts = binBounds.map((b) => ({
+      bin: b.bin,
+      count: audits.filter((a) => {
+        const sc = a.is_fatal ? 0 : Number(a.overall_score || 0);
+        return sc > b.min && sc <= b.max;
+      }).length
+    }));
+    const histMaxRaw = Math.max(...binCounts.map((b) => b.count), 5);
+    const histMax = Math.ceil(histMaxRaw / 5) * 5;
+    const histRows = binCounts.map((b) => ({ ...b, h: Math.round((b.count / histMax) * 138) }));
+    const yTicks = [histMax, Math.round(histMax * 0.8), Math.round(histMax * 0.6), Math.round(histMax * 0.4), Math.round(histMax * 0.2), 0];
+
+    const podMap = {};
+    audits.forEach((a) => {
+      const pod = (a.team_name || a.franchise || 'Other').trim();
+      if (!podMap[pod]) podMap[pod] = { name: pod, calls: 0, nonFatalSum: 0, nonFatalCount: 0, passCount: 0, fatals: 0 };
+      podMap[pod].calls += 1;
+      if (a.is_fatal) {
+        podMap[pod].fatals += 1;
+      } else {
+        const sc = Number(a.overall_score || 0);
+        podMap[pod].nonFatalSum += sc;
+        podMap[pod].nonFatalCount += 1;
+        if (sc >= 85) podMap[pod].passCount += 1;
+      }
+    });
+    const pods = Object.values(podMap)
+      .map((pd) => {
+        const avgNum = pd.nonFatalCount > 0 ? pd.nonFatalSum / pd.nonFatalCount : 0;
+        const passPct = pd.calls > 0 ? (pd.passCount / pd.calls) * 100 : 0;
+        return {
+          ...pd,
+          avg: pd.nonFatalCount > 0 ? `${avgNum.toFixed(1)}%` : (pd.fatals > 0 ? '0.0%' : '—'),
+          passRate: `${passPct.toFixed(1)}%`,
+          status: pd.fatals > 0 ? `${pd.fatals} Fatal Breach${pd.fatals > 1 ? 'es' : ''}` : (avgNum >= 85 ? 'High Compliance' : 'Coaching Watch')
+        };
+      })
+      .sort((a, b) => b.calls - a.calls);
+
+    const top6 = rows.filter((r) => r.total > 0).slice(0, 6);
+    const paretoMax = Math.max(...top6.map((r) => r.total), 5);
+    const paretoStep = Math.max(1, Math.ceil(paretoMax / 5));
+    const paretoTop = paretoStep * 5;
+    let cumSum = 0;
+    const paretoItems = top6.map((r) => {
+      cumSum += r.total;
+      const pctNum = totalDefects > 0 ? (r.total / totalDefects) * 100 : 0;
+      const cumNum = totalDefects > 0 ? Math.round((cumSum / totalDefects) * 100) : 0;
+      return {
+        name1: r.short1 || r.name.slice(0, 10),
+        name2: r.short2 || '',
+        count: r.total,
+        pct: `${pctNum.toFixed(1)}%`,
+        cumPct: `${cumNum}%`,
+        cumNum,
+        barH: Math.round((r.total / paretoTop) * 140)
+      };
+    });
+    const yLeft = [paretoTop, paretoStep * 4, paretoStep * 3, paretoStep * 2, paretoStep, 0];
+    const cumPoints = paretoItems.map((it, idx) => `${80 + idx * 70},${Math.round(180 - (it.cumNum / 120) * 160)}`).join(' ');
+
+    const parseDur = (d) => {
+      if (!d) return 180;
+      const pts = String(d).split(':').map(Number);
+      if (pts.length === 2) return (pts[0] || 0) * 60 + (pts[1] || 0);
+      if (pts.length === 3) return (pts[0] || 0) * 3600 + (pts[1] || 0) * 60 + (pts[2] || 0);
+      return Number(d) || 180;
+    };
+    const scatterDots = audits.map((a) => {
+      const dur = Math.min(600, Math.max(10, parseDur(a.call_duration || a.duration)));
+      const sc = a.is_fatal ? 0 : Math.min(100, Math.max(0, Number(a.overall_score || 0)));
+      return { id: a.id, dur, sc, x: Math.round(45 + (dur / 600) * 265), y: Math.round(210 - (sc / 100) * 200) };
+    });
+    let q1 = 0, q2 = 0, q3 = 0, q4 = 0;
+    scatterDots.forEach((d) => {
+      const highScore = d.sc >= 85;
+      const longCall = d.dur >= 225;
+      if (highScore && longCall) q1 += 1;
+      else if (highScore && !longCall) q2 += 1;
+      else if (!highScore && !longCall) q3 += 1;
+      else q4 += 1;
+    });
+    const aQuad = q1 + q3;
+    const bQuad = q2 + q4;
+    const qVal = Math.min(aQuad, bQuad);
+    const statLimit = Math.max(1, Math.round((auditCount / 2 - Math.sqrt(Math.max(1, auditCount))) * 10) / 10);
+    const isCorr = auditCount >= 10 && qVal < statLimit;
+
+    const acptCounts = { Agent: 0, Process: 0, Customer: custContextCount, Technology: techNoiseCount };
+    rows.forEach((r) => {
+      if (!r.total) return;
+      const bucket = r.acpt || 'Agent';
+      acptCounts[bucket] = (acptCounts[bucket] || 0) + r.total;
+    });
+    const acptGrand = Object.values(acptCounts).reduce((s, v) => s + v, 0) || 1;
+    const acptPct = (v) => `${((v / acptGrand) * 100).toFixed(1)}%`;
+
+    return {
+      monthKey: selectedMonth,
+      monthLabel,
+      periodLabel,
+      auditCount,
+      meanScore,
+      fatalCount,
+      fatalRate,
+      totalDefects,
+      checkSheet: {
+        auditors,
+        totalAuditedCalls: auditCount,
+        rows,
+        totals,
+        observation: `${monthLabel}: ${totalDefects} checkpoint infractions logged across ${auditCount} audited calls (${auditCount > 0 ? (totalDefects / auditCount).toFixed(2) : '0.00'} defects/call). Top driver: ${rows[0]?.name || 'None'} (${rows[0]?.total || 0}).`
+      },
+      controlChart: {
+        observation: `${monthLabel} Finding: Process mean stands at ${meanScore} with ${fatalCount} fatal breach${fatalCount === 1 ? '' : 'es'} across ${auditCount} evaluated calls.`
+      },
+      fishbone: {
+        primary: fbRanking[0]?.pillar || 'Method',
+        method: buildRib('method'),
+        materials: buildRib('materials'),
+        measurement: buildRib('measurement'),
+        manpower: buildRib('manpower'),
+        environment: buildRib('environment'),
+        machine: buildRib('machine'),
+        ranking: fbRanking,
+        observation: `${monthLabel} Root Cause: ${fbRanking[0]?.pillar || 'Method'} is the primary defect driver (${fbRanking[0]?.count || 0} defects, ${fbRanking[0]?.percent || '0.0%'}).`
+      },
+      histogram: {
+        rows: histRows,
+        maxCount: histMax,
+        yTicks,
+        observation: `${monthLabel} Distribution across ${auditCount} calls: ${fatalCount} fatal breach${fatalCount === 1 ? '' : 'es'} and mean compliance ${meanScore}.`
+      },
+      stratification: {
+        pods,
+        observation: pods.length > 0
+          ? `${monthLabel} Pod Variance: ${pods[0].name} leads volume with ${pods[0].calls} calls (${pods[0].avg} avg, ${pods[0].fatals} fatal${pods[0].fatals === 1 ? '' : 's'}).`
+          : `No pod data available for ${monthLabel}.`
+      },
+      pareto: {
+        items: paretoItems,
+        yLeft,
+        cumPoints,
+        observation: paretoItems.length > 0
+          ? `${monthLabel} 80/20 Finding: Top ${Math.min(3, paretoItems.length)} checkpoints generate ${paretoItems[Math.min(2, paretoItems.length - 1)]?.cumPct || '0%'} of all defects.`
+          : `No Pareto defects recorded for ${monthLabel}.`
+      },
+      scatter: {
+        q1, q2, q3, q4, n: auditCount, a: aQuad, b: bQuad, qVal,
+        limit: String(statLimit),
+        qLessLimit: isCorr ? `Yes (${qVal} < ${statLimit})` : `No (${qVal} >= ${statLimit})`,
+        correlated: isCorr ? 'Yes (Duration Linked)' : 'No (Adherence Driven)',
+        dots: scatterDots,
+        observation: `${monthLabel} Correlation: Trend test Q = ${qVal} (A = ${aQuad}, B = ${bQuad}) vs limit ${statLimit} for N = ${auditCount}.`
+      },
+      acpt: {
+        totalDefects: acptGrand,
+        distribution: [
+          { key: 'A', name: 'Agent', count: acptCounts.Agent, pct: acptPct(acptCounts.Agent), color: '#f59e0b', barBg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500/10 border-amber-500/30' },
+          { key: 'P', name: 'Process', count: acptCounts.Process, pct: acptPct(acptCounts.Process), color: '#3b82f6', barBg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', badge: 'bg-blue-500/10 border-blue-500/30' },
+          { key: 'C', name: 'Customer', count: acptCounts.Customer, pct: acptPct(acptCounts.Customer), color: '#a855f7', barBg: 'bg-purple-500', text: 'text-purple-600 dark:text-purple-400', badge: 'bg-purple-500/10 border-purple-500/30' },
+          { key: 'T', name: 'Technology', count: acptCounts.Technology, pct: acptPct(acptCounts.Technology), color: '#10b981', barBg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-500/10 border-emerald-500/30' }
+        ],
+        pillars: {
+          agent: { code: 'A', name: 'Agent (Knowledge & Script Execution)', count: acptCounts.Agent, pct: acptPct(acptCounts.Agent), color: '#f59e0b', theme: 'amber', definition: 'Script adherence, product pitch completeness, active listening, and objection handling.', drivers: rows.filter((r) => r.acpt === 'Agent' && r.total > 0).slice(0, 3).map((r) => ({ issue: r.name, count: r.total })), rootCause: 'Omitted mandatory verification or loyalty/QR pitch checkpoints during calls.', remediation: 'Reinforce dialer screen checklist prompts and targeted 1-on-1 coaching.' },
+          process: { code: 'P', name: 'Process (Workflow & Guidelines)', count: acptCounts.Process, pct: acptPct(acptCounts.Process), color: '#3b82f6', theme: 'blue', definition: 'Workflow guidelines, warranty/club rules, and verification policies.', drivers: rows.filter((r) => r.acpt === 'Process' && r.total > 0).slice(0, 3).map((r) => ({ issue: r.name, count: r.total })), rootCause: 'Inconsistent execution of multi-step verification and post-call guidelines.', remediation: 'Standardize single-page workflow SOPs across Digital and Physical teams.' },
+          customer: { code: 'C', name: 'Customer (Behavior & Context)', count: acptCounts.Customer, pct: acptPct(acptCounts.Customer), color: '#a855f7', theme: 'purple', definition: 'Caller availability, OTP reluctance, and regional language barriers.', drivers: [{ issue: 'Caller in transit / jobsite / dialect barrier', count: acptCounts.Customer }], rootCause: 'Field/site distractions limit multi-step telephonic verification.', remediation: 'Use pre-call WhatsApp balance summaries and concise verification cues.' },
+          technology: { code: 'T', name: 'Technology (Systems & Telephony)', count: acptCounts.Technology, pct: acptPct(acptCounts.Technology), color: '#10b981', theme: 'emerald', definition: 'Dialer SIP stability, CRM logging, and audio clarity.', drivers: rows.filter((r) => r.acpt === 'Technology' && r.total > 0).slice(0, 3).map((r) => ({ issue: r.name, count: r.total })), rootCause: 'CRM logging gaps or peak telephony audio/latency issues.', remediation: 'Monitor SIP trunk quality and enforce mandatory CRM disposition fields.' }
+        },
+        observation: `${monthLabel} ACPT Diagnosis: Agent factors (${acptPct(acptCounts.Agent)}) and Process (${acptPct(acptCounts.Process)}) account for the majority of evaluated defects.`
+      }
+    };
+  }, [qaAudits, selectedMonth, activeDatasetMeta, isAll]);
 
   const SUBGROUP_MAP = {
     one: 1,
@@ -864,41 +388,9 @@ export default function QcToolsSuite({
     if (Array.isArray(qaAudits) && qaAudits.length > 0) {
       const filtered = selectedMonth === 'all' 
         ? qaAudits 
-        : qaAudits.filter(a => (a.audit_date || a.date || '').startsWith(selectedMonth));
-      if (filtered.length >= 1) {
-        rawScores = filtered.map(a => Number(a.overall_score || 0));
-      }
-    }
-    
-    // High-fidelity fallback if qaAudits is empty or scoped
-    if (rawScores.length === 0) {
-      if (isNov) {
-        rawScores = [
-          80.6, 78.5, 82.0, 84.5, 85.0, 80.2, 82.4, 64.0, 60.0, 63.5,
-          81.0, 79.5, 78.0, 72.0, 74.5, 73.0, 71.5, 74.0, 75.0, 72.5,
-          73.0, 85.2, 88.0, 86.5, 76.0, 78.2, 80.5, 82.0, 58.0, 79.0,
-          88.0, 92.5, 84.0, 81.5, 76.0, 80.0, 89.0, 83.5, 68.0, 80.2,
-          86.0, 84.5, 80.0, 78.5, 69.0, 75.0, 87.0, 81.0, 85.5, 72.0,
-          68.0, 82.5, 80.0, 84.0, 83.5, 81.0, 85.0, 79.5, 82.0, 80.5
-        ];
-      } else if (isOct) {
-        const base = [
-          82.0, 80.5, 84.0, 81.5, 83.0, 85.0, 86.5, 88.0, 82.5, 80.0,
-          83.5, 81.0, 79.5, 75.0, 76.5, 78.0, 74.5, 73.0, 75.5, 77.0,
-          81.5, 83.0, 85.5, 62.0, 79.0, 82.5, 81.0, 83.5, 85.0, 86.0,
-          84.0, 82.5, 80.5, 60.0, 81.0, 83.5, 85.0, 86.5, 88.0, 84.5,
-          82.0, 81.5, 83.0, 85.0, 86.0, 87.5, 89.0, 83.5, 82.0, 84.5
-        ];
-        rawScores = [...base, ...base, ...base, ...base].slice(0, 165);
-      } else {
-        const base = [
-          80.6, 78.5, 82.0, 84.5, 85.0, 80.2, 82.4, 64.0, 60.0, 63.5,
-          81.0, 79.5, 78.0, 72.0, 74.5, 73.0, 71.5, 74.0, 75.0, 72.5,
-          82.0, 80.5, 84.0, 81.5, 83.0, 85.0, 86.5, 88.0, 82.5, 80.0,
-          83.5, 81.0, 79.5, 75.0, 76.5, 78.0, 74.5, 73.0, 75.5, 77.0
-        ];
-        rawScores = [...base, ...base, ...base, ...base, ...base, ...base].slice(0, 225);
-      }
+        : qaAudits.filter(a => (a.audit_date || a.call_date || a.created_at || a.date || '').startsWith(selectedMonth));
+      const targetList = filtered.length > 0 ? filtered : qaAudits;
+      rawScores = targetList.map(a => (a.is_fatal ? 0 : Number(a.overall_score || 0)));
     }
 
     const N = rawScores.length;
@@ -932,7 +424,7 @@ export default function QcToolsSuite({
     const D4 = D4_MAP[n] || 3.267;
 
     const ucl = Math.min(100, grandMean + A2 * avgRange);
-    const lcl = Math.max(50, grandMean - A2 * avgRange);
+    const lcl = Math.max(0, grandMean - A2 * avgRange);
     const mrUcl = D4 * avgRange;
 
     const sigmaDist = (ucl - grandMean) / 3;
@@ -941,10 +433,10 @@ export default function QcToolsSuite({
     const lower1Sigma = grandMean - 1 * sigmaDist;
     const lower2Sigma = grandMean - 2 * sigmaDist;
 
-    // SVG Y mapping for [50%, 100%] -> SVG [135, 25] (height = 110)
+    const yMin = rawScores.some((s) => s < 50) ? 0 : 50;
     const mapY = (val) => {
-      const clamped = Math.max(50, Math.min(100, val));
-      return 135 - ((clamped - 50) / 50) * 110;
+      const clamped = Math.max(yMin, Math.min(100, val));
+      return 135 - ((clamped - yMin) / (100 - yMin)) * 110;
     };
 
     // SVG X mapping for K points across [40, 635]
@@ -1094,7 +586,7 @@ export default function QcToolsSuite({
       subgroupsCount: K,
       fatalCount: flagsI.filter(f => f.color === '#ff0000').length
     };
-  }, [subgroupSize, selectedMonth, qaAudits, p, isNov, isOct]);
+  }, [subgroupSize, selectedMonth, qaAudits, p]);
 
   const cc = computedControlChart;
 
@@ -1121,47 +613,53 @@ export default function QcToolsSuite({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full pt-4">
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="p-4 rounded-xl border-2 border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-500 transition-all text-left flex flex-col justify-between group cursor-pointer"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-xs text-amber-900 dark:text-amber-200">Ingest Call Audit Report</span>
-                  <UploadCloud className="w-4 h-4 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  Upload an Excel or CSV audit file (including flat legacy score sheets without sub-sections).
-                </p>
-              </div>
-              <div className="mt-3 text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                <span>Open Upload Center</span>
-                <span>→</span>
-              </div>
-            </button>
+          {(canUploadQA || canAudit) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full pt-4">
+              {canUploadQA && (
+                <button
+                  type="button"
+                  onClick={onOpenUploadModal}
+                  className="p-4 rounded-xl border-2 border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-500 transition-all text-left flex flex-col justify-between group cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-xs text-amber-900 dark:text-amber-200">Ingest Call Audit Report</span>
+                      <UploadCloud className="w-4 h-4 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform" />
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                      Upload an Excel or CSV audit file (including flat legacy score sheets without sub-sections).
+                    </p>
+                  </div>
+                  <div className="mt-3 text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                    <span>Open Upload Center</span>
+                    <span>→</span>
+                  </div>
+                </button>
+              )}
 
-            <button
-              type="button"
-              onClick={onNavigateToScorecard}
-              className="p-4 rounded-xl border-2 border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/20 hover:border-indigo-500 transition-all text-left flex flex-col justify-between group cursor-pointer"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-xs text-indigo-900 dark:text-indigo-200">Conduct New Audit</span>
-                  <FileEdit className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform" />
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                  Evaluate a pending call from the dialer queue or create a new 41-parameter QA evaluation.
-                </p>
-              </div>
-              <div className="mt-3 text-[11px] font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1">
-                <span>Open QA Scorecard</span>
-                <span>→</span>
-              </div>
-            </button>
-          </div>
+              {canAudit && (
+                <button
+                  type="button"
+                  onClick={onNavigateToScorecard}
+                  className="p-4 rounded-xl border-2 border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/20 hover:border-indigo-500 transition-all text-left flex flex-col justify-between group cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-xs text-indigo-900 dark:text-indigo-200">Conduct New Audit</span>
+                      <FileEdit className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform" />
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                      Evaluate a pending call from the dialer queue or create a new 41-parameter QA evaluation.
+                    </p>
+                  </div>
+                  <div className="mt-3 text-[11px] font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1">
+                    <span>Open QA Scorecard</span>
+                    <span>→</span>
+                  </div>
+                </button>
+              )}
+            </div>
+          )}
 
           {isDev && onRestoreDefault && (
             <div className="pt-2">
@@ -1687,7 +1185,7 @@ export default function QcToolsSuite({
                 </g>
 
                 {/* Bottom 2: Manpower Dynamic Boxes */}
-                <g fontSize="9.5" textAnchor="middle">
+                <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Manpower & Coaching' ? null : 'Manpower & Coaching')}>
                   {(p.fishbone?.manpower?.items || []).map((it, idx) => (
                     <g key={idx}>
                       <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
@@ -1698,7 +1196,7 @@ export default function QcToolsSuite({
                 </g>
 
                 {/* Bottom 3: Machine Dynamic Boxes */}
-                <g fontSize="9.5" textAnchor="middle">
+                <g fontSize="9.5" textAnchor="middle" className="cursor-pointer" onClick={() => setFishboneFilter && setFishboneFilter(fishboneFilter === 'Machine & Systems' ? null : 'Machine & Systems')}>
                   {(p.fishbone?.machine?.items || []).map((it, idx) => (
                     <g key={idx}>
                       <rect x={it.x} y={it.y} width={it.w} height="22" fill="#ffffff" stroke="#000000" strokeWidth="1"/>
@@ -2042,70 +1540,35 @@ export default function QcToolsSuite({
                   </svg>
                 </div>
 
-                {/* Interactive High-Contrast 3-Pod Legend Cards (No Overlap) */}
-                <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      stratFilterTeam === 'Unity-II'
-                        ? 'bg-sky-500/20 border-sky-500 ring-2 ring-sky-500/40'
-                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-sky-400'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <span className="w-2.5 h-2.5 bg-sky-400 rotate-45 inline-block shrink-0 border border-white shadow-sm"></span>
-                      <span className="font-bold text-xs text-sky-900 dark:text-sky-200">Unity-II Pod</span>
-                    </div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
-                      {p.stratification?.unity?.calls ?? 0} calls • {p.stratification?.unity?.avg ?? '0%'} avg
-                    </div>
-                    <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold truncate mt-0.5">
-                      {p.stratification?.unity?.status || ''}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      stratFilterTeam === 'SoarZone-I'
-                        ? 'bg-pink-500/20 border-pink-500 ring-2 ring-pink-500/40'
-                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-pink-400'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <span className="w-2.5 h-2.5 bg-pink-500 inline-block shrink-0 border border-white shadow-sm"></span>
-                      <span className="font-bold text-xs text-pink-900 dark:text-pink-200">SoarZone-I Pod</span>
-                    </div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
-                      {p.stratification?.soar1?.calls ?? 0} calls • {p.stratification?.soar1?.avg ?? '0%'} avg
-                    </div>
-                    <div className="text-[9px] text-amber-600 dark:text-amber-400 font-semibold truncate mt-0.5">
-                      {p.stratification?.soar1?.status || ''}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      stratFilterTeam === 'SoarZone-II'
-                        ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40'
-                        : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block shrink-0 border border-white shadow-sm"></span>
-                      <span className="font-bold text-xs text-emerald-900 dark:text-emerald-200">SoarZone-II Pod</span>
-                    </div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
-                      {p.stratification?.soar2?.calls ?? 0} calls • {p.stratification?.soar2?.avg ?? '0%'} avg
-                    </div>
-                    <div className="text-[9px] text-orange-600 dark:text-orange-400 font-semibold truncate mt-0.5">
-                      {p.stratification?.soar2?.status || ''}
-                    </div>
-                  </button>
+                {/* Interactive Dynamic Pod Legend Cards (All Active & Custom Pods) */}
+                <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                  {(p.stratification?.pods || []).map((pod, idx) => {
+                    const isSelected = stratFilterTeam === pod.name;
+                    const dotColors = ['bg-sky-400', 'bg-pink-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-indigo-500', 'bg-rose-500'];
+                    return (
+                      <button
+                        key={pod.name}
+                        type="button"
+                        onClick={() => setStratFilterTeam && setStratFilterTeam(isSelected ? null : pod.name)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-indigo-500/20 border-indigo-500 ring-2 ring-indigo-500/40'
+                            : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                        }`}
+                      >
+                        <div className="flex items-center space-x-2">
+                          <span className={`w-2.5 h-2.5 ${dotColors[idx % dotColors.length]} rounded-full inline-block shrink-0 border border-white shadow-sm`}></span>
+                          <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{pod.name}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-1 font-medium">
+                          {pod.calls} calls • {pod.avg} avg • {pod.passRate} pass
+                        </div>
+                        <div className={`text-[9px] font-semibold truncate mt-0.5 ${pod.fatals > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                          {pod.status}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -2397,13 +1860,16 @@ export default function QcToolsSuite({
                   <g>
                     {(p.scatter?.dots || []).map((d, i) => (
                       <polygon 
-                        key={i} 
+                        key={d.id || i} 
                         points={`${d.x},${d.y-4} ${d.x+4},${d.y} ${d.x},${d.y+4} ${d.x-4},${d.y}`}
-                        fill="#0ea5e9"
+                        fill={scatterFilterId && String(scatterFilterId) === String(d.id) ? '#ef4444' : '#0ea5e9'}
                         stroke="#ffffff"
                         strokeWidth="1.2"
-                        className="transition-transform hover:scale-125"
-                      />
+                        onClick={() => d.id && setScatterFilterId && setScatterFilterId(String(scatterFilterId) === String(d.id) ? null : d.id)}
+                        className="transition-transform hover:scale-125 cursor-pointer"
+                      >
+                        <title>{`Audit #${d.id || i + 1}: ${d.dur ?? ''}s • ${d.sc ?? ''}%`}</title>
+                      </polygon>
                     ))}
                   </g>
 

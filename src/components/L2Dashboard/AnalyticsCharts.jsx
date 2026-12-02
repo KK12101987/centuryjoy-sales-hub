@@ -9,24 +9,29 @@ function formatINR(val) {
 }
 
 export default function AnalyticsCharts() {
-  const { filteredTickets, streamFilter, setStreamFilter, activeDatasetMeta } = useData();
+  const { filteredTickets, activeDatasetMeta } = useData();
 
   const dailyData = React.useMemo(() => {
     const map = {};
     for (const t of filteredTickets) {
-      const d = t.l2ApprovedDate;
-      if (!d) continue;
-      if (!map[d]) map[d] = { date: d, count: 0, amount: 0, digital: 0, physical: 0 };
-      map[d].count += 1;
-      map[d].amount += t.finalTotalAmount || 0;
-      if (t.isPhysical) map[d].physical += 1;
-      else map[d].digital += 1;
+      const d = t.l2ApprovedDate || t.createdDate || t.date;
+      if (!d || !/^\d{4}-\d{2}-\d{2}/.test(String(d))) continue;
+      const dayKey = String(d).slice(0, 10);
+      if (!map[dayKey]) map[dayKey] = { date: dayKey, count: 0, amount: 0, digital: 0, physical: 0 };
+      map[dayKey].count += 1;
+      map[dayKey].amount += t.finalTotalAmount || 0;
+      if (t.isPhysical) map[dayKey].physical += 1;
+      else map[dayKey].digital += 1;
     }
     return Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
   }, [filteredTickets]);
 
-  const maxDailyCount = Math.max(...dailyData.map(d => d.count), 1);
+  const maxDailyCount = dailyData.reduce((m, d) => Math.max(m, d.count), 1);
+  const surgeThreshold = Math.max(10, Math.round(maxDailyCount * 0.75));
   const peakDay = dailyData.reduce((max, d) => (d.count > (max?.count || 0) ? d : max), null);
+  const isMultiMonth = dailyData.length > 1 && dailyData.some(d => d.date.slice(0, 7) !== dailyData[0].date.slice(0, 7));
+
+  if (dailyData.length === 0) return null;
 
   return (
     <div className="bg-white dark:bg-[#0f172a] border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
@@ -34,7 +39,7 @@ export default function AnalyticsCharts() {
         <div>
           <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#e31e24]" />
-            {activeDatasetMeta?.label || 'November 2026 Live'} Daily L2 Approval Velocity & Cadence
+            {activeDatasetMeta?.label || 'Active Period'} Daily L2 Approval Velocity & Cadence
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Day-by-day transaction throughput across active approval dates in {activeDatasetMeta?.period || activeDatasetMeta?.label || 'this period'}.
@@ -51,8 +56,8 @@ export default function AnalyticsCharts() {
       <div className="h-44 flex items-end gap-1.5 pt-4 pb-2 border-b border-slate-200 dark:border-slate-800 px-1">
         {dailyData.map((d) => {
           const heightPct = Math.max(8, (d.count / maxDailyCount) * 100);
-          const isPeak = d.count >= 200;
-          const dateLabel = d.date.split('-')[2];
+          const isPeak = d.count >= surgeThreshold;
+          const dateLabel = isMultiMonth ? `${d.date.slice(5, 7)}/${d.date.slice(8, 10)}` : d.date.split('-')[2];
 
           return (
             <div 
@@ -88,7 +93,7 @@ export default function AnalyticsCharts() {
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="w-2.5 h-2.5 rounded-sm bg-[#e31e24]"></span>
-            High Surge Days (&gt;200)
+            High Surge Days (&ge;{surgeThreshold})
           </span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="w-2.5 h-2.5 rounded-sm bg-slate-300 dark:bg-slate-700"></span>

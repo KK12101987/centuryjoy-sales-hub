@@ -272,12 +272,12 @@ function createSeedQaOps() {
       }
     ],
     teamEmailChains: {
-      'Unity-II': { to: ['arshi.jamal@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
-      'Unity-I': { to: ['mousumi.chakraborty@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'Unity-II': { to: ['arshi.afreen@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'Unity-I': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
       'Catlyst-II': { to: ['nasima.banu@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
       'Catlyst-I': { to: ['pallabi.chura@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
-      'SoarZone-II': { to: ['ranjana.mohajan@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
-      'SoarZone-I': { to: ['shiuli.bhattacharjee@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'SoarZone-II': { to: ['ranjana.m@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+      'SoarZone-I': { to: ['shiuli.b@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
       'Zenith Pod': { to: ['silpa.palchina@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
     },
     mailChainHistory: [],
@@ -490,6 +490,7 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
           const cMatch = effectiveCap && t.captain?.toLowerCase() === effectiveCap.toLowerCase();
           const nMatch = sessionUser?.name && t.captain?.toLowerCase() === sessionUser.name.toLowerCase();
           const tMatch = sessionUser?.teamName && (
+            t.team?.toLowerCase() === sessionUser.teamName.toLowerCase() ||
             t.teamDisplay?.toLowerCase() === sessionUser.teamName.toLowerCase() ||
             t.captain?.toLowerCase().includes(sessionUser.teamName.toLowerCase())
           );
@@ -508,7 +509,10 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
         return list.filter((r) => {
           const cMatch = effectiveCap && r.c?.toLowerCase() === effectiveCap.toLowerCase();
           const nMatch = sessionUser?.name && r.c?.toLowerCase() === sessionUser.name.toLowerCase();
-          const tMatch = sessionUser?.teamName && r.c?.toLowerCase().includes(sessionUser.teamName.toLowerCase());
+          const tMatch = sessionUser?.teamName && (
+            r.a?.toLowerCase() === sessionUser.teamName.toLowerCase() ||
+            r.c?.toLowerCase().includes(sessionUser.teamName.toLowerCase())
+          );
           return cMatch || nMatch || tMatch;
         });
       }
@@ -518,10 +522,11 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
       if (!Array.isArray(list)) return [];
       if (role === 'auditor' && sessionUser?.qaScope === 'self') {
         const uName = (sessionUser.name || '').toLowerCase().trim();
+        const uFirst = uName.split(/\s+/)[0] || '';
         const uEmail = (sessionUser.email || '').toLowerCase().trim();
         return list.filter((a) => {
           const aud = (a.auditor_name || '').toLowerCase().trim();
-          return aud === uName || aud === uEmail;
+          return aud === uName || aud === uEmail || (uFirst.length >= 4 && aud.includes(uFirst));
         });
       }
       if (role === 'admin' || sessionUser?.managerKey === 'all') {

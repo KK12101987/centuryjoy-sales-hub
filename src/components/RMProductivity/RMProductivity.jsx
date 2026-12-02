@@ -170,6 +170,7 @@ function allNodeIds(ns, o = []) {
 export default function RMProductivity() {
   const { 
     telephony, 
+    userScopedTelephony,
     scopedTelephony,
     selectedMonth, 
     selectMonth,
@@ -177,7 +178,9 @@ export default function RMProductivity() {
     currentUser,
     isDevDevice,
     scopeFilter,
-    latestUploaders
+    latestUploaders,
+    rmDirectory,
+    publicModulesConfig
   } = useData();
 
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
@@ -187,7 +190,7 @@ export default function RMProductivity() {
     verifyWatermarkIntegrity();
   }, []);
 
-  const allowedUploadTabs = getAllowedUploadTabs(currentUser);
+  const allowedUploadTabs = getAllowedUploadTabs(currentUser, publicModulesConfig);
   const canUploadTelephony = allowedUploadTabs.includes('telephony');
 
   // Filter States
@@ -210,6 +213,7 @@ export default function RMProductivity() {
     function handleClickOutside(e) {
       if (calRef.current && !calRef.current.contains(e.target)) {
         setIsCalOpen(false);
+        setTempRangeStart(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -233,16 +237,39 @@ export default function RMProductivity() {
     setTempRangeStart(null);
   };
 
+  const availableTelephonyMonths = useMemo(() => {
+    const src = userScopedTelephony || telephony || [];
+    const set = new Set();
+    src.forEach((r) => {
+      if (r.d && /^\d{4}-\d{2}/.test(String(r.d))) set.add(String(r.d).slice(0, 7));
+    });
+    if (currentMonth && currentMonth !== 'all') set.add(currentMonth);
+    return Array.from(set).sort((a, b) => b.localeCompare(a)).map((ym) => {
+      const [y, m] = ym.split('-').map(Number);
+      const label = FULL_MON[m - 1] ? `${FULL_MON[m - 1].slice(0, 3)}-${String(y).slice(-2)}` : ym;
+      return { key: ym, label };
+    });
+  }, [userScopedTelephony, telephony, currentMonth]);
+
+  const inactiveRmSet = useMemo(() => {
+    const s = new Set();
+    (rmDirectory || []).forEach((r) => {
+      if (r.status === 'inactive' && r.rm_name) s.add(r.rm_name.trim().toLowerCase());
+    });
+    return s;
+  }, [rmDirectory]);
+
   // Base raw records filtered by month and supervisory scope
   const monthFiltered = useMemo(() => {
-    const base = scopedTelephony || telephony || [];
+    const base = userScopedTelephony || scopedTelephony || telephony || [];
     return base.filter((r) => {
+      if (r.r && inactiveRmSet.has(String(r.r).trim().toLowerCase())) return false;
       if (scopeFilter?.manager && scopeFilter.manager !== 'all' && r.m !== scopeFilter.manager) return false;
-      if (scopeFilter?.captain && scopeFilter.captain !== 'all' && r.c !== scopeFilter.captain) return false;
+      if (scopeFilter?.captain && scopeFilter.captain !== 'all' && r.c !== scopeFilter.captain && r.a !== scopeFilter.captain) return false;
       if (currentMonth === 'all') return true;
       return r.d && r.d.startsWith(currentMonth);
     });
-  }, [scopedTelephony, telephony, scopeFilter, currentMonth]);
+  }, [userScopedTelephony, scopedTelephony, telephony, inactiveRmSet, scopeFilter, currentMonth]);
 
   // Available unique dates in the current scoped month
   const availableDates = useMemo(() => {
@@ -378,14 +405,16 @@ export default function RMProductivity() {
       ].join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvString = [headers.join(','), ...rows].join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `RM_Productivity_${currentMonth}_Export.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Dropdown Label
@@ -591,7 +620,7 @@ export default function RMProductivity() {
   }, [currentMonth]);
 
   const latestTelephonyDateFormatted = useMemo(() => {
-    if (!availableDates || availableDates.length === 0) return '21/11/2026';
+    if (!availableDates || availableDates.length === 0) return '—';
     const maxDateStr = availableDates[availableDates.length - 1];
     const [y, m, d] = maxDateStr.split('-');
     if (y && m && d) return `${d}/${m}/${y}`;
@@ -623,12 +652,12 @@ export default function RMProductivity() {
               title="Click to view Central Upload Records & Ingestion Ledger"
             >
               <User className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform" />
-              <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+              <span>Uploaded by : {latestUploaders?.telephony || '—'}</span>
             </button>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/50 shadow-sm">
               <User className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+              <span>Uploaded by : {latestUploaders?.telephony || '—'}</span>
             </span>
           )}
         </div>
@@ -658,8 +687,9 @@ export default function RMProductivity() {
             onChange={handleMonthChange}
             className="h-9 px-3 py-1.5 text-xs bg-slate-50 dark:bg-[#161b23] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
           >
-            <option value="2026-11">Nov-26</option>
-            <option value="2026-10">Oct-26</option>
+            {availableTelephonyMonths.map((m) => (
+              <option key={m.key} value={m.key}>{m.label}</option>
+            ))}
             <option value="all">All months</option>
           </select>
         </div>
@@ -771,13 +801,13 @@ export default function RMProductivity() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedPeriods([]);
+                    setSelectedPeriods(['ALL']);
                     setTempRangeStart(null);
                     setIsCalOpen(false);
                   }}
                   className="text-slate-400 hover:text-slate-300 text-[11px]"
                 >
-                  Clear
+                  Reset
                 </button>
               </div>
 

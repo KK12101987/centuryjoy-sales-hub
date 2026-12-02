@@ -260,30 +260,51 @@ export default function MonetaryBifurcationSection() {
     }
     rows.push([]);
 
-    rows.push(['Senior Management Breakdown']);
-    rows.push(['Manager', 'Total Amount (INR)', 'Auditable (INR)', 'Non-Auditable (INR)', 'Auditable %', 'Digital Revenue (INR)', 'Physical Revenue (INR)', 'Total Tickets']);
-    for (const m of bifurcationData.managersList) {
-      const audPct = m.totalAmt > 0 ? ((m.audAmt / m.totalAmt) * 100).toFixed(2) : '0.00';
+    if (currentUser?.role === 'admin') {
+      rows.push(['Senior Management Breakdown']);
+      rows.push(['Manager', 'Total Amount (INR)', 'Auditable (INR)', 'Non-Auditable (INR)', 'Auditable %', 'Digital Revenue (INR)', 'Physical Revenue (INR)', 'Total Tickets']);
+      for (const m of bifurcationData.managersList) {
+        const audPct = m.totalAmt > 0 ? ((m.audAmt / m.totalAmt) * 100).toFixed(2) : '0.00';
+        rows.push([
+          m.name,
+          m.totalAmt.toFixed(2),
+          m.audAmt.toFixed(2),
+          m.nonAudAmt.toFixed(2),
+          `${audPct}%`,
+          m.digitalAmt.toFixed(2),
+          m.physicalAmt.toFixed(2),
+          m.totalTix
+        ]);
+      }
+      rows.push([]);
+    }
+
+    rows.push(['Teams & Pod Captains Breakdown']);
+    rows.push(['Team / Pod Captain', 'Supervising Manager', 'Stream', 'Total Amount (INR)', 'Auditable (INR)', 'Non-Auditable (INR)', 'Auditable %', 'Total Tickets']);
+    for (const t of bifurcationData.teamsList) {
+      const audPct = t.totalAmt > 0 ? ((t.audAmt / t.totalAmt) * 100).toFixed(2) : '0.00';
       rows.push([
-        m.name,
-        m.totalAmt.toFixed(2),
-        m.audAmt.toFixed(2),
-        m.nonAudAmt.toFixed(2),
+        t.name,
+        t.manager,
+        t.isPhysical ? 'Physical Team' : 'Digital Pod',
+        t.totalAmt.toFixed(2),
+        t.audAmt.toFixed(2),
+        t.nonAudAmt.toFixed(2),
         `${audPct}%`,
-        m.digitalAmt.toFixed(2),
-        m.physicalAmt.toFixed(2),
-        m.totalTix
+        t.totalTix
       ]);
     }
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvString = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `CenturyJoy_Monetary_Bifurcation_RMs_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -693,10 +714,10 @@ export default function MonetaryBifurcationSection() {
               </div>
               <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                  Aud: {formatINR(bifurcationData.streamMap.Digital.audAmt)} ({((bifurcationData.streamMap.Digital.audAmt / bifurcationData.streamMap.Digital.totalAmt) * 100).toFixed(1)}%)
+                  Aud: {formatINR(bifurcationData.streamMap.Digital.audAmt)} ({(bifurcationData.streamMap.Digital.totalAmt > 0 ? (bifurcationData.streamMap.Digital.audAmt / bifurcationData.streamMap.Digital.totalAmt) * 100 : 0).toFixed(1)}%)
                 </span>
                 <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                  Non-Aud: {formatINR(bifurcationData.streamMap.Digital.nonAudAmt)} ({((bifurcationData.streamMap.Digital.nonAudAmt / bifurcationData.streamMap.Digital.totalAmt) * 100).toFixed(1)}%)
+                  Non-Aud: {formatINR(bifurcationData.streamMap.Digital.nonAudAmt)} ({(bifurcationData.streamMap.Digital.totalAmt > 0 ? (bifurcationData.streamMap.Digital.nonAudAmt / bifurcationData.streamMap.Digital.totalAmt) * 100 : 0).toFixed(1)}%)
                 </span>
               </div>
             </div>
@@ -713,10 +734,10 @@ export default function MonetaryBifurcationSection() {
               </div>
               <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                  Aud: {formatINR(bifurcationData.streamMap.Physical.audAmt)} ({((bifurcationData.streamMap.Physical.audAmt / bifurcationData.streamMap.Physical.totalAmt) * 100).toFixed(1)}%)
+                  Aud: {formatINR(bifurcationData.streamMap.Physical.audAmt)} ({(bifurcationData.streamMap.Physical.totalAmt > 0 ? (bifurcationData.streamMap.Physical.audAmt / bifurcationData.streamMap.Physical.totalAmt) * 100 : 0).toFixed(1)}%)
                 </span>
                 <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                  Non-Aud: {formatINR(bifurcationData.streamMap.Physical.nonAudAmt)} ({((bifurcationData.streamMap.Physical.nonAudAmt / bifurcationData.streamMap.Physical.totalAmt) * 100).toFixed(1)}%)
+                  Non-Aud: {formatINR(bifurcationData.streamMap.Physical.nonAudAmt)} ({(bifurcationData.streamMap.Physical.totalAmt > 0 ? (bifurcationData.streamMap.Physical.nonAudAmt / bifurcationData.streamMap.Physical.totalAmt) * 100 : 0).toFixed(1)}%)
                 </span>
               </div>
             </div>

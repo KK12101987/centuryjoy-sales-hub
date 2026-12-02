@@ -9,15 +9,15 @@ function formatINR(val) {
 }
 
 export default function DigitalPodsSection() {
-  const { scopedTickets, selectedCaptain, setSelectedCaptain, currentUser } = useData();
+  const { filteredTickets, selectedCaptain, setSelectedCaptain, currentUser } = useData();
   const [expandedPod, setExpandedPod] = useState(null);
 
   const digitalPods = React.useMemo(() => {
     const map = {};
-    for (const t of scopedTickets) {
+    for (const t of filteredTickets) {
       if (t.isPhysical) continue; // Only Digital Pods
 
-      const cap = t.captain;
+      const cap = t.captain || 'Unassigned';
       if (!map[cap]) {
         map[cap] = {
           name: cap,
@@ -83,11 +83,11 @@ export default function DigitalPodsSection() {
           audShare,
           nonAudShare,
           rmList,
-          monogram: p.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+          monogram: String(p.name || 'UN').split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toUpperCase()
         };
       })
       .sort((a, b) => b.amount - a.amount);
-  }, [scopedTickets]);
+  }, [filteredTickets]);
 
   const toggleExpand = (capName, e) => {
     e.stopPropagation();

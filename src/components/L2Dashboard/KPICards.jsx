@@ -33,7 +33,12 @@ export default function KPICards() {
 
   const maxAmount = React.useMemo(() => {
     if (!filteredTickets || filteredTickets.length === 0) return 0;
-    return Math.max(...filteredTickets.map(t => t.finalTotalAmount || 0));
+    let max = 0;
+    for (let i = 0; i < filteredTickets.length; i++) {
+      const amt = filteredTickets[i].finalTotalAmount || 0;
+      if (amt > max) max = amt;
+    }
+    return max;
   }, [filteredTickets]);
 
   // Shares for Card 1 (Revenue)
@@ -49,21 +54,6 @@ export default function KPICards() {
   const nonAuditableVolumeShare = (metrics.nonAuditableCount / totalCountSafe) * 100;
   const digitalVolumeShare = (metrics.digitalCount / totalCountSafe) * 100;
   const physicalVolumeShare = (metrics.physicalCount / totalCountSafe) * 100;
-
-  // Stream-specific audit shares
-  const digitalAudShare = metrics.digitalAmount > 0 
-    ? ((metrics.digitalAuditableAmount || 0) / metrics.digitalAmount) * 100 
-    : 0;
-  const physicalAudShare = metrics.physicalAmount > 0 
-    ? ((metrics.physicalAuditableAmount || 0) / metrics.physicalAmount) * 100 
-    : 0;
-
-  const digitalAudCountShare = metrics.digitalCount > 0 
-    ? ((metrics.digitalAuditableCount || 0) / metrics.digitalCount) * 100 
-    : 0;
-  const physicalAudCountShare = metrics.physicalCount > 0 
-    ? ((metrics.physicalAuditableCount || 0) / metrics.physicalCount) * 100 
-    : 0;
 
   // Average ticket sizes for Card 3
   const auditableAvg = metrics.auditableCount > 0 ? metrics.auditableAmount / metrics.auditableCount : 0;
@@ -334,8 +324,8 @@ export default function KPICards() {
               {metrics.avgTAT} <span className="text-sm font-bold text-slate-400">Days</span>
             </div>
             <div className="mt-1 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Peak Day: {metrics.peakDay.date || '2026-10-31'}</span>
-              <span className="font-semibold text-amber-600 dark:text-amber-400">{metrics.peakDay.count} tickets</span>
+              <span>Peak Day: {metrics.peakDay?.date || '—'}</span>
+              <span className="font-semibold text-amber-600 dark:text-amber-400">{metrics.peakDay?.count || 0} tickets</span>
             </div>
           </div>
         </div>
@@ -345,20 +335,24 @@ export default function KPICards() {
           <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs font-bold text-emerald-900 dark:text-emerald-200 shadow-2xs">
             <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-extrabold">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>{currentUser?.role === 'manager' ? 'L2 Approvals' : '8 L2 Approvers'}</span>
+              <span>
+                {currentUser?.role === 'manager' || currentUser?.role === 'captain'
+                  ? 'L2 Approvers'
+                  : `${metrics.uniqueApprovers || 0} L2 Approver${metrics.uniqueApprovers === 1 ? '' : 's'}`}
+              </span>
             </div>
             <span className="font-black text-emerald-900 dark:text-emerald-100">
-              100% Sign-Off
+              {metrics.totalCount > 0 ? `${metrics.totalCount.toLocaleString()} Approved` : 'No Data'}
             </span>
           </div>
 
           <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs">
             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-extrabold">
               <Users className="w-3.5 h-3.5 text-slate-500" />
-              <span>Workload Queue</span>
+              <span>Audit Coverage</span>
             </div>
             <span className="font-black text-slate-900 dark:text-white">
-              Zero Backlog
+              {auditableVolumeShare.toFixed(1)}% Auditable
             </span>
           </div>
         </div>
@@ -368,18 +362,18 @@ export default function KPICards() {
           <div className="flex items-center justify-between text-xs font-black">
             <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>TAT SLA: 100% Target Met</span>
+              <span>Avg Turnaround: {metrics.avgTAT} Days</span>
             </span>
             <span className="text-slate-700 dark:text-slate-300 font-extrabold text-xs">
-              0 Violations
+              {metrics.totalCount > 0 ? 'L2 Reconciled' : 'Awaiting Upload'}
             </span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-1">
-            <span>Average: {metrics.avgTAT} Days</span>
-            <span>Zero Queue Stagnation</span>
+            <span>Peak: {metrics.peakDay?.count || 0} tix</span>
+            <span>{metrics.totalCount.toLocaleString()} Total Tickets</span>
           </div>
           <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 flex overflow-hidden mt-1.5">
-            <div className="bg-emerald-500 h-2 w-full" title="100% SLA Target Met"></div>
+            <div className="bg-emerald-500 h-2 w-full" title="L2 Approved Dataset"></div>
           </div>
         </div>
       </div>

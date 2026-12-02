@@ -273,7 +273,7 @@ export function DataProvider({ children }) {
       if (Array.isArray(g.customTeams)) setCustomTeams(g.customTeams);
       if (Array.isArray(g.removedTeams)) setRemovedTeams(g.removedTeams);
       if (g.lastOffboardAction !== undefined) setLastOffboardAction(g.lastOffboardAction);
-      if (g.publicModulesConfig) {
+      if (g.publicModulesConfig && userForCache !== null) {
         savePublicModulesConfig(g.publicModulesConfig);
         setPublicModulesConfig(g.publicModulesConfig);
       }
@@ -320,7 +320,11 @@ export function DataProvider({ children }) {
       const payload = await res.json();
       if (!res.ok || payload.success === false) {
         if (res.status === 401) {
-          setCurrentUser(null);
+          setDevDeviceAuthorized(false);
+    setPreviewPublicMode(false);
+    setIsDevDevice(false);
+    setPreviewPublicModeState(false);
+    setCurrentUser(null);
           return null;
         }
         throw new Error(payload.error || payload.message || 'Failed to sync cloud dashboard data.');
@@ -597,28 +601,31 @@ export function DataProvider({ children }) {
       return entry;
     };
 
-    if (userScopedTickets.length > 0) {
-      for (const t of userScopedTickets) {
-        const fullD = t.l2ApprovedDate || t.createdDate || '';
-        const ym = fullD.slice(0, 7);
-        const entry = recordDateRange(ym, fullD);
-        if (entry) {
-          entry.count += 1;
-          entry.amount += t.finalTotalAmount || 0;
-        }
+    for (const t of userScopedTickets) {
+      const fullD = t.l2ApprovedDate || t.createdDate || '';
+      const ym = fullD.slice(0, 7);
+      const entry = recordDateRange(ym, fullD);
+      if (entry) {
+        entry.count += 1;
+        entry.amount += t.finalTotalAmount || 0;
       }
-    } else {
-      // Fallback for QA Auditors who have no financial tickets
-      for (const a of qaAudits) {
-        const fullD = a.audit_date || a.call_date || a.created_at || '';
-        const entry = recordDateRange(fullD.slice(0, 7), fullD);
-        if (entry) entry.count += 1;
-      }
-      for (const r of telephony) {
-        const fullD = r.d || '';
-        const entry = recordDateRange(fullD.slice(0, 7), fullD);
-        if (entry) entry.count += 1;
-      }
+    }
+    for (const a of qaAudits) {
+      const fullD = a.audit_date || a.call_date || a.created_at || '';
+      const entry = recordDateRange(fullD.slice(0, 7), fullD);
+      if (entry && userScopedTickets.length === 0) entry.count += 1;
+      else if (entry && entry.count === 0) entry.count += 1;
+    }
+    for (const r of telephony) {
+      const fullD = r.d || '';
+      const entry = recordDateRange(fullD.slice(0, 7), fullD);
+      if (entry && userScopedTickets.length === 0) entry.count += 1;
+      else if (entry && entry.count === 0) entry.count += 1;
+    }
+    for (const c of dialerCalls) {
+      const fullD = c.call_date || c.upload_time || '';
+      const entry = recordDateRange(fullD.slice(0, 7), fullD);
+      if (entry && entry.count === 0) entry.count += 1;
     }
 
     return Array.from(monthMap.values())
@@ -628,7 +635,7 @@ export function DataProvider({ children }) {
         ...m,
         period: formatDateRangeLabel(m.minDate, m.maxDate, m.label),
       }));
-  }, [userScopedTickets, qaAudits, telephony]);
+  }, [userScopedTickets, qaAudits, telephony, dialerCalls]);
 
   // Auto-select latest populated month when current month (e.g. '2026-12') has 0 records
   useEffect(() => {
@@ -842,7 +849,8 @@ export function DataProvider({ children }) {
       }
       resetFilters();
     } else {
-      const existingMap = new Map(tickets.map((t) => [t._uid || t.ticketNo, t]));
+      const currentTickets = cacheSnapshotRef.current.tickets?.length ? cacheSnapshotRef.current.tickets : tickets;
+      const existingMap = new Map(currentTickets.map((t) => [t.ticketNo || t._uid, t]));
       for (let i = 0; i < newRecords.length; i++) {
         const nr = newRecords[i];
         const uid = nr._uid || `upload-${Date.now()}-${i}-${nr.ticketNo || i}`;
@@ -858,68 +866,113 @@ export function DataProvider({ children }) {
     }
 
     if (res.uploadEntry) {
-      setUploadHistory((prev) => {
-        const next = [res.uploadEntry, ...(prev || [])];
-        cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: next };
-        return next;
-      });
+      const nextHistory = [res.uploadEntry, ...(cacheSnapshotRef.current.qaOps?.uploadHistory || uploadHistory || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: nextHistory };
+      setUploadHistory(nextHistory);
     }
     persistCacheSnapshot();
     return res;
   };
 
-  const addTelephonyRows = async (newRows, mode = 'append', meta = {}) => {
+  const addTelephonyRows = async (newRows, mode = 'append', meta = {}, rmMappings = null) => {
     verifyWatermarkIntegrity();
     const packed = await compressPayloadForUpload(newRows);
     const res = await mutateCloud({
       action: 'import_telephony',
       mode,
       uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
+      ...(Array.isArray(rmMappings) && rmMappings.length > 0 ? { rmMappings } : {}),
       ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
     });
 
-    setTelephony((prev) => {
-      let updated;
-      if (mode === 'replace') {
-        const uploadDates = new Set(newRows.map((r) => r.d));
-        updated = [...newRows, ...(prev || []).filter((r) => !uploadDates.has(r.d))];
-      } else {
-        const newKeys = new Set(newRows.map((r) => `${r.r}__${r.d}`));
-        updated = [...newRows, ...(prev || []).filter((r) => !newKeys.has(`${r.r}__${r.d}`))];
+    const prevTel = cacheSnapshotRef.current.telephony?.length ? cacheSnapshotRef.current.telephony : (telephony || []);
+    let updatedTel;
+    if (mode === 'replace') {
+      const uploadDates = new Set(newRows.map((r) => r.d));
+      updatedTel = [...newRows, ...prevTel.filter((r) => !uploadDates.has(r.d))];
+    } else {
+      const newKeys = new Set(newRows.map((r) => `${r.r}__${r.d}`));
+      updatedTel = [...newRows, ...prevTel.filter((r) => !newKeys.has(`${r.r}__${r.d}`))];
+    }
+    cacheSnapshotRef.current.telephony = updatedTel;
+    setTelephony(updatedTel);
+
+    if (res.governancePatch) {
+      if (Array.isArray(res.governancePatch.rmDirectory)) {
+        setRmDirectory(res.governancePatch.rmDirectory);
       }
-      cacheSnapshotRef.current.telephony = updated;
-      return updated;
-    });
+      if (res.governancePatch.hierarchy) {
+        setHierarchy(res.governancePatch.hierarchy);
+      }
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        ...res.governancePatch,
+      };
+    }
 
     if (res.uploadEntry) {
-      setUploadHistory((prev) => {
-        const next = [res.uploadEntry, ...(prev || [])];
-        cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: next };
-        return next;
-      });
+      const nextHistory = [res.uploadEntry, ...(cacheSnapshotRef.current.qaOps?.uploadHistory || uploadHistory || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: nextHistory };
+      setUploadHistory(nextHistory);
+    }
+
+    const uploadedTelMonths = new Set(newRows.map((r) => (r.d || '').slice(0, 7)).filter((m) => m.length === 7));
+    if (uploadedTelMonths.size === 1) {
+      selectMonth([...uploadedTelMonths][0]);
     }
     persistCacheSnapshot();
     return res;
   };
 
-  const addQaAudit = (newAudit, meta = {}) => {
+  const addQaAudit = async (newAudit, meta = {}) => {
     verifyWatermarkIntegrity();
-    setQaAudits((prev) => {
-      const updated = [newAudit, ...(prev || [])];
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, qaAudits: updated };
-      return updated;
-    });
-    persistCacheSnapshot();
-    return mutateCloud({
+    const res = await mutateCloud({
       action: 'add_qa_audit',
       audit: newAudit,
+      ...(meta.dialerId ? { dialerId: meta.dialerId } : {}),
       ...(meta.dialerPhone ? { dialerPhone: meta.dialerPhone, dialerStatus: meta.dialerStatus } : {}),
       ...(meta.fatalEmailRecord ? { fatalEmailRecord: meta.fatalEmailRecord } : {}),
       ...(meta.emailChainUpdate ? { emailChainUpdate: meta.emailChainUpdate } : {}),
-    }).catch((err) => {
-      setCloudError(err.message);
-      throw err;
     });
+
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const nextAudits = [newAudit, ...(curQaOps.qaAudits || qaAudits || [])];
+    let nextDialer = curQaOps.dialerCalls || dialerCalls || [];
+    if (meta.dialerId || meta.dialerPhone) {
+      nextDialer = nextDialer.map((c) => {
+        const matchById = meta.dialerId && c.id === meta.dialerId;
+        const matchByPhone = !meta.dialerId && meta.dialerPhone && c.phone_no === meta.dialerPhone;
+        return (matchById || matchByPhone) ? { ...c, status: meta.dialerStatus || 'Disposed - Audited' } : c;
+      });
+      setDialerCalls(nextDialer);
+    }
+    let nextMailHistory = curQaOps.mailChainHistory || mailChainHistory || [];
+    if (meta.fatalEmailRecord) {
+      nextMailHistory = [{ id: Date.now(), timestamp: new Date().toISOString(), ...meta.fatalEmailRecord }, ...nextMailHistory];
+      setMailChainHistory(nextMailHistory);
+    }
+    let nextChains = curQaOps.teamEmailChains || teamEmailChains || {};
+    if (meta.emailChainUpdate?.teamName) {
+      nextChains = {
+        ...nextChains,
+        [meta.emailChainUpdate.teamName]: {
+          to: meta.emailChainUpdate.to || [],
+          cc: meta.emailChainUpdate.cc || [],
+        },
+      };
+      setTeamEmailChains(nextChains);
+    }
+
+    setQaAudits(nextAudits);
+    cacheSnapshotRef.current.qaOps = {
+      ...curQaOps,
+      qaAudits: nextAudits,
+      dialerCalls: nextDialer,
+      mailChainHistory: nextMailHistory,
+      teamEmailChains: nextChains,
+    };
+    persistCacheSnapshot();
+    return res;
   };
 
   const addQaAuditsBulk = async (newAudits, mode = 'append', meta = {}) => {
@@ -931,16 +984,22 @@ export function DataProvider({ children }) {
       uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
       ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
     });
-    setQaAudits((prev) => {
-      const updated = mode === 'replace' ? newAudits : [...newAudits, ...(prev || [])];
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, qaAudits: updated };
-      return updated;
-    });
-    if (meta && Object.keys(meta).length) {
-      await syncCloudState({ force: false });
-    } else {
-      persistCacheSnapshot();
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const updatedAudits = mode === 'replace' ? newAudits : [...newAudits, ...(curQaOps.qaAudits || qaAudits || [])];
+    const nextHistory = res.uploadEntry
+      ? [res.uploadEntry, ...(curQaOps.uploadHistory || uploadHistory || [])]
+      : (curQaOps.uploadHistory || uploadHistory || []);
+    setQaAudits(updatedAudits);
+    if (res.uploadEntry) setUploadHistory(nextHistory);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, qaAudits: updatedAudits, uploadHistory: nextHistory };
+
+    const uploadedQaMonths = new Set(
+      newAudits.map((a) => (a.audit_date || a.call_date || a.created_at || '').slice(0, 7)).filter((m) => m.length === 7)
+    );
+    if (uploadedQaMonths.size === 1) {
+      selectMonth([...uploadedQaMonths][0]);
     }
+    persistCacheSnapshot();
     return res;
   };
 
@@ -972,60 +1031,75 @@ export function DataProvider({ children }) {
       uploadMeta: meta && Object.keys(meta).length ? meta : undefined,
       ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
     });
-    setDialerCalls((prev) => {
-      const updated = mode === 'replace' ? newCalls : [...newCalls, ...(prev || [])];
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, dialerCalls: updated };
-      return updated;
-    });
-    if (meta && Object.keys(meta).length) {
-      await syncCloudState({ force: false });
-    } else {
-      persistCacheSnapshot();
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const updatedCalls = mode === 'replace' ? newCalls : [...newCalls, ...(curQaOps.dialerCalls || dialerCalls || [])];
+    const nextHistory = res.uploadEntry
+      ? [res.uploadEntry, ...(curQaOps.uploadHistory || uploadHistory || [])]
+      : (curQaOps.uploadHistory || uploadHistory || []);
+    setDialerCalls(updatedCalls);
+    if (res.uploadEntry) setUploadHistory(nextHistory);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, dialerCalls: updatedCalls, uploadHistory: nextHistory };
+
+    const uploadedDialerMonths = new Set(
+      newCalls.map((c) => (c.call_date || c.upload_time || '').slice(0, 7)).filter((m) => m.length === 7)
+    );
+    if (uploadedDialerMonths.size === 1) {
+      selectMonth([...uploadedDialerMonths][0]);
     }
+    persistCacheSnapshot();
     return res;
   };
 
-  const updateDialerCall = (phone, updates) => {
+  const updateDialerCall = async (phoneOrId, updates) => {
     verifyWatermarkIntegrity();
-    setDialerCalls((prev) => {
-      const updated = (prev || []).map((c) => (c.phone_no === phone ? { ...c, ...updates } : c));
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, dialerCalls: updated };
-      return updated;
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const list = curQaOps.dialerCalls || dialerCalls || [];
+    const matched = list.find((c) => c.id === phoneOrId || c.phone_no === phoneOrId);
+    const res = await mutateCloud({
+      action: 'update_dialer_call',
+      id: matched?.id,
+      phone: matched?.phone_no || phoneOrId,
+      updates,
     });
+    const updated = list.map((c) => (c.id === phoneOrId || c.phone_no === phoneOrId ? { ...c, ...updates } : c));
+    setDialerCalls(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, dialerCalls: updated };
     persistCacheSnapshot();
-    return mutateCloud({ action: 'update_dialer_call', phone, updates }).catch((err) => {
-      setCloudError(err.message);
-    });
+    return res;
   };
 
-  const discardAllPendingDialerCalls = () => {
+  const discardAllPendingDialerCalls = async (month = null) => {
     verifyWatermarkIntegrity();
-    setDialerCalls((prev) => {
-      const updated = (prev || []).map((c) => ({ ...c, status: 'Disposed - Discarded' }));
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, dialerCalls: updated };
-      return updated;
+    const res = await mutateCloud({ action: 'discard_dialer_calls', month: month || selectedMonth });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const targetMonth = month && month !== 'all' ? month : (selectedMonth && selectedMonth !== 'all' ? selectedMonth : null);
+    const updated = (curQaOps.dialerCalls || dialerCalls || []).map((c) => {
+      const st = (c.status || '').toLowerCase();
+      if (st.includes('audited') || st.includes('discarded')) return c;
+      if (targetMonth && !(c.call_date || c.upload_time || '').startsWith(targetMonth)) return c;
+      return { ...c, status: 'Disposed - Discarded' };
     });
+    setDialerCalls(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, dialerCalls: updated };
     persistCacheSnapshot();
-    return mutateCloud({ action: 'discard_dialer_calls' }).catch((err) => {
-      setCloudError(err.message);
-    });
+    return res;
   };
 
   const updateTeamEmailChain = (teamName, chain) => {
     verifyWatermarkIntegrity();
-    setTeamEmailChains((prev) => {
-      const toList = Array.isArray(chain?.to) ? chain.to : (chain?.to || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const ccList = Array.isArray(chain?.cc) ? chain.cc : (chain?.cc || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const updated = {
-        ...prev,
-        [teamName]: {
-          to: toList.length > 0 ? toList : (prev[teamName]?.to || []),
-          cc: ccList,
-        },
-      };
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, teamEmailChains: updated };
-      return updated;
-    });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const prev = curQaOps.teamEmailChains || teamEmailChains || {};
+    const toList = Array.isArray(chain?.to) ? chain.to : (chain?.to || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const ccList = Array.isArray(chain?.cc) ? chain.cc : (chain?.cc || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const updated = {
+      ...prev,
+      [teamName]: {
+        to: toList.length > 0 ? toList : (prev[teamName]?.to || []),
+        cc: ccList,
+      },
+    };
+    setTeamEmailChains(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, teamEmailChains: updated };
     persistCacheSnapshot();
     return mutateCloud({ action: 'update_team_email_chain', teamName, chain }).catch((err) => {
       setCloudError(err.message);
@@ -1035,11 +1109,10 @@ export function DataProvider({ children }) {
   const logFatalEmail = (record) => {
     verifyWatermarkIntegrity();
     const entry = { id: Date.now(), timestamp: new Date().toISOString(), ...record };
-    setMailChainHistory((prev) => {
-      const updated = [entry, ...(prev || [])];
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, mailChainHistory: updated };
-      return updated;
-    });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const updated = [entry, ...(curQaOps.mailChainHistory || mailChainHistory || [])];
+    setMailChainHistory(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, mailChainHistory: updated };
     persistCacheSnapshot();
     mutateCloud({ action: 'log_fatal_email', record }).catch((err) => {
       setCloudError(err.message);
@@ -1050,11 +1123,10 @@ export function DataProvider({ children }) {
   const logCoachingAction = (coachingRecord) => {
     verifyWatermarkIntegrity();
     const entry = { id: Date.now(), loggedAt: new Date().toISOString(), ...coachingRecord };
-    setCoachingLogs((prev) => {
-      const updated = [entry, ...(prev || [])];
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, coachingLogs: updated };
-      return updated;
-    });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const updated = [entry, ...(curQaOps.coachingLogs || coachingLogs || [])];
+    setCoachingLogs(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, coachingLogs: updated };
     persistCacheSnapshot();
     mutateCloud({ action: 'log_coaching_action', record: coachingRecord }).catch((err) => {
       setCloudError(err.message);
@@ -1066,11 +1138,10 @@ export function DataProvider({ children }) {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'add_upload_record', record: recordData });
     if (res.entry) {
-      setUploadHistory((prev) => {
-        const updated = [res.entry, ...(prev || [])];
-        cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: updated };
-        return updated;
-      });
+      const curQaOps = cacheSnapshotRef.current.qaOps || {};
+      const updated = [res.entry, ...(curQaOps.uploadHistory || uploadHistory || [])];
+      setUploadHistory(updated);
+      cacheSnapshotRef.current.qaOps = { ...curQaOps, uploadHistory: updated };
       persistCacheSnapshot();
     }
     return res.entry;
@@ -1078,24 +1149,24 @@ export function DataProvider({ children }) {
 
   const updateUploadRecord = async (id, updatedFields) => {
     verifyWatermarkIntegrity();
-    setUploadHistory((prev) => {
-      const updated = (prev || []).map((r) => (r.id === id ? { ...r, ...updatedFields } : r));
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: updated };
-      return updated;
-    });
+    const res = await mutateCloud({ action: 'update_upload_record', id, updatedFields });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const updated = (curQaOps.uploadHistory || uploadHistory || []).map((r) => (r.id === id ? { ...r, ...updatedFields } : r));
+    setUploadHistory(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, uploadHistory: updated };
     persistCacheSnapshot();
-    return mutateCloud({ action: 'update_upload_record', id, updatedFields });
+    return res;
   };
 
   const deleteUploadRecord = async (id) => {
     verifyWatermarkIntegrity();
-    setUploadHistory((prev) => {
-      const updated = (prev || []).filter((r) => r.id !== id);
-      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: updated };
-      return updated;
-    });
+    const res = await mutateCloud({ action: 'delete_upload_record', id });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const updated = (curQaOps.uploadHistory || uploadHistory || []).filter((r) => r.id !== id);
+    setUploadHistory(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, uploadHistory: updated };
     persistCacheSnapshot();
-    return mutateCloud({ action: 'delete_upload_record', id });
+    return res;
   };
 
   const addUploadRecord = (recordData) => recordUploadEvent(recordData);
@@ -1140,8 +1211,8 @@ export function DataProvider({ children }) {
     return clean;
   };
 
-  // Client-side RBAC views over already server-scoped telephony / qaAudits / dialerCalls
-  const scopedTelephony = useMemo(() => {
+  // Role-scoped (all months) telephony & QA audits for MoM comparisons
+  const userScopedTelephony = useMemo(() => {
     if (!telephony) return [];
     let base = telephony;
     if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
@@ -1153,27 +1224,35 @@ export function DataProvider({ children }) {
         base = base.filter((r) => {
           const cMatch = effectiveCap && r.c?.toLowerCase() === effectiveCap.toLowerCase();
           const nMatch = currentUser.name && r.c?.toLowerCase() === currentUser.name.toLowerCase();
-          const tMatch = currentUser.teamName && r.c?.toLowerCase().includes(currentUser.teamName.toLowerCase());
+          const tMatch = currentUser.teamName && (
+            r.a?.toLowerCase() === currentUser.teamName.toLowerCase() ||
+            r.c?.toLowerCase().includes(currentUser.teamName.toLowerCase())
+          );
           return cMatch || nMatch || tMatch;
         });
       }
     }
-    if (selectedMonth && selectedMonth !== 'all') {
-      return base.filter((r) => (r.d || '').startsWith(selectedMonth));
-    }
     return base;
-  }, [telephony, currentUser, selectedMonth]);
+  }, [telephony, currentUser]);
 
-  const scopedQaAudits = useMemo(() => {
+  const scopedTelephony = useMemo(() => {
+    if (selectedMonth && selectedMonth !== 'all') {
+      return userScopedTelephony.filter((r) => (r.d || '').startsWith(selectedMonth));
+    }
+    return userScopedTelephony;
+  }, [userScopedTelephony, selectedMonth]);
+
+  const userScopedQaAudits = useMemo(() => {
     if (!qaAudits) return [];
     let base = qaAudits;
     if (currentUser) {
       if (currentUser.role === ROLES.AUDITOR && currentUser.qaScope === 'self') {
         const uName = (currentUser.name || '').toLowerCase().trim();
+        const uFirst = uName.split(/\s+/)[0] || '';
         const uEmail = (currentUser.email || '').toLowerCase().trim();
         base = base.filter((a) => {
           const aud = (a.auditor_name || '').toLowerCase().trim();
-          return aud === uName || aud === uEmail;
+          return aud === uName || aud === uEmail || (uFirst.length >= 4 && aud.includes(uFirst));
         });
       } else if (currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
         const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
@@ -1190,11 +1269,15 @@ export function DataProvider({ children }) {
         }
       }
     }
-    if (selectedMonth && selectedMonth !== 'all') {
-      return base.filter((a) => (a.audit_date || a.call_date || a.created_at || '').startsWith(selectedMonth));
-    }
     return base;
-  }, [qaAudits, currentUser, selectedMonth]);
+  }, [qaAudits, currentUser]);
+
+  const scopedQaAudits = useMemo(() => {
+    if (selectedMonth && selectedMonth !== 'all') {
+      return userScopedQaAudits.filter((a) => (a.audit_date || a.call_date || a.created_at || '').startsWith(selectedMonth));
+    }
+    return userScopedQaAudits;
+  }, [userScopedQaAudits, selectedMonth]);
 
   const scopedDialerCalls = useMemo(() => {
     let base = dialerCalls || [];
@@ -1796,6 +1879,10 @@ export function DataProvider({ children }) {
     await clearCloudCache();
     cloudVersionsRef.current = { tickets: 0, telephony: 0, qaOps: 0, governance: 0 };
     cacheSnapshotRef.current = { tickets: [], telephony: [], qaOps: {}, governance: {} };
+    setDevDeviceAuthorized(false);
+    setPreviewPublicMode(false);
+    setIsDevDevice(false);
+    setPreviewPublicModeState(false);
     setCurrentUser(null);
     setTickets([]);
     setTelephony([]);
@@ -1912,13 +1999,16 @@ export function DataProvider({ children }) {
     dateRange,
     setDateRange,
     resetFilters,
+    userScopedTickets,
     scopedTickets,
     filteredTickets,
     metrics,
     telephony,
+    userScopedTelephony,
     scopedTelephony,
     addTelephonyRows,
     qaAudits,
+    userScopedQaAudits,
     scopedQaAudits,
     addQaAudit,
     addQaAuditsBulk,
@@ -1937,6 +2027,7 @@ export function DataProvider({ children }) {
     promoteEmployee,
     lastOffboardAction,
     customTeams,
+    removedTeams,
     addNewTeam,
     addNewMemberToTeam,
     removeTeam,

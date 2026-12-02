@@ -9,13 +9,13 @@ function formatINR(val) {
 }
 
 export default function AuditPodsSection() {
-  const { scopedTickets, auditPodFilter, setAuditPodFilter, currentUser } = useData();
+  const { filteredTickets, auditPodFilter, setAuditPodFilter, currentUser } = useData();
 
   const auditStats = React.useMemo(() => {
     let auditable = { count: 0, amount: 0, digitalCount: 0, physicalCount: 0, byManager: {} };
     let nonAuditable = { count: 0, amount: 0, digitalCount: 0, physicalCount: 0, byManager: {} };
 
-    for (const t of scopedTickets) {
+    for (const t of filteredTickets) {
       const isAud = t.invType !== 'Non-Auditable';
       const target = isAud ? auditable : nonAuditable;
 
@@ -49,7 +49,7 @@ export default function AuditPodsSection() {
         volumeShare: (nonAuditable.count / totalCount) * 100
       }
     };
-  }, [scopedTickets]);
+  }, [filteredTickets]);
 
   return (
     <div className="bg-white dark:bg-[#0f172a] border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
