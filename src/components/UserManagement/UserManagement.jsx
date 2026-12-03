@@ -236,8 +236,12 @@ export default function UserManagement() {
     const defaults = ['Surajit Laha', 'Niladri Bhadra', 'Arijit Nath', 'Amit Singal'];
     const fromTree = Object.keys(hierarchy?.tree || {});
     const fromRms = (rmDirectory || []).map((r) => (r.manager_name || '').trim()).filter(Boolean);
-    return [...new Set([...defaults, ...fromTree, ...fromRms])];
-  }, [hierarchy, rmDirectory]);
+    const fromUsers = (users || [])
+      .filter((u) => u.role === ROLES.MANAGER && u.status !== 'inactive')
+      .map((u) => ((u.managerKey && u.managerKey !== 'all') ? u.managerKey : u.name || '').trim())
+      .filter(Boolean);
+    return [...new Set([...defaults, ...fromTree, ...fromRms, ...fromUsers])];
+  }, [hierarchy, rmDirectory, users]);
 
   const captainsList = useMemo(() => {
     const defaults = [
@@ -254,8 +258,12 @@ export default function UserManagement() {
       .filter((r) => r.status !== 'inactive' && (r.designation || '').toLowerCase().includes('captain'))
       .map((r) => (r.rm_name || '').trim())
       .filter(Boolean);
-    return [...new Set([...defaults, ...fromRms])];
-  }, [rmDirectory]);
+    const fromUsers = (users || [])
+      .filter((u) => u.role === ROLES.CAPTAIN && u.status !== 'inactive')
+      .map((u) => ((u.captainKey && u.captainKey !== 'all') ? u.captainKey : u.name || '').trim())
+      .filter(Boolean);
+    return [...new Set([...defaults, ...fromRms, ...fromUsers])];
+  }, [rmDirectory, users]);
 
   // Distinct Teams List (All Canonical Digital Teams + Custom Pods, excluding dissolved teams)
   const teamsList = useMemo(() => {
