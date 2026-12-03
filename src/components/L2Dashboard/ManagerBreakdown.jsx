@@ -12,7 +12,7 @@ export default function ManagerBreakdown() {
   const { filteredTickets, selectedManager, setSelectedManager, currentUser, hierarchy } = useData();
 
   const managerStats = React.useMemo(() => {
-    const defaultManagers = Object.keys(hierarchy || {});
+    const defaultManagers = Object.keys(hierarchy?.tree || {});
     const seedManagers = defaultManagers.length > 0
       ? defaultManagers
       : ['Niladri Bhadra', 'Surajit Laha', 'Arijit Nath', 'Amit Singal'];

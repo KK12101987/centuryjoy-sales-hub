@@ -13,8 +13,9 @@ export default function PhysicalTeamsSection() {
   const [expandedTeam, setExpandedTeam] = useState(null);
 
   const physicalTeams = React.useMemo(() => {
-    const seedManagers = Object.keys(hierarchy || {}).length > 0
-      ? Object.keys(hierarchy)
+    const treeManagers = Object.keys(hierarchy?.tree || {});
+    const seedManagers = treeManagers.length > 0
+      ? treeManagers
       : ['Niladri Bhadra', 'Surajit Laha', 'Arijit Nath', 'Amit Singal'];
     const managers = currentUser?.role === 'manager' && currentUser?.managerKey
       ? [currentUser.managerKey]
