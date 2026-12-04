@@ -380,7 +380,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           };
           const n = toNum(row['TOTAL CALLS'] || row['Total Calls'] || row['TOTAL OUT CALLS'] || row['Dials'] || 0);
           const k = toNum(row['CONNECTED'] || row['Connected'] || row['Answered'] || row['Total Answered'] || 0);
-          const nc = toNum(row['NOT CONNECTED'] || row['Not Connected'] || Math.max(0, n - k));
+          const rawNcVal = row['NOT CONNECTED'] ?? row['Not Connected'];
+          const nc = (rawNcVal !== undefined && rawNcVal !== '' && (k + toNum(rawNcVal) === n))
+            ? toNum(rawNcVal)
+            : Math.max(0, n - k);
 
           // Durations & Productive Time
           const l = parseExcelDuration(row['LOGGED IN DURATION'] || row['Logged In Duration'] || row['LOGGED IN TIME']);

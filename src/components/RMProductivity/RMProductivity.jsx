@@ -309,6 +309,15 @@ export default function RMProductivity() {
     return agg(periodFiltered, includeOpenSessions);
   }, [periodFiltered, includeOpenSessions]);
 
+  // Flag RMs / daily rows where Break Time exceeds Logged-in Time
+  const breakOverLoginAnomalies = useMemo(() => {
+    return periodFiltered.filter((r) => (r.l || 0) > 0 && (r.b || 0) > (r.l || 0));
+  }, [periodFiltered]);
+
+  const anomalyRmSet = useMemo(() => {
+    return new Set(breakOverLoginAnomalies.map((r) => r.r));
+  }, [breakOverLoginAnomalies]);
+
   // Build hierarchical tree
   const hierarchyTree = useMemo(() => {
     const keys = LV[viewBy] || LV.manager;
@@ -520,7 +529,12 @@ export default function RMProductivity() {
       const idleAlert = idlePctVal > 25 ? 'text-amber-500 dark:text-amber-400 font-semibold' : 'text-slate-700 dark:text-slate-300';
 
       const breakPctVal = M.brkp.get(a) || 0;
-      const breakAlert = breakPctVal > 20 ? 'text-amber-500 dark:text-amber-400 font-semibold' : 'text-slate-700 dark:text-slate-300';
+      const hasBreakOverLogin = (a.l > 0 && a.b > a.l) || (isLeaf && anomalyRmSet.has(node.label));
+      const breakAlert = hasBreakOverLogin
+        ? 'text-rose-600 dark:text-rose-400 font-bold'
+        : breakPctVal > 20
+          ? 'text-amber-500 dark:text-amber-400 font-semibold'
+          : 'text-slate-700 dark:text-slate-300';
 
       rows.push(
         <tr
@@ -555,6 +569,14 @@ export default function RMProductivity() {
                   <small className="text-slate-400 font-normal ml-1">· {node.sub}</small>
                 )}
               </span>
+              {hasBreakOverLogin && (
+                <span
+                  className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-bold"
+                  title="Break Time exceeds Logged-in Time in source APR"
+                >
+                  Break &gt; Login
+                </span>
+              )}
             </div>
           </td>
 
@@ -1054,6 +1076,14 @@ export default function RMProductivity() {
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
                 <User className="w-3 h-3 text-slate-400" />
                 <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
+              </span>
+            )}
+            {breakOverLoginAnomalies.length > 0 && (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+                title={breakOverLoginAnomalies.map((r) => `${r.r} (${r.d}: ${fmtP((r.b / r.l) * 100)})`).join(', ')}
+              >
+                <span>Break &gt; Login ({breakOverLoginAnomalies.length}): {breakOverLoginAnomalies.map((r) => `${r.r} [${r.d}]`).join(', ')}</span>
               </span>
             )}
           </div>
