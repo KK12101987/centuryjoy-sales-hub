@@ -41,7 +41,8 @@ export default function QaDashboard() {
     dialerCalls, 
     scopedDialerCalls,
     updateDialerCall, 
-    discardAllPendingDialerCalls, 
+    discardAllPendingDialerCalls,
+    purgeDisposedDialerCalls,
     purgeAllQaAudits,
     restoreDefaultQaAudits,
     openUploadModal,
@@ -676,20 +677,41 @@ export default function QaDashboard() {
               </div>
 
               {canAudit && (
-                <button
-                  onClick={async () => {
-                    if (window.confirm('Are you sure you want to discard all remaining pending dialer calls?')) {
-                      try {
-                        await discardAllPendingDialerCalls();
-                      } catch (err) {
-                        alert(err?.message || 'Failed to discard pending dialer calls.');
+                <>
+                  <button
+                    onClick={async () => {
+                      if (window.confirm('Are you sure you want to discard all remaining pending dialer calls?')) {
+                        try {
+                          await discardAllPendingDialerCalls();
+                        } catch (err) {
+                          alert(err?.message || 'Failed to discard pending dialer calls.');
+                        }
                       }
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 cursor-pointer whitespace-nowrap"
-                >
-                  Discard Pending
-                </button>
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 cursor-pointer whitespace-nowrap"
+                  >
+                    Discard Pending
+                  </button>
+
+                  {disposedCalls.length > 0 && (
+                    <button
+                      onClick={async () => {
+                        if (window.confirm(`Permanently purge all ${disposedCalls.length} disposed call records from the dialer queue?`)) {
+                          try {
+                            await purgeDisposedDialerCalls();
+                          } catch (err) {
+                            alert(err?.message || 'Failed to purge disposed calls.');
+                          }
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 border border-rose-500 cursor-pointer whitespace-nowrap flex items-center gap-1 shadow-xs"
+                      title="Permanently delete all Disposed call records from cloud queue"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Purge Disposed ({disposedCalls.length})</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

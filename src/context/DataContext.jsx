@@ -1103,6 +1103,23 @@ export function DataProvider({ children }) {
     return res;
   };
 
+  const purgeDisposedDialerCalls = async (month = null) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'purge_disposed_dialer_calls', month: month || selectedMonth });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const targetMonth = month && month !== 'all' ? month : (selectedMonth && selectedMonth !== 'all' ? selectedMonth : null);
+    const updated = (curQaOps.dialerCalls || dialerCalls || []).filter((c) => {
+      const isDisp = /^disposed\b/i.test(String(c.status || '').trim());
+      if (!isDisp) return true;
+      if (targetMonth && !(c.call_date || c.upload_time || '').startsWith(targetMonth)) return true;
+      return false;
+    });
+    setDialerCalls(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, dialerCalls: updated };
+    persistCacheSnapshot();
+    return res;
+  };
+
   const updateTeamEmailChain = (teamName, chain) => {
     verifyWatermarkIntegrity();
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
@@ -2038,6 +2055,7 @@ export function DataProvider({ children }) {
     addDialerCalls,
     updateDialerCall,
     discardAllPendingDialerCalls,
+    purgeDisposedDialerCalls,
     rmDirectory,
     updateRmMapping,
     deactivateRm,
