@@ -652,7 +652,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         const parsedCalls = rawData.map((row, idx) => {
           const phone = String(row['Phone No'] || row['phone_no'] || row['Phone Number'] || row['Customer Phone'] || row['Mobile'] || row['Mobile Number'] || row['Customer Mobile'] || '').trim();
           const ag = String(row['Agent ID'] || row['Agent Id'] || row['agent_id'] || row['Agent'] || row['RM Name'] || row['Agent Name'] || 'agent_01').trim();
-          const rawDt = row['Call Date'] || row['call_date'] || row['Call Start Time'] || row['Start Time'] || row['Date'] || row['Timestamp'] || '';
+          const rawDt = row['Call Date'] || row['call_date'] || row['Call Start Time'] || row['Call Time'] || row['call_time'] || row['Start Time'] || row['Date'] || row['Timestamp'] || '';
           const normDate = parseDate(rawDt);
           let timePart = '00:00:00';
           if (typeof rawDt === 'number' && rawDt > 10000) {
@@ -698,7 +698,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           };
         }).filter((c) => {
           if (!c.phone_no) return false;
-          const dk = `${c.phone_no}__${c.call_date}`;
+          const dk = `${c.phone_no}__${c.call_date}__${c.duration}__${c.agent_id}`;
           if (seenDialer.has(dk)) return false;
           seenDialer.add(dk);
           return true;
