@@ -341,10 +341,29 @@ export default async function handler(req, res) {
         ? { ...body.audit, auditor_name: actor.name }
         : body.audit;
 
+      const normalizePhone = (v) => {
+        const d = String(v || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : d;
+      };
+      const normMobile = normalizePhone(auditToSave.mobile_number);
+      const normCallDate = String(auditToSave.call_date || '').trim();
+
       let forbiddenEdit = false;
+      let duplicateAudit = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const existingList = cur.qaAudits || [];
         let qaAudits = existingList;
+        if (!body.isUpdate && normMobile && normCallDate) {
+          const dup = existingList.find((a) =>
+            String(a.id) !== String(auditToSave.id) &&
+            normalizePhone(a.mobile_number) === normMobile &&
+            String(a.call_date || '').trim() === normCallDate
+          );
+          if (dup) {
+            duplicateAudit = dup;
+            return cur;
+          }
+        }
         if (body.isUpdate && auditToSave.id !== undefined) {
           const idx = existingList.findIndex((a) => String(a.id) === String(auditToSave.id));
           if (idx >= 0) {
@@ -389,6 +408,13 @@ export default async function handler(req, res) {
         return { ...cur, qaAudits, dialerCalls, mailChainHistory, teamEmailChains };
       });
 
+      if (duplicateAudit) {
+        return sendSanitizedError(
+          res,
+          409,
+          `Duplicate Audit Blocked: Audit #${duplicateAudit.id} already exists for mobile ${normMobile} on ${normCallDate}.`
+        );
+      }
       if (forbiddenEdit) {
         return sendSanitizedError(res, 403, 'You can only edit your own QA audits.');
       }
@@ -614,7 +640,8 @@ export default async function handler(req, res) {
         divisions: Boolean(cfg.divisions),
         l2: Boolean(cfg.l2),
         productivity: Boolean(cfg.productivity),
-        qa: Boolean(cfg.qa)
+        qa: Boolean(cfg.qa),
+        qc_insights: Boolean(cfg.qc_insights)
       };
       const { manifest } = await updateDomain('governance', (cur) => ({
         ...cur,

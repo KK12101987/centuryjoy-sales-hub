@@ -168,6 +168,7 @@ export const PARAMETERS = [
 export default function QaScorecard({ auditTarget = null, onClearTarget = null, onBackToHistory = null, canAudit: propCanAudit, currentUser: propCurrentUser }) {
   const { 
     rmDirectory, 
+    qaAudits,
     addQaAudit, 
     currentUser: contextUser, 
     customTeams, 
@@ -183,6 +184,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
   // Fatal Parameter Alert Modal States
   const [isFatalModalOpen, setIsFatalModalOpen] = useState(false);
   const [isDispatching, setIsDispatching] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingPayload, setPendingPayload] = useState(null);
   const [modalTo, setModalTo] = useState([]);
   const [modalCc, setModalCc] = useState([]);
@@ -1007,6 +1009,7 @@ Confidential • Century Joy Quality Assurance Division`;
   // Submit Audit
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isDispatching) return;
     if (!canAudit) {
       setMsg("Auditor Authorization Required: Only designated QA auditors can submit call evaluations.");
       return;
@@ -1021,6 +1024,24 @@ Confidential • Century Joy Quality Assurance Division`;
     }
 
     const isHistoricalEdit = Boolean(auditTarget?.isHistorical && auditTarget?.id);
+
+    // Prevent duplicate audits for the same mobile number on the same call date
+    const normalizeAuditPhone = (v) => {
+      const d = String(v || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : d;
+    };
+    const normMobile = normalizeAuditPhone(mobileNumber);
+    const normCallDate = String(callDate || '').trim();
+    if (!isHistoricalEdit && normMobile && normCallDate) {
+      const existingDup = (qaAudits || []).find((a) =>
+        normalizeAuditPhone(a.mobile_number) === normMobile &&
+        String(a.call_date || '').trim() === normCallDate
+      );
+      if (existingDup) {
+        setMsg(`Duplicate Blocked: Audit #${existingDup.id} already exists for mobile ${normMobile} on ${normCallDate} (audited by ${existingDup.auditor_name || 'QA'}). Edit it from History instead.`);
+        return;
+      }
+    }
     const payload = {
       id: isHistoricalEdit ? auditTarget.id : Date.now(),
       ...(isHistoricalEdit && auditTarget.audit_id ? { audit_id: auditTarget.audit_id } : {}),
@@ -1064,6 +1085,7 @@ Confidential • Century Joy Quality Assurance Division`;
       return;
     }
 
+    setIsSubmitting(true);
     try {
       await addQaAudit(payload, {
         isUpdate: isHistoricalEdit,
@@ -1075,6 +1097,8 @@ Confidential • Century Joy Quality Assurance Division`;
       setTimeout(() => setMsg(""), 4000);
     } catch (err) {
       setMsg(err?.message || "Failed to save audit evaluation.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1529,17 +1553,17 @@ Confidential • Century Joy Quality Assurance Division`;
               <span className="hidden sm:inline">Print Scorecard</span>
             </button>
             <button
-              onClick={canAudit ? handleSubmit : null}
-              disabled={!canAudit}
+              onClick={canAudit && !isSubmitting ? handleSubmit : null}
+              disabled={!canAudit || isSubmitting}
               className={`px-5 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center space-x-2 ${
-                canAudit
+                canAudit && !isSubmitting
                   ? 'bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white cursor-pointer shadow-emerald-600/25'
                   : 'bg-slate-700/60 text-slate-400 cursor-not-allowed border border-slate-600'
               }`}
               title={canAudit ? "Submit and save audit evaluation" : "Auditor access required to submit evaluations"}
             >
               <Save className="w-4 h-4" />
-              <span>{canAudit ? (auditTarget?.isHistorical ? "Update & Save Audit" : "Submit & Save Audit") : "Auditor Only (Locked)"}</span>
+              <span>{!canAudit ? "Auditor Only (Locked)" : isSubmitting ? "Saving..." : (auditTarget?.isHistorical ? "Update & Save Audit" : "Submit & Save Audit")}</span>
             </button>
           </div>
 

@@ -5,7 +5,8 @@ import {
   ROLES, 
   isDeveloperUser,
   canConductCallAudits,
-  getAllowedUploadTabs
+  getAllowedUploadTabs,
+  getQaPublicAccess
 } from '../../utils/auth';
 import QaScorecard from './QaScorecard';
 import QcToolsSuite from './QcToolsSuite';
@@ -48,13 +49,16 @@ export default function QaDashboard() {
     openUploadModal,
     rmDirectory,
     currentUser,
+    publicModulesConfig,
     selectedMonth,
     activeDatasetMeta
   } = useData();
 
-  const canAudit = canConductCallAudits(currentUser);
-  const allowedUploadTabs = getAllowedUploadTabs(currentUser);
-  const canUploadQA = allowedUploadTabs.includes('qa') || allowedUploadTabs.includes('dialer');
+  const qaPublicAccess = getQaPublicAccess(currentUser, publicModulesConfig);
+  const isInsightsOnly = qaPublicAccess === 'insights_only';
+  const canAudit = !isInsightsOnly && canConductCallAudits(currentUser);
+  const allowedUploadTabs = getAllowedUploadTabs(currentUser, publicModulesConfig);
+  const canUploadQA = !isInsightsOnly && (allowedUploadTabs.includes('qa') || allowedUploadTabs.includes('dialer'));
   const qaScope = getAuditorScope(currentUser);
   const isDev = Boolean(currentUser && isDeveloperUser(currentUser));
   const [showAllDialer, setShowAllDialer] = useState(false);
@@ -94,6 +98,7 @@ export default function QaDashboard() {
 
   // 7 QC Tools is the primary executive dashboard of the Quality Assurance module
   const [activeTab, setActiveTab] = useState('qctools'); // 'qctools' | 'scorecard' | 'dialer' | 'history'
+  const effectiveTab = isInsightsOnly ? 'qctools' : activeTab;
   const [searchHistory, setSearchHistory] = useState('');
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
   const [purgeNotification, setPurgeNotification] = useState('');
@@ -541,7 +546,7 @@ export default function QaDashboard() {
             <button
               onClick={() => setActiveTab('qctools')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'qctools' ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                effectiveTab === 'qctools' ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -549,11 +554,11 @@ export default function QaDashboard() {
             </button>
 
             {/* Audit Scorecard */}
-            {canAudit && (
+            {!isInsightsOnly && canAudit && (
               <button
                 onClick={() => setActiveTab('scorecard')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'scorecard' ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  effectiveTab === 'scorecard' ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 <FileEdit className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
@@ -562,10 +567,11 @@ export default function QaDashboard() {
             )}
 
             {/* Pending Dialer Calls */}
+            {!isInsightsOnly && (
             <button
               onClick={() => setActiveTab('dialer')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'dialer' ? 'bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                effectiveTab === 'dialer' ? 'bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               <Headphones className="w-3.5 h-3.5 text-purple-500 shrink-0" />
@@ -574,17 +580,20 @@ export default function QaDashboard() {
                 {standardCalls.length}
               </span>
             </button>
+            )}
 
             {/* Audit History Log */}
+            {!isInsightsOnly && (
             <button
               onClick={() => setActiveTab('history')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'history' ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                effectiveTab === 'history' ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               <ClipboardCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
               <span>History ({scopedQaAudits.length})</span>
             </button>
+            )}
           </div>
 
           {/* Direct Upload QA / Dialer Trigger (Restricted to Authorized QA Uploaders) */}
@@ -600,7 +609,7 @@ export default function QaDashboard() {
           )}
 
           {/* Developer Purge Action in QA Header */}
-          {isDev && activeTab === 'history' && scopedQaAudits.length > 0 && (
+          {!isInsightsOnly && isDev && effectiveTab === 'history' && scopedQaAudits.length > 0 && (
             <button
               type="button"
               onClick={() => setShowPurgeConfirm(true)}
@@ -615,7 +624,7 @@ export default function QaDashboard() {
       </div>
 
       {/* TAB 1: 41 SUB-PARAMETERS SCORECARD (RESTORED OPTION 2 SCORECARD) */}
-      {activeTab === 'scorecard' && (
+      {effectiveTab === 'scorecard' && (
         <QaScorecard 
           auditTarget={selectedAuditTarget} 
           onClearTarget={() => setSelectedAuditTarget(null)} 
@@ -629,7 +638,7 @@ export default function QaDashboard() {
       )}
 
       {/* TAB 2: PENDING DIALER CALLS QUEUE */}
-      {activeTab === 'dialer' && (
+      {effectiveTab === 'dialer' && (
         <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden space-y-4 p-5">
           
           {/* Subtabs & Discard Action */}
@@ -874,7 +883,7 @@ export default function QaDashboard() {
       )}
 
       {/* TAB 3: SEVEN QUALITY CONTROL (7 QC) TOOLS DASHBOARD */}
-      {activeTab === 'qctools' && (
+      {effectiveTab === 'qctools' && (
         <div className="space-y-6">
           
           {/* Executive QA & 7 QC KPI Cards Overview */}
@@ -1251,7 +1260,7 @@ export default function QaDashboard() {
       )}
 
       {/* TAB 4: AUDIT HISTORY */}
-      {activeTab === 'history' && (
+      {effectiveTab === 'history' && (
         <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
           <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="relative max-w-xs w-full">

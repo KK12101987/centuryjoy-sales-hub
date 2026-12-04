@@ -16,7 +16,8 @@ import {
   Lock, 
   Unlock, 
   RotateCcw,
-  Sparkles
+  Sparkles,
+  BarChart3
 } from 'lucide-react';
 
 export default function DevModuleControlModal({ isOpen, onClose }) {
@@ -91,6 +92,17 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
       borderLight: 'border-amber-200 dark:border-amber-800',
       badge: `${(qaAudits || []).length.toLocaleString()} Evaluations • 7 QC Tools`,
       description: '7 QC Statistical Process Control tools (Scatter, Pareto, Fishbone, Histogram, SPC) and 41-parameter evaluation scorecard.'
+    },
+    {
+      key: 'qc_insights',
+      name: 'Data Insights (7 QC Tools Suite)',
+      shortName: '7 QC Insights',
+      icon: BarChart3,
+      iconColor: 'text-orange-500',
+      bgLight: 'bg-orange-50 dark:bg-orange-950/40',
+      borderLight: 'border-orange-200 dark:border-orange-800',
+      badge: `${(qaAudits || []).length.toLocaleString()} Audits • Read-Only 7 QC Suite`,
+      description: 'Standalone public gate for Data Insights (7 QC Tools Suite & ACPT Root Cause Engine) without exposing Audit Scorecard or Pending Calls.'
     }
   ];
 
@@ -103,7 +115,8 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
         divisions: false,
         l2: true,
         productivity: false,
-        qa: false
+        qa: false,
+        qc_insights: false
       });
     } catch (err) {
       alert(err?.message || 'Failed to update public module gates.');
@@ -117,7 +130,8 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
         divisions: true,
         l2: true,
         productivity: true,
-        qa: true
+        qa: true,
+        qc_insights: true
       });
     } catch (err) {
       alert(err?.message || 'Failed to update public module gates.');
@@ -131,7 +145,8 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
         divisions: false,
         l2: false,
         productivity: false,
-        qa: false
+        qa: false,
+        qc_insights: false
       });
     } catch (err) {
       alert(err?.message || 'Failed to update public module gates.');

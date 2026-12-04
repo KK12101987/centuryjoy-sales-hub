@@ -425,7 +425,8 @@ export const DEFAULT_PUBLIC_MODULES = {
   divisions: false,
   l2: true,           // L2 Approvals is ON by default
   productivity: false,
-  qa: false
+  qa: false,
+  qc_insights: false
 };
 
 export const PUBLIC_MODULES_STORAGE_KEY = 'century_public_modules_config_v2';
@@ -448,7 +449,8 @@ export function getPublicModulesConfig() {
         divisions: parts.includes('divisions'),
         l2: parts.includes('l2'),
         productivity: parts.includes('productivity') || parts.includes('telephony'),
-        qa: parts.includes('qa') || parts.includes('qctools')
+        qa: parts.includes('qa') || parts.includes('qctools'),
+        qc_insights: parts.includes('qc_insights') || parts.includes('insights') || parts.includes('7qc')
       };
     }
 
@@ -587,10 +589,32 @@ export function getPermittedModules(user, publicConfigOverride = null) {
   const publicAllowed = Object.keys(publicConfig).filter(k => publicConfig[k]);
 
   // Public users can only view modules that are both role-assigned AND toggled ON publicly
-  const permitted = standardModules.filter(mod => publicAllowed.includes(mod));
+  const permitted = standardModules.filter(mod =>
+    publicAllowed.includes(mod) || (mod === 'qa' && Boolean(publicConfig.qc_insights))
+  );
 
   // 'users' management console is strictly admin/dev-only, never public
   return permitted.filter(mod => mod !== 'users');
+}
+
+/**
+ * Resolves QA sub-module visibility when running on a Public / Outside device:
+ * - 'full': Developer Unlocked mode OR publicConfig.qa === true
+ * - 'insights_only': Public mode with publicConfig.qa === false AND publicConfig.qc_insights === true
+ * - 'none': Neither enabled
+ */
+export function getQaPublicAccess(user, publicConfigOverride = null) {
+  const standardModules = getRoleStandardModules(user);
+  if (!standardModules.includes('qa')) return 'none';
+  const isDevActive = isDevDeviceAuthorized() && !isPreviewPublicMode();
+  if (isDevActive) return 'full';
+
+  const publicConfig = publicConfigOverride
+    ? { ...DEFAULT_PUBLIC_MODULES, ...publicConfigOverride }
+    : getPublicModulesConfig();
+  if (publicConfig.qa) return 'full';
+  if (publicConfig.qc_insights) return 'insights_only';
+  return 'none';
 }
 
 /**

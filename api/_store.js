@@ -327,7 +327,8 @@ function createSeedGovernance() {
       divisions: false,
       l2: true,
       productivity: false,
-      qa: false
+      qa: false,
+      qc_insights: false
     }
   };
 }
