@@ -229,17 +229,20 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const parseExcelDuration = (val) => {
     if (val == null || val === '') return 0;
     if (typeof val === 'number') {
-      if (val <= 1.0) return Math.round(val * 86400); // Excel fraction of day
+      if (val > 0 && val <= 1.0) return Math.round(val * 86400); // Excel fraction of day
       return Math.round(val);
     }
     if (typeof val === 'string') {
-      if (val.includes(':')) {
-        const parts = val.split(':').map(Number);
-        if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
-        if (parts.length === 2) return (parts[0] || 0) * 60 + (parts[1] || 0);
+      const trimmed = val.trim();
+      const hmsMatch = trimmed.match(/(\d{1,3}):(\d{2})(?::(\d{2}))?/);
+      if (hmsMatch) {
+        const a = Number(hmsMatch[1]) || 0;
+        const b = Number(hmsMatch[2]) || 0;
+        const c = hmsMatch[3] !== undefined ? (Number(hmsMatch[3]) || 0) : null;
+        return c !== null ? a * 3600 + b * 60 + c : a * 60 + b;
       }
-      const num = Number(String(val).replace(/,/g, ''));
-      if (!isNaN(num)) return num < 20 ? Math.round(num * 86400) : Math.round(num);
+      const num = Number(trimmed.replace(/,/g, ''));
+      if (!isNaN(num)) return num > 0 && num < 1 ? Math.round(num * 86400) : Math.round(num);
     }
     return 0;
   };
@@ -664,8 +667,18 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             timePart = m.length === 5 ? `${m}:00` : m;
           }
           const callDateStr = normDate ? `${normDate} ${timePart}` : new Date().toISOString().replace('T', ' ').slice(0, 19);
-          const rawDur = row['Duration'] ?? row['duration'] ?? row['Talk Time'] ?? row['Talk Sec'] ?? row['Talk Duration'] ?? '00:01:00';
-          const durStr = (rawDur === 0 || rawDur === '0' || rawDur === '00:00:00') ? '00:00:00' : formatDurationHMS(rawDur);
+          const rawDurCandidate = [
+            row['Duration'],
+            row['duration'],
+            row['Call Duration'],
+            row['Talk Time'],
+            row['Talk Sec'],
+            row['Talk Duration']
+          ].find((v) => v !== undefined && v !== null && String(v).trim() !== '');
+          const rawDur = rawDurCandidate !== undefined ? rawDurCandidate : '00:00:00';
+          const durStr = (rawDur === 0 || String(rawDur).trim() === '0' || String(rawDur).trim() === '00:00:00')
+            ? '00:00:00'
+            : formatDurationHMS(rawDur);
           const rmMatch = (rmDirectory || []).find((r) =>
             (r.dialer_id && r.dialer_id.toLowerCase() === ag.toLowerCase()) ||
             (r.rm_name && r.rm_name.toLowerCase() === ag.toLowerCase())

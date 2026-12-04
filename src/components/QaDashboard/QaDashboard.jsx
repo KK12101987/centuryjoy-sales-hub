@@ -133,29 +133,49 @@ export default function QaDashboard() {
 
   const availableDialerProcesses = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
-    const set = new Set();
+    const map = new Map();
     base.forEach((c) => {
       const proc = String(c.process || 'CenturyJoy').trim();
-      if (proc) set.add(proc);
+      if (proc && !map.has(proc.toLowerCase())) {
+        map.set(proc.toLowerCase(), proc);
+      }
     });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
   }, [scopedDialerCalls, dialerCalls]);
 
-  // Duration Helper
+  // Duration Helper (robust against trailing ms/text/whitespace)
   const getDurationSeconds = (dur) => {
-    if (!dur) return 0;
-    const parts = String(dur).split(':').map(Number);
-    if (parts.length === 2) return (parts[0] || 0) * 60 + (parts[1] || 0);
-    if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
-    return Number(dur) || 0;
+    if (dur === null || dur === undefined || dur === '') return 0;
+    if (typeof dur === 'number') {
+      if (dur > 0 && dur <= 1.0) return Math.round(dur * 86400);
+      return Math.max(0, Math.round(dur));
+    }
+    const str = String(dur).trim();
+    const hmsMatch = str.match(/(\d{1,3}):(\d{2})(?::(\d{2}))?/);
+    if (hmsMatch) {
+      const a = Number(hmsMatch[1]) || 0;
+      const b = Number(hmsMatch[2]) || 0;
+      const c = hmsMatch[3] !== undefined ? (Number(hmsMatch[3]) || 0) : null;
+      return c !== null ? a * 3600 + b * 60 + c : a * 60 + b;
+    }
+    const num = Number(str.replace(/,/g, ''));
+    if (!isNaN(num)) {
+      if (num > 0 && num < 1) return Math.round(num * 86400);
+      return Math.max(0, Math.round(num));
+    }
+    return 0;
   };
+
+  const isDisposedStatus = (status) => /^disposed\b/i.test(String(status || '').trim());
 
   // Grouped Dialer Calls strictly adhering to supervisory scope
   const activeDialerCalls = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
+    const targetProc = dialerProcessFilter.toLowerCase();
     return base.filter((c) => {
-      if (dialerProcessFilter !== 'all' && String(c.process || 'CenturyJoy').trim() !== dialerProcessFilter) {
-        return false;
+      if (dialerProcessFilter !== 'all') {
+        const proc = String(c.process || 'CenturyJoy').trim().toLowerCase();
+        if (proc !== targetProc) return false;
       }
       if (!dialerSearch) return true;
       const q = dialerSearch.toLowerCase();
@@ -169,22 +189,23 @@ export default function QaDashboard() {
   }, [scopedDialerCalls, dialerCalls, dialerSearch, dialerProcessFilter]);
 
   const standardCalls = useMemo(() => {
-    return activeDialerCalls.filter(c => getDurationSeconds(c.duration) >= 120 && !String(c.status).includes('Disposed'));
+    return activeDialerCalls.filter((c) => !isDisposedStatus(c.status) && getDurationSeconds(c.duration) >= 120);
   }, [activeDialerCalls]);
 
   const shortCalls = useMemo(() => {
-    return activeDialerCalls.filter(c => {
+    return activeDialerCalls.filter((c) => {
+      if (isDisposedStatus(c.status)) return false;
       const s = getDurationSeconds(c.duration);
-      return s < 120 && s > 0 && !String(c.status).includes('Disposed');
+      return s > 0 && s < 120;
     });
   }, [activeDialerCalls]);
 
   const zeroCalls = useMemo(() => {
-    return activeDialerCalls.filter(c => getDurationSeconds(c.duration) === 0 && !String(c.status).includes('Disposed'));
+    return activeDialerCalls.filter((c) => !isDisposedStatus(c.status) && getDurationSeconds(c.duration) === 0);
   }, [activeDialerCalls]);
 
   const disposedCalls = useMemo(() => {
-    return activeDialerCalls.filter(c => String(c.status).includes('Disposed'));
+    return activeDialerCalls.filter((c) => isDisposedStatus(c.status));
   }, [activeDialerCalls]);
 
   let currentDialerDisplay = standardCalls;
@@ -630,7 +651,10 @@ export default function QaDashboard() {
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={dialerProcessFilter}
-                onChange={(e) => setDialerProcessFilter(e.target.value)}
+                onChange={(e) => {
+                  setDialerProcessFilter(e.target.value);
+                  setShowAllDialer(false);
+                }}
                 aria-label="Filter pending calls by process"
                 className="px-3 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
@@ -735,7 +759,7 @@ export default function QaDashboard() {
                               />
                               <button
                                 onClick={() => {
-                                  updateDialerCall(rowKey, { duration: editingDuration[rowKey] || '00:01:00' });
+                                  updateDialerCall(rowKey, { duration: editingDuration[rowKey] || '00:02:00' });
                                 }}
                                 className="px-2 py-1 rounded bg-brand-600 text-white text-[11px] font-bold cursor-pointer"
                               >
