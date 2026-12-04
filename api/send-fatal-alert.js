@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'GET') {
     return sendSanitizedError(res, 405, `Method ${req.method} not allowed.`);
   }
 
@@ -35,6 +35,15 @@ export default async function handler(req, res) {
       403,
       'Security Exception: Access denied. Digital rights anti-tamper signature missing or invalid.'
     );
+  }
+
+  // Lightweight capability check for UI status badge (leaks zero secrets)
+  if (req.method === 'GET') {
+    const hasSmtp = Boolean(
+      (process.env.SMTP_USER || process.env.GMAIL_USER) &&
+      (process.env.SMTP_PASS || process.env.GMAIL_PASS)
+    );
+    return res.status(200).json({ success: true, smtpConfigured: hasSmtp });
   }
 
   // 3. Client IP Multi-Tier Rate Limiting (CWE-770 / CWE-290 Anti-IP-Spoofing)
@@ -65,7 +74,8 @@ export default async function handler(req, res) {
     auditDate,
     callDate,
     duration,
-    pdfBase64
+    pdfBase64,
+    replyTo
   } = sanitizedBody;
 
   // 4. Validate & Normalize Recipients (CWE-20)
@@ -248,10 +258,14 @@ export default async function handler(req, res) {
       });
     }
 
+    const normalizedReplyTo = typeof replyTo === 'string' ? replyTo.trim().toLowerCase() : '';
+    const validReplyTo = EMAIL_REGEX.test(normalizedReplyTo) && normalizedReplyTo.length <= 254 ? normalizedReplyTo : undefined;
+
     const mailOptions = {
       from: fromSender,
       to: validTo,
       cc: validCc.length > 0 ? validCc : undefined,
+      replyTo: validReplyTo,
       subject: `🚨 CRITICAL QA FATAL BREACH ALERT: ${plainRmName} (Audit #${plainAuditId})`,
       html: htmlContent,
       attachments: attachments.length > 0 ? attachments : undefined
@@ -262,6 +276,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       delivered: true,
+      attachmentIncluded: attachments.length > 0,
       message: `Fatal alert successfully transmitted via SMTP to ${validTo.length} recipient(s).`
     });
   } catch (error) {

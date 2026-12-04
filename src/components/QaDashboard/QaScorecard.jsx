@@ -188,6 +188,23 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
   const [modalCc, setModalCc] = useState([]);
   const [newToInput, setNewToInput] = useState("");
   const [newCcInput, setNewCcInput] = useState("");
+  const [smtpConfigured, setSmtpConfigured] = useState(null);
+
+  useEffect(() => {
+    if (!isFatalModalOpen) return;
+    let cancelled = false;
+    secureFetch('/api/send-fatal-alert')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.smtpConfigured === 'boolean') {
+          setSmtpConfigured(data.smtpConfigured);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSmtpConfigured(false);
+      });
+    return () => { cancelled = true; };
+  }, [isFatalModalOpen]);
 
   // Audit Form Header
   const [mobileNumber, setMobileNumber] = useState("");
@@ -598,7 +615,7 @@ ${payload.pointer_missed || 'None recorded'}
 Overall Auditor Observation / Summary:
 ${payload.observation || 'Immediate structured coaching required within 24 hours.'}
 
-[📎 Official QA Scorecard PDF attached to the SMTP email version]
+[📎 Official QA Scorecard PDF (QA_Scorecard_Audit_${payload.id || 'N/A'}.pdf) downloaded — please attach it to this email before sending.]
 
 --------------------------------------------------
 Confidential • Century Joy Quality Assurance Division`;
@@ -636,7 +653,7 @@ ${payload.pointer_missed || 'None recorded'}
 Overall Auditor Observation / Summary:
 ${payload.observation || 'Immediate structured coaching required within 24 hours.'}
 
-[📎 Official QA Scorecard PDF attached to the SMTP email version]
+[📎 Official QA Scorecard PDF (QA_Scorecard_Audit_${payload.id || 'N/A'}.pdf) downloaded — please attach it to this email before sending.]
 
 --------------------------------------------------
 Confidential • Century Joy Quality Assurance Division`;
@@ -644,6 +661,21 @@ Confidential • Century Joy Quality Assurance Division`;
     const toStr = (toList || []).join(',');
     const ccStr = (ccList || []).join(',');
     return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toStr)}&cc=${encodeURIComponent(ccStr)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  // ── Trigger local PDF download for manual fallback attachment ──
+  const triggerPdfDownload = (dataUri, auditId) => {
+    if (!dataUri) return;
+    try {
+      const a = document.createElement('a');
+      a.href = dataUri;
+      a.download = `QA_Scorecard_Audit_${auditId || 'N_A'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch {
+      // Ignore download errors if browser blocks automated download
+    }
   };
 
   // ── PDF Generation via CDN jsPDF (avoids Vite/Rollup bundle conflicts) ──
@@ -654,6 +686,7 @@ Confidential • Century Joy Quality Assurance Division`;
         await new Promise((resolve, reject) => {
           const existing = document.getElementById('jspdf-cdn');
           if (existing) {
+            if (window.jspdf) { resolve(); return; }
             existing.addEventListener('load', resolve, { once: true });
             existing.addEventListener('error', () => { existing.remove(); reject(new Error('jsPDF load failed')); }, { once: true });
             return;
@@ -669,30 +702,44 @@ Confidential • Century Joy Quality Assurance Division`;
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pageW = doc.internal.pageSize.getWidth();
-      const margin = 16;
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 14;
+      const contentW = pageW - margin * 2;
       let y = 18;
 
-      // Red header bar
-      doc.setFillColor(224, 17, 72);
-      doc.rect(0, 0, pageW, 10, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(6.5);
-      doc.setFont('helvetica', 'bold');
-      doc.text('CENTURY PLYBOARDS (INDIA) LIMITED  -  CENTURY JOY EXECUTIVE OPERATIONS SUITE  -  OFFICIAL QA CALL EVALUATION SCORECARD', margin, 6.5);
+      const drawHeaderBar = () => {
+        doc.setFillColor(224, 17, 72);
+        doc.rect(0, 0, pageW, 10, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(6.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text('CENTURY PLYBOARDS (INDIA) LIMITED  -  CENTURY JOY EXECUTIVE OPERATIONS SUITE  -  OFFICIAL QA CALL EVALUATION SCORECARD', margin, 6.5);
+      };
+
+      const ensureSpace = (needed) => {
+        if (y + needed > pageH - 16) {
+          doc.addPage();
+          drawHeaderBar();
+          y = 18;
+        }
+      };
+
+      drawHeaderBar();
 
       // Title
       doc.setTextColor(15, 23, 42);
       doc.setFontSize(14);
-      doc.text('CRITICAL QA FATAL BREACH ALERT', margin, y + 4);
-      y += 12;
+      doc.setFont('helvetica', 'bold');
+      doc.text('CRITICAL QA FATAL BREACH ALERT & SCORECARD', margin, y + 4);
+      y += 11;
 
       // Audit ID badge area
       doc.setFillColor(255, 225, 230);
-      doc.roundedRect(margin, y, 80, 7, 2, 2, 'F');
+      doc.roundedRect(margin, y, 95, 7, 2, 2, 'F');
       doc.setTextColor(159, 18, 57);
       doc.setFontSize(8);
-      doc.text('AUDIT #' + (payload.id || 'N/A') + '   |   ' + (payload.audit_date || 'N/A'), margin + 3, y + 5);
-      y += 12;
+      doc.text('AUDIT #' + (payload.id || 'N/A') + '   |   ' + (payload.audit_date || 'N/A'), margin + 3, y + 4.8);
+      y += 11;
 
       // Details rows
       const rows = [
@@ -701,72 +748,135 @@ Confidential • Century Joy Quality Assurance Division`;
         ['Pod Captain', payload.captain_name || 'N/A'],
         ['Senior Manager', payload.manager_name || 'N/A'],
         ['Quality Auditor', payload.auditor_name || 'N/A'],
-        ['Call Date', payload.call_date || 'N/A'],
-        ['Call Duration', payload.call_duration || 'N/A'],
+        ['Customer Mobile', payload.mobile_number || 'N/A'],
+        ['Call Date & Duration', `${payload.call_date || 'N/A'}  |  ${payload.call_duration || 'N/A'}`],
         ['Overall Quality Score', '0.00% (FATAL BREACH OVERRIDE)'],
       ];
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       rows.forEach(([label, val], i) => {
-        const ry = y + i * 8;
+        ensureSpace(8);
         doc.setFillColor(i % 2 === 0 ? 248 : 255, i % 2 === 0 ? 250 : 255, i % 2 === 0 ? 252 : 255);
-        doc.rect(margin, ry, pageW - margin * 2, 7, 'F');
+        doc.rect(margin, y, contentW, 6.5, 'F');
         doc.setDrawColor(226, 232, 240);
-        doc.rect(margin, ry, pageW - margin * 2, 7, 'S');
+        doc.rect(margin, y, contentW, 6.5, 'S');
         doc.setTextColor(100, 116, 139);
         doc.setFont('helvetica', 'bold');
-        doc.text(label, margin + 2, ry + 5);
+        doc.text(label, margin + 2, y + 4.5);
         doc.setTextColor(15, 23, 42);
         doc.setFont('helvetica', 'normal');
-        doc.text(String(val), margin + 68, ry + 5);
+        doc.text(String(val), margin + 62, y + 4.5);
+        y += 6.5;
       });
-      y += rows.length * 8 + 6;
+      y += 5;
 
       // Breached Parameters
+      ensureSpace(16 + violations.length * 5);
       doc.setFillColor(255, 241, 242);
-      doc.rect(margin, y, pageW - margin * 2, 7, 'F');
+      doc.rect(margin, y, contentW, 6.5, 'F');
       doc.setTextColor(159, 18, 57);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.text('Breached Fatal Parameter(s):', margin + 2, y + 5);
-      y += 10;
+      doc.setFontSize(8.5);
+      doc.text('BREACHED FATAL PARAMETER(S):', margin + 2, y + 4.5);
+      y += 8.5;
       violations.forEach(v => {
+        ensureSpace(6);
         doc.setTextColor(185, 28, 28);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
         doc.text('  - ' + v, margin + 2, y);
-        y += 6;
+        y += 5;
       });
       y += 4;
 
+      // Full Parameter-by-Parameter Scorecard Breakdown
+      ensureSpace(16);
+      doc.setFillColor(15, 23, 42);
+      doc.rect(margin, y, contentW, 7, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text('QA PARAMETER', margin + 2, y + 4.8);
+      doc.text('MAX', margin + 74, y + 4.8);
+      doc.text('AWARDED', margin + 90, y + 4.8);
+      doc.text('AUDITOR REMARKS', margin + 116, y + 4.8);
+      y += 7;
+
+      const feedbackMap = payload.parameter_feedback || {};
+      PARAMETERS.forEach((p, idx) => {
+        const rawVal = payload[p.id];
+        const isNa = rawVal === 'NA' || rawVal === undefined || rawVal === '';
+        const isFatalFail = Boolean(p.fatal && Number(rawVal) === 0 && !isNa);
+        const awardedStr = isNa ? 'N/A' : isFatalFail ? '0 (FATAL)' : `${rawVal}`;
+        const remarkText = String(feedbackMap[p.id] || '-');
+        const remarkLines = doc.splitTextToSize(remarkText, contentW - 118);
+        const paramLabel = p.fatal ? `${p.label} [FATAL]` : p.label;
+        const labelLines = doc.splitTextToSize(paramLabel, 68);
+        const rowLines = Math.max(labelLines.length, remarkLines.length, 1);
+        const rowH = Math.max(6.5, rowLines * 4.2 + 2.5);
+
+        ensureSpace(rowH);
+        if (isFatalFail) {
+          doc.setFillColor(255, 241, 242);
+        } else {
+          doc.setFillColor(idx % 2 === 0 ? 248 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 252 : 255);
+        }
+        doc.rect(margin, y, contentW, rowH, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.rect(margin, y, contentW, rowH, 'S');
+
+        doc.setFontSize(7.5);
+        doc.setFont('helvetica', isFatalFail ? 'bold' : 'normal');
+        doc.setTextColor(isFatalFail ? 185 : 15, isFatalFail ? 28 : 23, isFatalFail ? 28 : 42);
+        doc.text(labelLines, margin + 2, y + 4.3);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(71, 85, 105);
+        doc.text(String(p.max), margin + 74, y + 4.3);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(isFatalFail ? 185 : isNa ? 100 : 15, isFatalFail ? 28 : isNa ? 116 : 23, isFatalFail ? 28 : isNa ? 139 : 42);
+        doc.text(awardedStr, margin + 90, y + 4.3);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(51, 65, 85);
+        doc.text(remarkLines, margin + 116, y + 4.3);
+
+        y += rowH;
+      });
+      y += 6;
+
       // Auto-Populated Missed Pointers
+      const missedLines = doc.splitTextToSize(payload.pointer_missed || 'None recorded', contentW - 4);
+      ensureSpace(12 + missedLines.length * 4.5);
       doc.setFillColor(248, 250, 252);
-      doc.rect(margin, y, pageW - margin * 2, 6, 'F');
+      doc.rect(margin, y, contentW, 6, 'F');
       doc.setTextColor(71, 85, 105);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
-      doc.text('AUTO-POPULATED MISSED POINTERS:', margin + 2, y + 4.5);
+      doc.text('AUTO-POPULATED MISSED POINTERS:', margin + 2, y + 4.3);
       y += 8;
       doc.setTextColor(51, 65, 85);
       doc.setFont('helvetica', 'normal');
-      const missedLines = doc.splitTextToSize(payload.pointer_missed || 'None recorded', pageW - margin * 2 - 4);
       doc.text(missedLines, margin + 2, y);
-      y += missedLines.length * 5 + 6;
+      y += missedLines.length * 4.5 + 5;
 
       // Overall Auditor Observation / Summary
+      const obsLines = doc.splitTextToSize(payload.observation || 'Immediate structured coaching required within 24 hours.', contentW - 4);
+      ensureSpace(14 + obsLines.length * 4.5);
       doc.setFillColor(254, 252, 232);
-      doc.rect(margin, y, pageW - margin * 2, 6, 'F');
+      doc.rect(margin, y, contentW, 6, 'F');
       doc.setTextColor(146, 64, 14);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
-      doc.text('OVERALL AUDITOR OBSERVATION / SUMMARY:', margin + 2, y + 4.5);
+      doc.text('OVERALL AUDITOR OBSERVATION / SUMMARY:', margin + 2, y + 4.3);
       y += 8;
       doc.setTextColor(120, 53, 15);
       doc.setFont('helvetica', 'normal');
-      const obsLines = doc.splitTextToSize(payload.observation || 'Immediate structured coaching required within 24 hours.', pageW - margin * 2 - 4);
       doc.text(obsLines, margin + 2, y);
-      y += obsLines.length * 5 + 10;
+      y += obsLines.length * 4.5 + 8;
 
       // Footer rule
+      ensureSpace(10);
       doc.setDrawColor(226, 232, 240);
       doc.line(margin, y, pageW - margin, y);
       y += 5;
@@ -843,25 +953,28 @@ Confidential • Century Joy Quality Assurance Division`;
           auditDate: pendingPayload.audit_date,
           callDate: pendingPayload.call_date,
           duration: pendingPayload.call_duration,
-          pdfBase64: pdfBase64 || null
+          pdfBase64: pdfBase64 || null,
+          replyTo: currentUser?.email || undefined
         })
       });
 
       const result = await response.json().catch(() => ({}));
 
       if (response.ok && result.delivered) {
-        setMsg(`🚨 Fatal audit logged & Alert email dispatched to ${modalTo.join(', ')}!`);
+        setMsg(`🚨 Fatal audit logged & Alert email with Scorecard PDF dispatched to ${modalTo.join(', ')}!`);
       } else {
-        // SMTP credentials pending or test fallback: trigger direct Gmail Web launcher fallback
+        // SMTP credentials pending or test fallback: download PDF locally + launch Gmail Web composer
+        triggerPdfDownload(pdfBase64, pendingPayload.id);
         const gmailUrl = buildGmailWebUrl(pendingPayload, modalTo, modalCc, fatalViolations);
         window.open(gmailUrl, '_blank');
-        setMsg(`🚨 Fatal audit logged! (Server SMTP pending: launched Gmail composer for ${modalTo.join(', ')})`);
+        setMsg(`🚨 Fatal audit logged! Scorecard PDF downloaded — attach it in the opened Gmail composer for ${modalTo.join(', ')}.`);
       }
     } catch {
-      // Network or API failure fallback: open in Gmail Web
+      // Network or API failure fallback: download PDF locally + open in Gmail Web
+      triggerPdfDownload(pdfBase64, pendingPayload.id);
       const gmailUrl = buildGmailWebUrl(pendingPayload, modalTo, modalCc, fatalViolations);
       window.open(gmailUrl, '_blank');
-      setMsg(`🚨 Fatal audit logged! (Launched pre-filled Gmail composer for ${modalTo.join(', ')})`);
+      setMsg(`🚨 Fatal audit logged! Scorecard PDF downloaded — attach it in the opened Gmail composer for ${modalTo.join(', ')}.`);
     } finally {
       setIsDispatching(false);
       setIsFatalModalOpen(false);
@@ -1872,9 +1985,20 @@ Confidential • Century Joy Quality Assurance Division`;
 
             {/* Email Preview Snippet */}
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-2 text-xs">
-              <div className="text-[11px] font-mono font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Email Dispatch Preview</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-mono font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Email Dispatch Preview</span>
+                </div>
+                {smtpConfigured === true ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-700/70 text-emerald-300 text-[10px] font-bold">
+                    ✓ Auto-SMTP Active: Scorecard PDF will attach automatically
+                  </span>
+                ) : smtpConfigured === false ? (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-700/70 text-amber-300 text-[10px] font-bold">
+                    ⚠ SMTP Pending: Gmail Web opens & Scorecard PDF auto-downloads
+                  </span>
+                ) : null}
               </div>
               <div className="p-2.5 bg-slate-950/80 rounded-xl font-mono text-[11px] text-slate-300 space-y-1">
                 <div><strong className="text-white">Subject:</strong> [CRITICAL FATAL QA BREACH] Call Audit Failure: {pendingPayload.rm_name} ({pendingPayload.team_name})</div>
@@ -1907,34 +2031,34 @@ Confidential • Century Joy Quality Assurance Division`;
                 >
                   Submit Without Email
                 </button>
-                <a
-                  href={buildGmailWebUrl(
-                    pendingPayload,
-                    modalTo,
-                    modalCc,
-                    PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label)
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const violations = PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label);
+                    const pdfUri = await generateScorecardPdfBase64(pendingPayload, violations);
+                    triggerPdfDownload(pdfUri, pendingPayload.id);
+                    window.open(buildGmailWebUrl(pendingPayload, modalTo, modalCc, violations), '_blank', 'noopener,noreferrer');
+                  }}
                   className="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-rose-300 border border-rose-800/60 font-semibold text-xs cursor-pointer transition-all flex items-center gap-1.5"
-                  title="Open pre-filled fatal breach notification in Gmail Web composer"
+                  title="Download Scorecard PDF and open pre-filled fatal breach notification in Gmail Web composer"
                 >
                   <Mail className="w-3.5 h-3.5 text-rose-400" />
                   <span>Launch Gmail Web</span>
-                </a>
-                <a
-                  href={buildFatalMailtoUrl(
-                    pendingPayload,
-                    modalTo,
-                    modalCc,
-                    PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label)
-                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const violations = PARAMETERS.filter(p => p.fatal && pendingPayload[p.id] === 0).map(p => p.label);
+                    const pdfUri = await generateScorecardPdfBase64(pendingPayload, violations);
+                    triggerPdfDownload(pdfUri, pendingPayload.id);
+                    window.location.href = buildFatalMailtoUrl(pendingPayload, modalTo, modalCc, violations);
+                  }}
                   className="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-rose-300 border border-rose-800/60 font-semibold text-xs cursor-pointer transition-all flex items-center gap-1.5"
-                  title="Open pre-filled fatal breach notification directly in your email app (Gmail / Outlook)"
+                  title="Download Scorecard PDF and open pre-filled fatal breach notification directly in your email app"
                 >
                   <Mail className="w-3.5 h-3.5 text-rose-400" />
                   <span>Open in Mail App</span>
-                </a>
+                </button>
                 <button
                   type="button"
                   disabled={isDispatching}
