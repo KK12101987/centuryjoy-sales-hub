@@ -169,6 +169,34 @@ export default function QaDashboard() {
 
   const isDisposedStatus = (status) => /^disposed\b/i.test(String(status || '').trim());
 
+  // Cross-reference all existing QA audits so any call already audited (even before re-upload) is treated as Disposed
+  const auditedCallMatcher = useMemo(() => {
+    const idSet = new Set();
+    const phoneDurSet = new Set();
+    const phoneOnlySet = new Set();
+    (qaAudits || []).forEach((a) => {
+      if (a.dialer_call_id) idSet.add(String(a.dialer_call_id));
+      const ph = String(a.mobile_number || a.phone_no || '').trim();
+      if (ph && !ph.startsWith('N/A')) {
+        const dur = String(a.call_duration || '').trim();
+        if (dur) phoneDurSet.add(`${ph}__${dur}`);
+        else phoneOnlySet.add(ph);
+      }
+    });
+    return { idSet, phoneDurSet, phoneOnlySet };
+  }, [qaAudits]);
+
+  const isCallAuditedOrDisposed = (c) => {
+    if (isDisposedStatus(c.status)) return true;
+    if (c.id && auditedCallMatcher.idSet.has(String(c.id))) return true;
+    const ph = String(c.phone_no || '').trim();
+    if (!ph) return false;
+    const dur = String(c.duration || '').trim();
+    if (dur && auditedCallMatcher.phoneDurSet.has(`${ph}__${dur}`)) return true;
+    if (auditedCallMatcher.phoneOnlySet.has(ph)) return true;
+    return false;
+  };
+
   // Grouped Dialer Calls strictly adhering to supervisory scope
   const activeDialerCalls = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
@@ -190,24 +218,24 @@ export default function QaDashboard() {
   }, [scopedDialerCalls, dialerCalls, dialerSearch, dialerProcessFilter]);
 
   const standardCalls = useMemo(() => {
-    return activeDialerCalls.filter((c) => !isDisposedStatus(c.status) && getDurationSeconds(c.duration) >= 120);
-  }, [activeDialerCalls]);
+    return activeDialerCalls.filter((c) => !isCallAuditedOrDisposed(c) && getDurationSeconds(c.duration) >= 120);
+  }, [activeDialerCalls, auditedCallMatcher]);
 
   const shortCalls = useMemo(() => {
     return activeDialerCalls.filter((c) => {
-      if (isDisposedStatus(c.status)) return false;
+      if (isCallAuditedOrDisposed(c)) return false;
       const s = getDurationSeconds(c.duration);
       return s > 0 && s < 120;
     });
-  }, [activeDialerCalls]);
+  }, [activeDialerCalls, auditedCallMatcher]);
 
   const zeroCalls = useMemo(() => {
-    return activeDialerCalls.filter((c) => !isDisposedStatus(c.status) && getDurationSeconds(c.duration) === 0);
-  }, [activeDialerCalls]);
+    return activeDialerCalls.filter((c) => !isCallAuditedOrDisposed(c) && getDurationSeconds(c.duration) === 0);
+  }, [activeDialerCalls, auditedCallMatcher]);
 
   const disposedCalls = useMemo(() => {
-    return activeDialerCalls.filter((c) => isDisposedStatus(c.status));
-  }, [activeDialerCalls]);
+    return activeDialerCalls.filter((c) => isCallAuditedOrDisposed(c));
+  }, [activeDialerCalls, auditedCallMatcher]);
 
   let currentDialerDisplay = standardCalls;
   if (dialerSubTab === 'short') currentDialerDisplay = shortCalls;

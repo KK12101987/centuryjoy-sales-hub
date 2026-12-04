@@ -911,6 +911,7 @@ Confidential • Century Joy Quality Assurance Division`;
     const payload = {
       id: isHistoricalEdit ? auditTarget.id : Date.now(),
       ...(isHistoricalEdit && auditTarget.audit_id ? { audit_id: auditTarget.audit_id } : {}),
+      ...(!isHistoricalEdit && auditTarget?.id ? { dialer_call_id: auditTarget.id } : {}),
       audit_date: auditDate,
       call_date: callDate,
       call_duration: callDuration,
