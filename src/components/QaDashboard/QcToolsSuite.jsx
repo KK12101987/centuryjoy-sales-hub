@@ -264,6 +264,27 @@ export default function QcToolsSuite({
       if (pts.length === 3) return (pts[0] || 0) * 3600 + (pts[1] || 0) * 60 + (pts[2] || 0);
       return Number(d) || 180;
     };
+    const podPointMap = {};
+    audits.forEach((a) => {
+      const pod = (a.team_name || a.franchise || 'Other').trim();
+      const dur = Math.min(420, Math.max(0, parseDur(a.call_duration || a.duration)));
+      const sc = a.is_fatal ? 0 : Math.min(100, Math.max(0, Number(a.overall_score || 0)));
+      const clampedSc = Math.min(100, Math.max(70, sc));
+      const x = Math.round(40 + (dur / 420) * 287);
+      const y = Math.round(15 + ((100 - clampedSc) / 30) * 203);
+      if (!podPointMap[pod]) podPointMap[pod] = [];
+      podPointMap[pod].push({
+        id: a.id,
+        rm: a.rm_name || 'RM',
+        durSec: dur,
+        durLabel: a.call_duration || a.duration || `${Math.floor(dur / 60)}m ${dur % 60}s`,
+        sc,
+        isFatal: Boolean(a.is_fatal),
+        x,
+        y
+      });
+    });
+
     const scatterDots = audits.map((a) => {
       const dur = Math.min(600, Math.max(10, parseDur(a.call_duration || a.duration)));
       const sc = a.is_fatal ? 0 : Math.min(100, Math.max(0, Number(a.overall_score || 0)));
@@ -331,6 +352,7 @@ export default function QcToolsSuite({
       },
       stratification: {
         pods,
+        pointsByPod: podPointMap,
         observation: pods.length > 0
           ? `${monthLabel} Pod Variance: ${pods[0].name} leads volume with ${pods[0].calls} calls (${pods[0].avg} avg, ${pods[0].fatals} fatal${pods[0].fatals === 1 ? '' : 's'}).`
           : `No pod data available for ${monthLabel}.`
@@ -1486,57 +1508,70 @@ export default function QcToolsSuite({
                       <text key={lbl} x={40 + i * 41} y="235" fontSize="9" textAnchor="middle" fill="currentColor" className="text-slate-700 dark:text-slate-300 font-bold">{lbl}</text>
                     ))}
 
-                    {/* 1. Unity-II Pod: High-Contrast Electric Cyan Diamonds with White Stroke */}
-                    <g className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'Unity-II' ? null : 'Unity-II')}>
-                      {(p.stratification?.pointsUnity ? p.stratification.pointsUnity.split(' ') : []).map((pt, i) => {
-                        const [xStr, yStr] = pt.split(',');
-                        const x = Number(xStr);
-                        const y = Number(yStr);
-                        return (
-                          <polygon 
-                            key={i} 
-                            points={`${x},${y-4.5} ${x+4.5},${y} ${x},${y+4.5} ${x-4.5},${y}`} 
-                            fill="#0ea5e9"
-                            stroke="#ffffff"
-                            strokeWidth="1.2"
-                            className="transition-transform hover:scale-125"
-                          />
-                        );
-                      })}
-                    </g>
-
-                    {/* 2. SoarZone-I Pod: High-Contrast Neon Fuchsia Squares with White Stroke */}
-                    <g className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-I' ? null : 'SoarZone-I')}>
-                      {(p.stratification?.pointsSoar1 || []).map((pt, i) => (
-                        <rect 
-                          key={i} 
-                          x={pt.x} 
-                          y={pt.y} 
-                          width="7" 
-                          height="7" 
-                          fill="#ec4899"
-                          stroke="#ffffff"
-                          strokeWidth="1.2"
-                          className="transition-transform hover:scale-125"
-                        />
-                      ))}
-                    </g>
-
-                    {/* 3. SoarZone-II Pod: High-Contrast Vivid Emerald Circles with White Stroke */}
-                    <g className="cursor-pointer" onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === 'SoarZone-II' ? null : 'SoarZone-II')}>
-                      {(p.stratification?.pointsSoar2 || []).map((pt, i) => (
-                        <circle 
-                          key={i} 
-                          cx={pt.cx} 
-                          cy={pt.cy} 
-                          r="4" 
-                          fill="#22c55e"
-                          stroke="#ffffff"
-                          strokeWidth="1.2"
-                          className="transition-transform hover:scale-125"
-                        />
-                      ))}
-                    </g>
+                    {/* Dynamic Pod Plot Series (matches legend cards order & colors) */}
+                    {(p.stratification?.pods || []).map((pod, idx) => {
+                      const hexColors = ['#38bdf8', '#ec4899', '#10b981', '#f59e0b', '#a855f7', '#6366f1', '#f43f5e'];
+                      const color = hexColors[idx % hexColors.length];
+                      const pts = p.stratification?.pointsByPod?.[pod.name] || [];
+                      const isDimmed = stratFilterTeam && stratFilterTeam !== pod.name;
+                      const shape = idx % 3;
+                      return (
+                        <g
+                          key={pod.name}
+                          className={`cursor-pointer transition-opacity ${isDimmed ? 'opacity-20' : 'opacity-100'}`}
+                          onClick={() => setStratFilterTeam && setStratFilterTeam(stratFilterTeam === pod.name ? null : pod.name)}
+                        >
+                          {pts.map((pt, i) => {
+                            const tip = `${pt.rm} (${pod.name}) • ${pt.durLabel} • ${pt.isFatal ? '0.00% (FATAL)' : `${pt.sc.toFixed(1)}%`}`;
+                            if (shape === 0) {
+                              return (
+                                <polygon
+                                  key={pt.id || i}
+                                  points={`${pt.x},${pt.y - 4.5} ${pt.x + 4.5},${pt.y} ${pt.x},${pt.y + 4.5} ${pt.x - 4.5},${pt.y}`}
+                                  fill={pt.isFatal ? '#ef4444' : color}
+                                  stroke="#ffffff"
+                                  strokeWidth="1.2"
+                                  className="transition-transform hover:scale-125"
+                                >
+                                  <title>{tip}</title>
+                                </polygon>
+                              );
+                            }
+                            if (shape === 1) {
+                              return (
+                                <rect
+                                  key={pt.id || i}
+                                  x={pt.x - 3.5}
+                                  y={pt.y - 3.5}
+                                  width="7"
+                                  height="7"
+                                  fill={pt.isFatal ? '#ef4444' : color}
+                                  stroke="#ffffff"
+                                  strokeWidth="1.2"
+                                  className="transition-transform hover:scale-125"
+                                >
+                                  <title>{tip}</title>
+                                </rect>
+                              );
+                            }
+                            return (
+                              <circle
+                                key={pt.id || i}
+                                cx={pt.x}
+                                cy={pt.y}
+                                r="4"
+                                fill={pt.isFatal ? '#ef4444' : color}
+                                stroke="#ffffff"
+                                strokeWidth="1.2"
+                                className="transition-transform hover:scale-125"
+                              >
+                                <title>{tip}</title>
+                              </circle>
+                            );
+                          })}
+                        </g>
+                      );
+                    })}
                   </svg>
                 </div>
 
