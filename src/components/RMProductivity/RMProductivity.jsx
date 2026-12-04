@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../../context/DataContext';
-import { getAllowedUploadTabs, canViewUploadLog } from '../../utils/auth';
+import { getAllowedUploadTabs, canViewUploadLog, isDeveloperUser } from '../../utils/auth';
 import { verifyWatermarkIntegrity } from '../../utils/integrity';
 import { 
   Search, 
@@ -10,7 +10,11 @@ import {
   Upload, 
   Calendar as CalendarIcon,
   User,
-  Clock
+  Clock,
+  Trash2,
+  ShieldAlert,
+  Check,
+  X
 } from 'lucide-react';
 
 const nf = new Intl.NumberFormat('en-IN');
@@ -180,10 +184,15 @@ export default function RMProductivity() {
     scopeFilter,
     latestUploaders,
     rmDirectory,
-    publicModulesConfig
+    publicModulesConfig,
+    purgeAllTelephony
   } = useData();
 
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
+  const isDev = Boolean(currentUser && isDeveloperUser(currentUser));
+  const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
+  const [purgeNotification, setPurgeNotification] = useState('');
+  const [isPurging, setIsPurging] = useState(false);
 
   // Rule 22 Watermark Integrity Verification
   useEffect(() => {
@@ -662,17 +671,91 @@ export default function RMProductivity() {
           )}
         </div>
 
-        {canUploadTelephony && (
-          <button
-            type="button"
-            onClick={() => openUploadModal('telephony')}
-            className="h-8 px-3 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition-all"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload APR</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {canUploadTelephony && (
+            <button
+              type="button"
+              onClick={() => openUploadModal('telephony')}
+              className="h-8 px-3 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload APR</span>
+            </button>
+          )}
+          {isDev && (telephony || []).length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowPurgeConfirm(true)}
+              className="h-8 px-3 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              title="Developer Only: Permanently purge all RM Telephony records from cloud"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Purge Data (Dev)</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {purgeNotification && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-500" />
+            <span>{purgeNotification}</span>
+          </div>
+          <button type="button" onClick={() => setPurgeNotification('')} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {showPurgeConfirm && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0e1320] border border-rose-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3 text-rose-500">
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
+                <ShieldAlert className="w-6 h-6 text-rose-500" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Purge RM Telephony Data</h3>
+                <p className="text-xs text-rose-500 font-mono">Developer Restricted Action</p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Are you sure you want to permanently purge all <strong>{(telephony || []).length.toLocaleString()}</strong> RM Telephony records across all dates and logins from the cloud database?
+            </p>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isPurging}
+                onClick={() => setShowPurgeConfirm(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPurging}
+                onClick={async () => {
+                  try {
+                    setIsPurging(true);
+                    await purgeAllTelephony();
+                    setShowPurgeConfirm(false);
+                    setPurgeNotification('All RM Telephony records have been permanently purged from cloud.');
+                    setTimeout(() => setPurgeNotification(''), 5000);
+                  } catch (err) {
+                    alert(err?.message || 'Failed to purge telephony data.');
+                  } finally {
+                    setIsPurging(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg cursor-pointer"
+              >
+                {isPurging ? 'Purging...' : 'Confirm Purge'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 1. TOP FILTER CONTROLS BAR */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-sm flex flex-wrap items-end gap-3 sm:gap-4">

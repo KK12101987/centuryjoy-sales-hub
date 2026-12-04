@@ -1012,6 +1012,15 @@ export function DataProvider({ children }) {
     return res;
   };
 
+  const purgeAllTelephony = async () => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'purge_telephony' });
+    setTelephony([]);
+    cacheSnapshotRef.current.telephony = { ...cacheSnapshotRef.current.telephony, telephony: [] };
+    persistCacheSnapshot();
+    return res;
+  };
+
   const restoreDefaultQaAudits = async () => {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'restore_qa_audits' });
@@ -2007,6 +2016,7 @@ export function DataProvider({ children }) {
     userScopedTelephony,
     scopedTelephony,
     addTelephonyRows,
+    purgeAllTelephony,
     qaAudits,
     userScopedQaAudits,
     scopedQaAudits,

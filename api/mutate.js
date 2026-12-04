@@ -404,6 +404,17 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, versions: manifest.versions, qaAudits: nextList });
     }
 
+    if (action === 'purge_telephony') {
+      if (!isAdmin) {
+        return sendSanitizedError(res, 403, 'Only Super Admin / Developer can purge RM Telephony data.');
+      }
+      const { manifest } = await updateDomain('telephony', (cur) => ({
+        ...cur,
+        telephony: []
+      }));
+      return res.status(200).json({ success: true, versions: manifest.versions, telephony: [] });
+    }
+
     if (action === 'import_dialer') {
       if (!(isAdmin || actor.canUploadQA)) {
         return sendSanitizedError(res, 403, 'Permission denied for Dialer CDR ingestion.');

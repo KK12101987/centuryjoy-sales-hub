@@ -92,6 +92,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   // Tab 2: Telephony Ingestion State
   const [telRows, setTelRows] = useState([]);
   const [telMode, setTelMode] = useState('append');
+  const [telHasDateCol, setTelHasDateCol] = useState(true);
+  const [telReportDate, setTelReportDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [missingRMs, setMissingRMs] = useState([]);
   const [rmAssignments, setRmAssignments] = useState({});
 
@@ -294,6 +296,16 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           return;
         }
 
+        const firstRowKeys = Object.keys(rawData[0] || {}).map((k) => k.trim().toUpperCase());
+        const hasDateCol = firstRowKeys.includes('DATE');
+        setTelHasDateCol(hasDateCol);
+        let defaultReportDate = new Date().toISOString().slice(0, 10);
+        const fnameMatch = String(uploadedFile?.name || '').match(/^(\d{2})-(\d{2})-(\d{4})/);
+        if (fnameMatch) {
+          defaultReportDate = `${fnameMatch[3]}-${fnameMatch[2]}-${fnameMatch[1]}`;
+        }
+        setTelReportDate(defaultReportDate);
+
         const missing = [];
         const initialAssignments = {};
         const parsedRows = [];
@@ -437,7 +449,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     );
     const patchedTelRows = telRows.map((row) => {
       const match = assignByKey.get(normalizeAgentKey(row.r));
-      return match ? { ...row, c: match.captain, m: match.manager, a: match.teamName } : row;
+      const datedRow = !telHasDateCol && telReportDate ? { ...row, d: telReportDate } : row;
+      return match ? { ...datedRow, c: match.captain, m: match.manager, a: match.teamName } : datedRow;
     });
 
     // Ingest rows + atomic missing RM mappings + upload ledger in cloud
@@ -1155,11 +1168,32 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                                 <option value="Niladri Bhadra">Mgr. Niladri Bhadra</option>
                                 <option value="Arijit Nath">Mgr. Arijit Nath</option>
                                 <option value="Amit Singal">Mgr. Amit Singal</option>
+                                {Object.keys(hierarchy?.tree || {})
+                                  .filter((m) => !['Surajit Laha', 'Niladri Bhadra', 'Arijit Nath', 'Amit Singal'].includes(m))
+                                  .map((m) => <option key={m} value={m}>Mgr. {m}</option>)}
                               </select>
                             </div>
                           </div>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {/* Report Date Selector when CSV/XLSX has no DATE column */}
+                  {!telHasDateCol && (
+                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div>
+                        <span className="font-bold text-amber-300">Report Date (No DATE column in file):</span>
+                        <p className="text-[11px] text-slate-300">
+                          Choose the date this APR represents so multiple daily APRs don&apos;t overwrite each other.
+                        </p>
+                      </div>
+                      <input
+                        type="date"
+                        value={telReportDate}
+                        onChange={(e) => setTelReportDate(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs font-mono text-white shrink-0"
+                      />
                     </div>
                   )}
 
