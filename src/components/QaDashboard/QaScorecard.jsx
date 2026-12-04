@@ -792,10 +792,10 @@ Confidential • Century Joy Quality Assurance Division`;
     setIsDispatching(true);
 
     try {
-      const dialerTargetId = auditTarget?.id || auditTarget?.phone_no;
       await addQaAudit(pendingPayload, {
-        emailChain: { teamKey, chain: { to: modalTo, cc: modalCc } },
-        fatalEmailLog: {
+        isUpdate: Boolean(auditTarget?.isHistorical),
+        emailChainUpdate: { teamName: teamKey, to: modalTo, cc: modalCc },
+        fatalEmailRecord: {
           auditId: pendingPayload.id,
           rmName: pendingPayload.rm_name,
           teamName: teamKey,
@@ -811,7 +811,9 @@ Confidential • Century Joy Quality Assurance Division`;
           pointerMissed: pendingPayload.pointer_missed,
           observation: pendingPayload.observation
         },
-        dialerUpdate: dialerTargetId ? { id: dialerTargetId, status: 'Disposed - Audited (Fatal)' } : null
+        ...(!auditTarget?.isHistorical && auditTarget?.id ? { dialerId: auditTarget.id } : {}),
+        ...(!auditTarget?.isHistorical && (auditTarget?.phone_no || mobileNumber) ? { dialerPhone: auditTarget?.phone_no || mobileNumber } : {}),
+        ...(!auditTarget?.isHistorical ? { dialerStatus: 'Disposed - Audited (Fatal)' } : {})
       });
     } catch (err) {
       setIsDispatching(false);
@@ -872,13 +874,15 @@ Confidential • Century Joy Quality Assurance Division`;
     if (!pendingPayload || isDispatching) return;
     setIsDispatching(true);
     try {
-      const dialerTargetId = auditTarget?.id || auditTarget?.phone_no;
       await addQaAudit(pendingPayload, {
-        dialerUpdate: dialerTargetId ? { id: dialerTargetId, status: 'Disposed - Audited (Fatal)' } : null
+        isUpdate: Boolean(auditTarget?.isHistorical),
+        ...(!auditTarget?.isHistorical && auditTarget?.id ? { dialerId: auditTarget.id } : {}),
+        ...(!auditTarget?.isHistorical && (auditTarget?.phone_no || mobileNumber) ? { dialerPhone: auditTarget?.phone_no || mobileNumber } : {}),
+        ...(!auditTarget?.isHistorical ? { dialerStatus: 'Disposed - Audited (Fatal)' } : {})
       });
       setIsFatalModalOpen(false);
       setPendingPayload(null);
-      setMsg("✓ Fatal audit recorded (email alert skipped).");
+      setMsg(auditTarget?.isHistorical ? "✓ Fatal audit updated in cloud." : "✓ Fatal audit recorded (email alert skipped).");
       setTimeout(() => setMsg(""), 4000);
     } catch (err) {
       setMsg(err?.message || "Failed to save fatal audit.");
@@ -894,10 +898,6 @@ Confidential • Century Joy Quality Assurance Division`;
       setMsg("Auditor Authorization Required: Only designated QA auditors can submit call evaluations.");
       return;
     }
-    if (auditTarget?.isHistorical) {
-      setMsg("Historical Audit View: Use 'Clear & Reset Form' before submitting a new evaluation.");
-      return;
-    }
     if (!rmName) {
       setMsg("Please select an RM Name.");
       return;
@@ -907,8 +907,10 @@ Confidential • Century Joy Quality Assurance Division`;
       return;
     }
 
+    const isHistoricalEdit = Boolean(auditTarget?.isHistorical && auditTarget?.id);
     const payload = {
-      id: Date.now(),
+      id: isHistoricalEdit ? auditTarget.id : Date.now(),
+      ...(isHistoricalEdit && auditTarget.audit_id ? { audit_id: auditTarget.audit_id } : {}),
       audit_date: auditDate,
       call_date: callDate,
       call_duration: callDuration,
@@ -949,11 +951,13 @@ Confidential • Century Joy Quality Assurance Division`;
     }
 
     try {
-      const dialerTargetId = auditTarget?.id || auditTarget?.phone_no;
       await addQaAudit(payload, {
-        dialerUpdate: dialerTargetId ? { id: dialerTargetId, status: 'Disposed - Audited' } : null
+        isUpdate: isHistoricalEdit,
+        ...(!isHistoricalEdit && auditTarget?.id ? { dialerId: auditTarget.id } : {}),
+        ...(!isHistoricalEdit && (auditTarget?.phone_no || mobileNumber) ? { dialerPhone: auditTarget?.phone_no || mobileNumber } : {}),
+        ...(!isHistoricalEdit ? { dialerStatus: 'Disposed - Audited' } : {})
       });
-      setMsg(`✓ Audit successfully logged! Score: ${percentage}%`);
+      setMsg(isHistoricalEdit ? `✓ Audit #${payload.id} updated in cloud! Score: ${percentage}%` : `✓ Audit successfully logged! Score: ${percentage}%`);
       setTimeout(() => setMsg(""), 4000);
     } catch (err) {
       setMsg(err?.message || "Failed to save audit evaluation.");
@@ -1421,7 +1425,7 @@ Confidential • Century Joy Quality Assurance Division`;
               title={canAudit ? "Submit and save audit evaluation" : "Auditor access required to submit evaluations"}
             >
               <Save className="w-4 h-4" />
-              <span>{canAudit ? "Submit & Save Audit" : "Auditor Only (Locked)"}</span>
+              <span>{canAudit ? (auditTarget?.isHistorical ? "Update & Save Audit" : "Submit & Save Audit") : "Auditor Only (Locked)"}</span>
             </button>
           </div>
 

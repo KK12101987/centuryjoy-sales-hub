@@ -341,13 +341,34 @@ export default async function handler(req, res) {
         ? { ...body.audit, auditor_name: actor.name }
         : body.audit;
 
+      let forbiddenEdit = false;
       const { manifest } = await updateDomain('qaOps', (cur) => {
-        const qaAudits = [auditToSave, ...(cur.qaAudits || [])];
+        const existingList = cur.qaAudits || [];
+        let qaAudits = existingList;
+        if (body.isUpdate && auditToSave.id !== undefined) {
+          const idx = existingList.findIndex((a) => String(a.id) === String(auditToSave.id));
+          if (idx >= 0) {
+            if (actor.role === 'auditor' && actor.qaScope === 'self') {
+              const owner = String(existingList[idx].auditor_name || '').toLowerCase();
+              const uName = String(actor.name || '').toLowerCase();
+              const owns = owner === uName || (uName.includes('sayan') && owner.includes('sayan')) || (uName.includes('arnab') && owner.includes('arnab'));
+              if (!owns) {
+                forbiddenEdit = true;
+                return cur;
+              }
+            }
+            qaAudits = existingList.map((a, i) => (i === idx ? { ...a, ...auditToSave } : a));
+          } else {
+            qaAudits = [auditToSave, ...existingList];
+          }
+        } else {
+          qaAudits = [auditToSave, ...existingList];
+        }
         let dialerCalls = cur.dialerCalls || [];
         if (body.dialerPhone || body.dialerId) {
           dialerCalls = dialerCalls.map((c) => {
-            const matchById = body.dialerId && c.id === body.dialerId;
-            const matchByPhone = !body.dialerId && body.dialerPhone && c.phone_no === body.dialerPhone;
+            const matchById = body.dialerId && String(c.id) === String(body.dialerId);
+            const matchByPhone = !body.dialerId && body.dialerPhone && String(c.phone_no || '').trim() === String(body.dialerPhone).trim();
             return (matchById || matchByPhone) ? { ...c, status: body.dialerStatus || 'Disposed - Audited' } : c;
           });
         }
@@ -368,6 +389,9 @@ export default async function handler(req, res) {
         return { ...cur, qaAudits, dialerCalls, mailChainHistory, teamEmailChains };
       });
 
+      if (forbiddenEdit) {
+        return sendSanitizedError(res, 403, 'You can only edit your own QA audits.');
+      }
       return res.status(200).json({ success: true, versions: manifest.versions });
     }
 

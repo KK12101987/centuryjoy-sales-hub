@@ -926,23 +926,32 @@ export function DataProvider({ children }) {
 
   const addQaAudit = async (newAudit, meta = {}) => {
     verifyWatermarkIntegrity();
+    const effDialerId = meta.dialerId || meta.dialerUpdate?.id;
+    const effDialerPhone = meta.dialerPhone;
+    const effDialerStatus = meta.dialerStatus || meta.dialerUpdate?.status;
+
     const res = await mutateCloud({
       action: 'add_qa_audit',
       audit: newAudit,
-      ...(meta.dialerId ? { dialerId: meta.dialerId } : {}),
-      ...(meta.dialerPhone ? { dialerPhone: meta.dialerPhone, dialerStatus: meta.dialerStatus } : {}),
+      ...(meta.isUpdate ? { isUpdate: true } : {}),
+      ...(effDialerId ? { dialerId: effDialerId, dialerStatus: effDialerStatus } : {}),
+      ...(effDialerPhone ? { dialerPhone: effDialerPhone, dialerStatus: effDialerStatus } : {}),
       ...(meta.fatalEmailRecord ? { fatalEmailRecord: meta.fatalEmailRecord } : {}),
       ...(meta.emailChainUpdate ? { emailChainUpdate: meta.emailChainUpdate } : {}),
     });
 
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
-    const nextAudits = [newAudit, ...(curQaOps.qaAudits || qaAudits || [])];
+    const existingAudits = curQaOps.qaAudits || qaAudits || [];
+    const nextAudits = meta.isUpdate && existingAudits.some((a) => String(a.id) === String(newAudit.id))
+      ? existingAudits.map((a) => (String(a.id) === String(newAudit.id) ? { ...a, ...newAudit } : a))
+      : [newAudit, ...existingAudits];
+
     let nextDialer = curQaOps.dialerCalls || dialerCalls || [];
-    if (meta.dialerId || meta.dialerPhone) {
+    if (effDialerId || effDialerPhone) {
       nextDialer = nextDialer.map((c) => {
-        const matchById = meta.dialerId && c.id === meta.dialerId;
-        const matchByPhone = !meta.dialerId && meta.dialerPhone && c.phone_no === meta.dialerPhone;
-        return (matchById || matchByPhone) ? { ...c, status: meta.dialerStatus || 'Disposed - Audited' } : c;
+        const matchById = effDialerId && String(c.id) === String(effDialerId);
+        const matchByPhone = !effDialerId && effDialerPhone && String(c.phone_no || '').trim() === String(effDialerPhone).trim();
+        return (matchById || matchByPhone) ? { ...c, status: effDialerStatus || 'Disposed - Audited' } : c;
       });
       setDialerCalls(nextDialer);
     }
