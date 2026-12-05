@@ -190,6 +190,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
   const [modalCc, setModalCc] = useState([]);
   const [newToInput, setNewToInput] = useState("");
   const [newCcInput, setNewCcInput] = useState("");
+  const [fatalModalError, setFatalModalError] = useState("");
   const [smtpConfigured, setSmtpConfigured] = useState(null);
 
   useEffect(() => {
@@ -894,8 +895,18 @@ Confidential • Century Joy Quality Assurance Division`;
   };
   const handleConfirmFatalDispatch = async () => {
     if (!pendingPayload || isDispatching) return;
-    if (!modalTo || modalTo.length === 0) {
-      alert('Please add at least one TO recipient before dispatching the Fatal Breach Alert.');
+    setFatalModalError("");
+
+    // Auto-include any email typed into the TO/CC input boxes even if "+ Add" wasn't clicked
+    const pendingTo = newToInput.trim();
+    const effectiveTo = pendingTo && !modalTo.includes(pendingTo) ? [...modalTo, pendingTo] : modalTo;
+    const pendingCc = newCcInput.trim();
+    const effectiveCc = pendingCc && !modalCc.includes(pendingCc) ? [...modalCc, pendingCc] : modalCc;
+    if (pendingTo) { setModalTo(effectiveTo); setNewToInput(""); }
+    if (pendingCc) { setModalCc(effectiveCc); setNewCcInput(""); }
+
+    if (!effectiveTo || effectiveTo.length === 0) {
+      setFatalModalError('Please add at least one TO recipient before dispatching the Fatal Breach Alert.');
       return;
     }
     const teamKey = pendingPayload.team_name || "Unity-II";
@@ -906,7 +917,7 @@ Confidential • Century Joy Quality Assurance Division`;
     try {
       await addQaAudit(pendingPayload, {
         isUpdate: Boolean(auditTarget?.isHistorical),
-        emailChainUpdate: { teamName: teamKey, to: modalTo, cc: modalCc },
+        emailChainUpdate: { teamName: teamKey, to: effectiveTo, cc: effectiveCc },
         fatalEmailRecord: {
           auditId: pendingPayload.id,
           rmName: pendingPayload.rm_name,
@@ -915,8 +926,8 @@ Confidential • Century Joy Quality Assurance Division`;
           managerName: pendingPayload.manager_name,
           auditorName: pendingPayload.auditor_name,
           breachedParams: fatalViolations,
-          to: modalTo,
-          cc: modalCc,
+          to: effectiveTo,
+          cc: effectiveCc,
           auditDate: pendingPayload.audit_date,
           callDate: pendingPayload.call_date,
           duration: pendingPayload.call_duration,
@@ -929,7 +940,9 @@ Confidential • Century Joy Quality Assurance Division`;
       });
     } catch (err) {
       setIsDispatching(false);
-      setMsg(err?.message || 'Failed to save fatal audit to cloud.');
+      const errMsg = err?.message || 'Failed to save fatal audit to cloud.';
+      setFatalModalError(errMsg);
+      setMsg(errMsg);
       return;
     }
 
@@ -941,8 +954,8 @@ Confidential • Century Joy Quality Assurance Division`;
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: modalTo,
-          cc: modalCc,
+          to: effectiveTo,
+          cc: effectiveCc,
           auditId: pendingPayload.id,
           rmName: pendingPayload.rm_name,
           teamName: teamKey,
@@ -2035,6 +2048,13 @@ Confidential • Century Joy Quality Assurance Division`;
                 💡 <span className="font-semibold text-slate-300">Permanent Memory:</span> Any additions or removals to TO/CC will be automatically remembered for all future audits of <strong className="text-white">{pendingPayload.team_name}</strong>.
               </p>
             </div>
+
+            {/* Error Banner Inside Modal */}
+            {fatalModalError && (
+              <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-700 text-xs text-rose-200 font-medium">
+                {fatalModalError}
+              </div>
+            )}
 
             {/* Action Buttons */}
             <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-800">
