@@ -1012,6 +1012,18 @@ export function DataProvider({ children }) {
     return res;
   };
 
+  const deleteQaAudit = async (auditId) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'delete_qa_audit', auditId });
+    const targetId = String(auditId);
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const nextAudits = (curQaOps.qaAudits || qaAudits || []).filter((a) => String(a.id) !== targetId);
+    setQaAudits(nextAudits);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, qaAudits: nextAudits };
+    persistCacheSnapshot();
+    return res;
+  };
+
   const purgeAllQaAudits = async () => {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'purge_qa_audits' });
@@ -2048,6 +2060,7 @@ export function DataProvider({ children }) {
     scopedQaAudits,
     addQaAudit,
     addQaAuditsBulk,
+    deleteQaAudit,
     purgeAllQaAudits,
     restoreDefaultQaAudits,
     dialerCalls,

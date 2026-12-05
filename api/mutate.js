@@ -442,6 +442,32 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, versions: manifest.versions, uploadEntry: logEntry });
     }
 
+    if (action === 'delete_qa_audit') {
+      if (!isAdmin) {
+        return sendSanitizedError(res, 403, 'Only Super Admin / Developer can delete individual QA audits.');
+      }
+      const targetId = body.auditId !== undefined && body.auditId !== null ? String(body.auditId).trim() : '';
+      if (!targetId) {
+        return sendSanitizedError(res, 400, 'auditId is required.');
+      }
+      let found = false;
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const list = cur.qaAudits || [];
+        const nextList = list.filter((a) => {
+          if (String(a.id) === targetId) {
+            found = true;
+            return false;
+          }
+          return true;
+        });
+        return found ? { ...cur, qaAudits: nextList } : cur;
+      });
+      if (!found) {
+        return sendSanitizedError(res, 404, `Audit #${targetId} not found.`);
+      }
+      return res.status(200).json({ success: true, versions: manifest.versions, deletedId: targetId });
+    }
+
     if (action === 'purge_qa_audits' || action === 'restore_qa_audits') {
       if (!isAdmin) {
         return sendSanitizedError(res, 403, 'Only Super Admin / Developer can purge or restore QA audits.');
