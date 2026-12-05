@@ -202,12 +202,13 @@ export default async function handler(req, res) {
   }
 
   if (action === 'complete_password_change') {
-    const { challengeToken, newPassword } = body;
+    const { challengeToken, currentPassword, newPassword } = body;
     const challenge = challengeToken ? verifySessionToken(challengeToken) : null;
     const activeSession = verifySessionCookie(req);
 
+    const isChallengeFlow = Boolean(challenge && challenge.purpose === 'pwd_change');
     const targetEmail =
-      (challenge && challenge.purpose === 'pwd_change' ? challenge.email : null) ||
+      (isChallengeFlow ? challenge.email : null) ||
       (activeSession && activeSession.purpose === 'session' ? activeSession.email : null);
 
     if (!targetEmail) {
@@ -224,11 +225,20 @@ export default async function handler(req, res) {
 
     try {
       let updatedUser = null;
+      let wrongCurrentPassword = false;
       const cred = hashPassword(pwd);
 
       const { data: gov } = await updateDomain('governance', (cur) => {
         const users = (cur.users || []).map((u) => {
           if ((u.email || '').toLowerCase() === targetEmail.toLowerCase()) {
+            // Self-service password change by an active user with a personal password requires verifying currentPassword
+            if (!isChallengeFlow && u.passwordChanged) {
+              const curPwd = typeof currentPassword === 'string' ? currentPassword : '';
+              if (!curPwd || !verifyPasswordHash(curPwd, u.passwordSalt, u.passwordHash)) {
+                wrongCurrentPassword = true;
+                return u;
+              }
+            }
             updatedUser = {
               ...u,
               passwordSalt: cred.salt,
@@ -244,6 +254,9 @@ export default async function handler(req, res) {
         return { ...cur, users };
       });
 
+      if (wrongCurrentPassword) {
+        return sendSanitizedError(res, 401, 'Current password is incorrect.');
+      }
       if (!updatedUser) {
         return sendSanitizedError(res, 404, 'User account not found.');
       }

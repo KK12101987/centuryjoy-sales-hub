@@ -1879,12 +1879,12 @@ export function DataProvider({ children }) {
     return { requiresPasswordChange: false, user: data.user };
   };
 
-  const completePasswordChangeWithServer = async ({ challengeToken, newPassword }) => {
+  const completePasswordChangeWithServer = async ({ challengeToken, currentPassword, newPassword }) => {
     verifyWatermarkIntegrity();
     const res = await secureFetch('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'complete_password_change', challengeToken, newPassword }),
+      body: JSON.stringify({ action: 'complete_password_change', challengeToken, currentPassword, newPassword }),
     });
     const data = await res.json();
     if (!res.ok || data.success === false) {
@@ -1982,10 +1982,10 @@ export function DataProvider({ children }) {
     return true;
   };
 
-  const handleUpdateUserPassword = async (email, newPassword) => {
+  const handleUpdateUserPassword = async (email, newPassword, currentPassword = '') => {
     const isSelf = currentUser && (currentUser.email || '').toLowerCase() === (email || '').toLowerCase();
     if (isSelf) {
-      return await completePasswordChangeWithServer({ newPassword });
+      return await completePasswordChangeWithServer({ currentPassword, newPassword });
     }
     return await updateUser(email, { initialPassword: newPassword });
   };
