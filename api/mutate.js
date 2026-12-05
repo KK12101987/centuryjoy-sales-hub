@@ -450,19 +450,45 @@ export default async function handler(req, res) {
       if (!targetId) {
         return sendSanitizedError(res, 400, 'auditId is required.');
       }
-      let found = false;
+      let deletedAudit = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const list = cur.qaAudits || [];
         const nextList = list.filter((a) => {
           if (String(a.id) === targetId) {
-            found = true;
+            deletedAudit = a;
             return false;
           }
           return true;
         });
-        return found ? { ...cur, qaAudits: nextList } : cur;
+        if (!deletedAudit) return cur;
+
+        const normPhone = (v) => {
+          const d = String(v || '').replace(/\D/g, '');
+          return d.length >= 10 ? d.slice(-10) : d;
+        };
+        const delDialerId = deletedAudit.dialer_call_id ? String(deletedAudit.dialer_call_id) : '';
+        const delPhone = normPhone(deletedAudit.mobile_number);
+
+        // Only restore dialer call to Pending ('ANSWERED') if no other audit in nextList covers it
+        const stillAudited = nextList.some((a) => {
+          if (delDialerId && a.dialer_call_id && String(a.dialer_call_id) === delDialerId) return true;
+          if (delPhone && normPhone(a.mobile_number) === delPhone) return true;
+          return false;
+        });
+
+        let dialerCalls = cur.dialerCalls || [];
+        if (!stillAudited && (delDialerId || delPhone)) {
+          dialerCalls = dialerCalls.map((c) => {
+            const matchId = delDialerId && String(c.id) === delDialerId;
+            const matchPh = !delDialerId && delPhone && normPhone(c.phone_no) === delPhone;
+            const isAuditedDisp = String(c.status || '').toLowerCase().startsWith('disposed - audited');
+            return (matchId || matchPh) && isAuditedDisp ? { ...c, status: 'ANSWERED' } : c;
+          });
+        }
+
+        return { ...cur, qaAudits: nextList, dialerCalls };
       });
-      if (!found) {
+      if (!deletedAudit) {
         return sendSanitizedError(res, 404, `Audit #${targetId} not found.`);
       }
       return res.status(200).json({ success: true, versions: manifest.versions, deletedId: targetId });

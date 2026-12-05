@@ -1017,9 +1017,35 @@ export function DataProvider({ children }) {
     const res = await mutateCloud({ action: 'delete_qa_audit', auditId });
     const targetId = String(auditId);
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
-    const nextAudits = (curQaOps.qaAudits || qaAudits || []).filter((a) => String(a.id) !== targetId);
+    const prevAudits = curQaOps.qaAudits || qaAudits || [];
+    const deletedAudit = prevAudits.find((a) => String(a.id) === targetId);
+    const nextAudits = prevAudits.filter((a) => String(a.id) !== targetId);
+
+    const normPhone = (v) => {
+      const d = String(v || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : d;
+    };
+    const delDialerId = deletedAudit?.dialer_call_id ? String(deletedAudit.dialer_call_id) : '';
+    const delPhone = normPhone(deletedAudit?.mobile_number);
+    const stillAudited = nextAudits.some((a) => {
+      if (delDialerId && a.dialer_call_id && String(a.dialer_call_id) === delDialerId) return true;
+      if (delPhone && normPhone(a.mobile_number) === delPhone) return true;
+      return false;
+    });
+
+    let nextDialer = curQaOps.dialerCalls || dialerCalls || [];
+    if (deletedAudit && !stillAudited && (delDialerId || delPhone)) {
+      nextDialer = nextDialer.map((c) => {
+        const matchId = delDialerId && String(c.id) === delDialerId;
+        const matchPh = !delDialerId && delPhone && normPhone(c.phone_no) === delPhone;
+        const isAuditedDisp = String(c.status || '').toLowerCase().startsWith('disposed - audited');
+        return (matchId || matchPh) && isAuditedDisp ? { ...c, status: 'ANSWERED' } : c;
+      });
+      setDialerCalls(nextDialer);
+    }
+
     setQaAudits(nextAudits);
-    cacheSnapshotRef.current.qaOps = { ...curQaOps, qaAudits: nextAudits };
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, qaAudits: nextAudits, dialerCalls: nextDialer };
     persistCacheSnapshot();
     return res;
   };
