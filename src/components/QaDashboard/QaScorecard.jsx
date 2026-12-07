@@ -211,6 +211,15 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
   // Audit Form Header
   const [mobileNumber, setMobileNumber] = useState("");
+  const [isPrimaryNumber, setIsPrimaryNumber] = useState(true);
+  const [secondaryNumber, setSecondaryNumber] = useState("");
+  const [numberConfirmModal, setNumberConfirmModal] = useState({
+    open: false,
+    dialedPhone: "",
+    choice: null,
+    primaryInput: "",
+    error: ""
+  });
   const [callDuration, setCallDuration] = useState("");
   const [callDate, setCallDate] = useState(new Date().toISOString().split("T")[0]);
   const [auditDate, setAuditDate] = useState(new Date().toISOString().split("T")[0]);
@@ -233,10 +242,30 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
       setParamFeedback({});
       setPointerStates({});
       setExpandedCards({});
+      setIsPrimaryNumber(true);
+      setSecondaryNumber("");
+      setNumberConfirmModal({ open: false, dialedPhone: "", choice: null, primaryInput: "", error: "" });
       return;
     }
 
-    setMobileNumber(auditTarget.phone_no || auditTarget.mobile_number || (auditTarget.isHistorical ? "N/A (Historical Call)" : ""));
+    const incomingPhone = auditTarget.phone_no || auditTarget.mobile_number || (auditTarget.isHistorical ? "N/A (Historical Call)" : "");
+    setMobileNumber(incomingPhone);
+    if (auditTarget.isHistorical) {
+      const histSec = auditTarget.secondary_number || auditTarget.dialed_number || "";
+      setSecondaryNumber(histSec);
+      setIsPrimaryNumber(!histSec);
+      setNumberConfirmModal({ open: false, dialedPhone: "", choice: null, primaryInput: "", error: "" });
+    } else if (auditTarget.phone_no) {
+      setSecondaryNumber("");
+      setIsPrimaryNumber(true);
+      setNumberConfirmModal({
+        open: true,
+        dialedPhone: String(auditTarget.phone_no).trim(),
+        choice: null,
+        primaryInput: "",
+        error: ""
+      });
+    }
     setCallDuration(auditTarget.duration || auditTarget.call_duration || (auditTarget.isHistorical ? "04:30" : ""));
 
     const resolvedRmName = auditTarget.rm_name || auditTarget.agent_id || "";
@@ -602,6 +631,7 @@ Call Date: ${payload.call_date || 'N/A'}
 Call Duration: ${payload.call_duration || 'N/A'}
 
 RELATIONSHIP MANAGER: ${payload.rm_name || 'N/A'}
+CUSTOMER MOBILE (PRIMARY): ${payload.mobile_number || 'N/A'}${payload.secondary_number ? `\nDIALED NUMBER (SECONDARY): ${payload.secondary_number}` : ''}
 POD / TEAM: ${payload.team_name || 'N/A'}
 POD CAPTAIN: ${payload.captain_name || 'N/A'}
 SENIOR MANAGER: ${payload.manager_name || 'N/A'}
@@ -640,6 +670,7 @@ Call Date: ${payload.call_date || 'N/A'}
 Call Duration: ${payload.call_duration || 'N/A'}
 
 RELATIONSHIP MANAGER: ${payload.rm_name || 'N/A'}
+CUSTOMER MOBILE (PRIMARY): ${payload.mobile_number || 'N/A'}${payload.secondary_number ? `\nDIALED NUMBER (SECONDARY): ${payload.secondary_number}` : ''}
 POD / TEAM: ${payload.team_name || 'N/A'}
 POD CAPTAIN: ${payload.captain_name || 'N/A'}
 SENIOR MANAGER: ${payload.manager_name || 'N/A'}
@@ -751,7 +782,8 @@ Confidential • Century Joy Quality Assurance Division`;
         ['Pod Captain', payload.captain_name || 'N/A'],
         ['Senior Manager', payload.manager_name || 'N/A'],
         ['Quality Auditor', payload.auditor_name || 'N/A'],
-        ['Customer Mobile', payload.mobile_number || 'N/A'],
+        ['Customer Mobile (Primary)', `${payload.mobile_number || 'N/A'}${payload.secondary_number ? '  [PRIMARY - QA ADDED]' : '  [PRIMARY]'}`],
+        ...(payload.secondary_number ? [['Dialed Number (Secondary)', `${payload.secondary_number}  [FROM CDR]`]] : []),
         ['Call Date & Duration', `${payload.call_date || 'N/A'}  |  ${payload.call_duration || 'N/A'}`],
         ['Overall Quality Score', '0.00% (FATAL BREACH OVERRIDE)'],
       ];
@@ -1063,6 +1095,7 @@ Confidential • Century Joy Quality Assurance Division`;
       call_date: callDate,
       call_duration: callDuration,
       mobile_number: mobileNumber,
+      ...(secondaryNumber ? { secondary_number: secondaryNumber, dialed_number: secondaryNumber, is_secondary_dialed: true } : { is_secondary_dialed: false }),
       rm_name: rmName,
       franchise: franchise,
       team_name: franchise || selectedRmObj?.team_name || "CenturyJoy",
@@ -1361,13 +1394,41 @@ Confidential • Century Joy Quality Assurance Division`;
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-4 text-xs">
 
           <div>
-            <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>Customer Mobile No.</span>
-              {isTargetLocked && (
-                <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                  <Lock className="w-3 h-3 inline" /> Locked
-                </span>
-              )}
+            <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 flex items-center justify-between gap-1">
+              <span className="flex items-center gap-1.5">
+                <span>{secondaryNumber ? 'Primary Mobile No.' : 'Customer Mobile No.'}</span>
+                {mobileNumber && (
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    secondaryNumber
+                      ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                      : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  }`}>
+                    {secondaryNumber ? 'Primary' : '✓ Primary'}
+                  </span>
+                )}
+              </span>
+              <span className="flex items-center gap-1.5">
+                {auditTarget && !auditTarget.isHistorical && auditTarget.phone_no && (
+                  <button
+                    type="button"
+                    onClick={() => setNumberConfirmModal({
+                      open: true,
+                      dialedPhone: String(auditTarget.phone_no).trim(),
+                      choice: secondaryNumber ? 'no' : 'yes',
+                      primaryInput: secondaryNumber ? mobileNumber : '',
+                      error: ''
+                    })}
+                    className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-bold cursor-pointer"
+                  >
+                    Change
+                  </button>
+                )}
+                {isTargetLocked && (
+                  <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Lock className="w-3 h-3 inline" /> Locked
+                  </span>
+                )}
+              </span>
             </label>
             <input
               type="text"
@@ -1382,6 +1443,11 @@ Confidential • Century Joy Quality Assurance Division`;
                   : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800"
               }`}
             />
+            {secondaryNumber && (
+              <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-semibold">
+                Dialed (Secondary): {secondaryNumber}
+              </div>
+            )}
           </div>
 
           <div>
@@ -2129,6 +2195,110 @@ Confidential • Century Joy Quality Assurance Division`;
       )}
 
       {/* ============================================================= */}
+      {/* 1b. PRIMARY / SECONDARY NUMBER CONFIRMATION POPUP             */}
+      {/* ============================================================= */}
+      {numberConfirmModal.open && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Confirm Customer Number Type</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Verify whether the dialed CDR number is the customer&apos;s Primary Number.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNumberConfirmModal((prev) => ({ ...prev, open: false }))}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                title="Keep dialed number as Primary"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold">Dialed Number (from CDR):</span>
+              <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">{numberConfirmModal.dialedPhone}</span>
+            </div>
+
+            <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Is this dialed number the customer&apos;s <strong>Primary Number</strong>?
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPrimaryNumber(true);
+                  setSecondaryNumber("");
+                  setMobileNumber(numberConfirmModal.dialedPhone);
+                  setNumberConfirmModal({ open: false, dialedPhone: "", choice: null, primaryInput: "", error: "" });
+                }}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                  numberConfirmModal.choice === 'yes'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                }`}
+              >
+                ✓ Yes, Primary Number
+              </button>
+              <button
+                type="button"
+                onClick={() => setNumberConfirmModal((prev) => ({ ...prev, choice: 'no', error: '' }))}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                  numberConfirmModal.choice === 'no'
+                    ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                    : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                No, Secondary Number
+              </button>
+            </div>
+
+            {numberConfirmModal.choice === 'no' && (
+              <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Enter Customer Primary Mobile No. <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={numberConfirmModal.primaryInput}
+                    onChange={(e) => setNumberConfirmModal((prev) => ({ ...prev, primaryInput: e.target.value, error: '' }))}
+                    placeholder="e.g. 9876543210"
+                    autoFocus
+                    className="w-full px-3 py-2 rounded-xl border-2 border-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm font-bold focus:outline-none"
+                  />
+                  {numberConfirmModal.error && (
+                    <p className="text-[11px] text-rose-500 font-semibold mt-1">{numberConfirmModal.error}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const digits = String(numberConfirmModal.primaryInput || '').replace(/\D/g, '');
+                    if (digits.length < 10) {
+                      setNumberConfirmModal((prev) => ({ ...prev, error: 'Please enter a valid 10-digit Primary Mobile Number.' }));
+                      return;
+                    }
+                    const cleanPrimary = digits.length > 10 ? digits.slice(-10) : digits;
+                    setIsPrimaryNumber(false);
+                    setSecondaryNumber(numberConfirmModal.dialedPhone);
+                    setMobileNumber(cleanPrimary);
+                    setNumberConfirmModal({ open: false, dialedPhone: "", choice: null, primaryInput: "", error: "" });
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shadow-sm"
+                >
+                  Confirm &amp; Open Scorecard
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
       {/* 2. PRINTABLE SCORECARD (ONLY VISIBLE DURING window.print())   */}
       {/* ============================================================= */}
       <style>{`
@@ -2208,7 +2378,13 @@ Confidential • Century Joy Quality Assurance Division`;
             <div><span className="font-semibold text-slate-600">Senior Manager:</span> <strong className="text-slate-900">{currentManager || "—"}</strong></div>
           </div>
           <div className="space-y-1">
-            <div><span className="font-semibold text-slate-600">Customer Mobile No:</span> <strong className="text-slate-900 font-mono">{mobileNumber || "—"}</strong></div>
+            <div>
+              <span className="font-semibold text-slate-600">Customer Mobile (Primary):</span>{' '}
+              <strong className="text-slate-900 font-mono">{mobileNumber || "—"}</strong>
+              {secondaryNumber && (
+                <span className="ml-2 text-amber-800 font-mono text-[9px]">(Dialed Secondary: {secondaryNumber})</span>
+              )}
+            </div>
             <div><span className="font-semibold text-slate-600">Call Duration:</span> <strong className="text-slate-900 font-mono">{callDuration || "—"}</strong></div>
             <div><span className="font-semibold text-slate-600">Call Date:</span> <strong className="text-slate-900">{callDate || "—"}</strong> • <span className="font-semibold text-slate-600">Audit Date:</span> <strong className="text-slate-900">{auditDate || "—"}</strong></div>
             <div><span className="font-semibold text-slate-600">Quality Auditor:</span> <strong className="text-slate-900">{auditorName || "—"}</strong></div>

@@ -185,12 +185,14 @@ export default function QaDashboard() {
     const phoneOnlySet = new Set();
     (qaAudits || []).forEach((a) => {
       if (a.dialer_call_id) idSet.add(String(a.dialer_call_id));
-      const ph = String(a.mobile_number || a.phone_no || '').trim();
-      if (ph && !ph.startsWith('N/A')) {
-        const dur = String(a.call_duration || '').trim();
-        if (dur) phoneDurSet.add(`${ph}__${dur}`);
-        else phoneOnlySet.add(ph);
-      }
+      const dur = String(a.call_duration || '').trim();
+      [a.mobile_number, a.phone_no, a.secondary_number, a.dialed_number].forEach((rawPh) => {
+        const ph = String(rawPh || '').trim();
+        if (ph && !ph.startsWith('N/A')) {
+          if (dur) phoneDurSet.add(`${ph}__${dur}`);
+          else phoneOnlySet.add(ph);
+        }
+      });
     });
     return { idSet, phoneDurSet, phoneOnlySet };
   }, [qaAudits]);
