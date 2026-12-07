@@ -200,6 +200,7 @@ export default function QaDashboard() {
   const isCallAuditedOrDisposed = (c) => {
     if (isDisposedStatus(c.status)) return true;
     if (c.id && auditedCallMatcher.idSet.has(String(c.id))) return true;
+    if (Array.isArray(c.groupedIds) && c.groupedIds.some((gid) => auditedCallMatcher.idSet.has(String(gid)))) return true;
     const ph = String(c.phone_no || '').trim();
     if (!ph) return false;
     const dur = String(c.duration || '').trim();
@@ -208,7 +209,9 @@ export default function QaDashboard() {
     return false;
   };
 
-  // Grouped Dialer Calls strictly adhering to supervisory scope (deduplicated by phone+duration+timestamp+agent)
+  // Grouped Dialer Calls strictly adhering to supervisory scope:
+  // 1) Deduplicate exact duplicate CDR rows (phone+duration+timestamp+agent)
+  // 2) Combine multiple calls to the same phone number on the same date, summing durations
   const activeDialerCalls = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
     const dedupMap = new Map();
@@ -222,15 +225,83 @@ export default function QaDashboard() {
       if (!prev) {
         dedupMap.set(k, c);
       } else {
-        // Prefer audited/disposed status if either duplicate was already audited/disposed
         const prevDisp = isDisposedStatus(prev.status);
         const curDisp = isDisposedStatus(c.status);
         if (!prevDisp && curDisp) dedupMap.set(k, c);
       }
     }
     const uniqueBase = Array.from(dedupMap.values());
+
+    const fmtHMS = (totalSecs) => {
+      const h = Math.floor(totalSecs / 3600);
+      const m = Math.floor((totalSecs % 3600) / 60);
+      const s = totalSecs % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+
+    const dayGroups = new Map();
+    for (const c of uniqueBase) {
+      const ph = String(c.phone_no || '').trim();
+      const ts = String(c.call_date || c.upload_time || '').trim();
+      const dayKey = ts.slice(0, 10) || 'unknown';
+      const gk = ph ? `${ph}__${dayKey}` : String(c.id || Math.random());
+      if (!dayGroups.has(gk)) dayGroups.set(gk, []);
+      dayGroups.get(gk).push(c);
+    }
+
+    const groupedCalls = Array.from(dayGroups.values()).map((segs) => {
+      if (segs.length === 1) {
+        const single = segs[0];
+        return {
+          ...single,
+          groupedCount: 1,
+          groupedIds: single.id ? [single.id] : [],
+          segmentDurations: [single.duration || '00:00:00'],
+          recordings: single.recording_file
+            ? [{ url: single.recording_file, duration: single.duration || '00:00:00' }]
+            : []
+        };
+      }
+
+      const sortedSegs = [...segs].sort((a, b) =>
+        String(a.call_date || a.upload_time || '').localeCompare(String(b.call_date || b.upload_time || ''))
+      );
+      const totalSecs = sortedSegs.reduce((acc, s) => acc + getDurationSeconds(s.duration), 0);
+      const primarySeg = sortedSegs.reduce((best, s) =>
+        getDurationSeconds(s.duration) > getDurationSeconds(best.duration) ? s : best
+      , sortedSegs[0]);
+
+      const seenUrls = new Set();
+      const recordings = [];
+      for (const s of sortedSegs) {
+        const url = String(s.recording_file || '').trim();
+        if (url && !seenUrls.has(url)) {
+          seenUrls.add(url);
+          recordings.push({ url, duration: s.duration || '00:00:00' });
+        }
+      }
+
+      const nonZeroDurs = sortedSegs
+        .filter((s) => getDurationSeconds(s.duration) > 0)
+        .map((s) => String(s.duration || '00:00:00').replace(/^00:/, ''));
+
+      const disposedSeg = sortedSegs.find((s) => isDisposedStatus(s.status));
+      const answeredSeg = sortedSegs.find((s) => String(s.status || '').toLowerCase().includes('answered') || String(s.status || '').toLowerCase().includes('completed'));
+
+      return {
+        ...primarySeg,
+        duration: fmtHMS(totalSecs),
+        status: disposedSeg ? disposedSeg.status : (answeredSeg ? answeredSeg.status : primarySeg.status),
+        call_date: sortedSegs[0].call_date || sortedSegs[0].upload_time,
+        groupedCount: sortedSegs.length,
+        groupedIds: sortedSegs.map((s) => s.id).filter(Boolean),
+        segmentDurations: nonZeroDurs,
+        recordings
+      };
+    });
+
     const targetProc = dialerProcessFilter.toLowerCase();
-    return uniqueBase.filter((c) => {
+    return groupedCalls.filter((c) => {
       if (dialerProcessFilter !== 'all') {
         const proc = String(c.process || 'CenturyJoy').trim().toLowerCase();
         if (proc !== targetProc) return false;
@@ -838,21 +909,40 @@ export default function QaDashboard() {
                   (showAllDialer ? sortedDialerDisplay : sortedDialerDisplay.slice(0, 50)).map((call, idx) => {
                     const rowKey = call.id || call.phone_no || idx;
                     return (
-                    <tr key={`${dialerSubTab}-${rowKey}-${idx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-850/40">
+                    <tr key={`${dialerSubTab}-${rowKey}-${idx}`} className={call.groupedCount > 1 ? 'bg-indigo-50/40 dark:bg-indigo-950/15 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/25' : 'hover:bg-slate-50/70 dark:hover:bg-slate-850/40'}>
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
-                        <div>{call.phone_no}</div>
-                        {call.recording_file && (
-                          /^https?:\/\//i.test(String(call.recording_file)) ? (
-                            <audio controls preload="none" src={call.recording_file} className="mt-1 h-6 w-44" />
-                          ) : (
-                            <div className="text-[10px] font-normal text-indigo-400 truncate max-w-[180px]" title={call.recording_file}>
-                              Audio: {call.recording_file}
-                            </div>
-                          )
-                        )}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{call.phone_no}</span>
+                          {call.groupedCount > 1 && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-sans font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                              {call.groupedCount} calls combined
+                            </span>
+                          )}
+                        </div>
+                        {(call.recordings && call.recordings.length > 0 ? call.recordings : (call.recording_file ? [{ url: call.recording_file, duration: call.duration }] : [])).map((rec, rIdx) => (
+                          <div key={rIdx} className="mt-1 flex items-center gap-1.5">
+                            {/^https?:\/\//i.test(String(rec.url)) ? (
+                              <>
+                                <audio controls preload="none" src={rec.url} className="h-6 w-44" />
+                                {call.groupedCount > 1 && (
+                                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">{rec.duration}</span>
+                                )}
+                              </>
+                            ) : (
+                              <div className="text-[10px] font-normal text-indigo-400 truncate max-w-[180px]" title={rec.url}>
+                                Audio: {rec.url}
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </td>
                       <td className="py-2.5 px-3 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        {call.duration}
+                        <div>{call.duration}</div>
+                        {call.groupedCount > 1 && call.segmentDurations && call.segmentDurations.length > 1 && (
+                          <div className="text-[10px] font-normal text-slate-400 mt-0.5">
+                            {call.segmentDurations.join(' + ')}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-slate-800 dark:text-slate-200">{call.agent_id}</div>

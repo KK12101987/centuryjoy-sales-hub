@@ -151,7 +151,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
+        const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
+        const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const firstSheetName = wb.SheetNames[0];
         const ws = wb.Sheets[firstSheetName];
         const data = XLSX.utils.sheet_to_json(ws, { defval: '' });
@@ -286,7 +287,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
+        const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
+        const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
         let headerRowIdx = 0;
@@ -509,7 +511,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
+        const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
+        const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
@@ -653,7 +656,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
-        const wb = XLSX.read(bstr, { type: 'binary', cellDates: false });
+        const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
+        const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
@@ -707,7 +711,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             duration: durStr,
             status: String(row['Status'] || row['status'] || row['Dialer Status'] || 'Completed'),
             call_date: callDateStr,
-            recording_file: String(row['Recording File'] || row['recording_file'] || row['Audio URL'] || ''),
+            recording_file: String(row['Recording Path'] || row['recording_path'] || row['Recording File'] || row['recording_file'] || row['Audio URL'] || '').trim(),
             process: String(row['Process'] || row['process'] || row['Process Name'] || rmMatch?.team_name || 'CenturyJoy'),
             discarded: 0
           };
