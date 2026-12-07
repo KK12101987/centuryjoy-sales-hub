@@ -206,11 +206,29 @@ export default function QaDashboard() {
     return false;
   };
 
-  // Grouped Dialer Calls strictly adhering to supervisory scope
+  // Grouped Dialer Calls strictly adhering to supervisory scope (deduplicated by phone+duration+timestamp+agent)
   const activeDialerCalls = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
+    const dedupMap = new Map();
+    for (const c of base) {
+      const ph = String(c.phone_no || '').trim();
+      const dur = String(c.duration || '').trim();
+      const ts = String(c.call_date || c.upload_time || '').trim();
+      const ag = String(c.agent_id || '').trim().toLowerCase();
+      const k = ph ? `${ph}__${dur}__${ts}__${ag}` : String(c.id || Math.random());
+      const prev = dedupMap.get(k);
+      if (!prev) {
+        dedupMap.set(k, c);
+      } else {
+        // Prefer audited/disposed status if either duplicate was already audited/disposed
+        const prevDisp = isDisposedStatus(prev.status);
+        const curDisp = isDisposedStatus(c.status);
+        if (!prevDisp && curDisp) dedupMap.set(k, c);
+      }
+    }
+    const uniqueBase = Array.from(dedupMap.values());
     const targetProc = dialerProcessFilter.toLowerCase();
-    return base.filter((c) => {
+    return uniqueBase.filter((c) => {
       if (dialerProcessFilter !== 'all') {
         const proc = String(c.process || 'CenturyJoy').trim().toLowerCase();
         if (proc !== targetProc) return false;
@@ -794,7 +812,7 @@ export default function QaDashboard() {
                   <th className="py-2.5 px-3 text-right">Audit Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody key={`${dialerSubTab}-${dialerProcessFilter}-${showAllDialer ? 'all' : '50'}`} className="divide-y divide-slate-100 dark:divide-slate-800">
                 {currentDialerDisplay.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="py-8 text-center text-slate-400 italic">
@@ -802,10 +820,10 @@ export default function QaDashboard() {
                     </td>
                   </tr>
                 ) : (
-                  (showAllDialer ? currentDialerDisplay : currentDialerDisplay.slice(0, 50)).map((call) => {
-                    const rowKey = call.id || call.phone_no;
+                  (showAllDialer ? currentDialerDisplay : currentDialerDisplay.slice(0, 50)).map((call, idx) => {
+                    const rowKey = call.id || call.phone_no || idx;
                     return (
-                    <tr key={rowKey} className="hover:bg-slate-50/70 dark:hover:bg-slate-850/40">
+                    <tr key={`${dialerSubTab}-${rowKey}-${idx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-850/40">
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
                         <div>{call.phone_no}</div>
                         {call.recording_file && (

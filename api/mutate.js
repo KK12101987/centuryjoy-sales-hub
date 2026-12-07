@@ -526,7 +526,22 @@ export default async function handler(req, res) {
 
       let logEntry = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
-        const dialerCalls = mode === 'replace' ? newCalls : [...newCalls, ...(cur.dialerCalls || [])];
+        let dialerCalls;
+        if (mode === 'replace') {
+          dialerCalls = newCalls;
+        } else {
+          const existing = cur.dialerCalls || [];
+          const seen = new Set(
+            existing.map((c) => `${String(c.phone_no || '').trim()}__${String(c.duration || '').trim()}__${String(c.call_date || c.upload_time || '').trim()}__${String(c.agent_id || '').trim().toLowerCase()}`)
+          );
+          const uniqueIncoming = newCalls.filter((c) => {
+            const k = `${String(c.phone_no || '').trim()}__${String(c.duration || '').trim()}__${String(c.call_date || c.upload_time || '').trim()}__${String(c.agent_id || '').trim().toLowerCase()}`;
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          });
+          dialerCalls = [...uniqueIncoming, ...existing];
+        }
         let uploadHistory = cur.uploadHistory || [];
         if (body.uploadMeta) {
           logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'dialer', recordsCount: newCalls.length, mode }, actor);
