@@ -571,6 +571,25 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, versions: manifest.versions });
     }
 
+    if (action === 'restore_discarded_dialer_calls') {
+      if (!canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Authorization required to restore discarded dialer calls.');
+      }
+      const targetMonth = body.month && body.month !== 'all' ? String(body.month) : null;
+      let restoredCount = 0;
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        dialerCalls: (cur.dialerCalls || []).map((c) => {
+          const st = (c.status || '').toLowerCase();
+          if (!st.includes('discarded')) return c;
+          if (targetMonth && !(c.call_date || c.upload_time || '').startsWith(targetMonth)) return c;
+          restoredCount += 1;
+          return { ...c, status: 'Completed' };
+        })
+      }));
+      return res.status(200).json({ success: true, versions: manifest.versions, restoredCount });
+    }
+
     if (action === 'purge_disposed_dialer_calls') {
       if (!canConductAudits(actor)) {
         return sendSanitizedError(res, 403, 'Authorization required to purge disposed dialer calls.');

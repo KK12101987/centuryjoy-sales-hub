@@ -1141,6 +1141,23 @@ export function DataProvider({ children }) {
     return res;
   };
 
+  const restoreDiscardedDialerCalls = async (month = null) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'restore_discarded_dialer_calls', month: month || selectedMonth });
+    const curQaOps = cacheSnapshotRef.current.qaOps || {};
+    const targetMonth = month && month !== 'all' ? month : (selectedMonth && selectedMonth !== 'all' ? selectedMonth : null);
+    const updated = (curQaOps.dialerCalls || dialerCalls || []).map((c) => {
+      const st = (c.status || '').toLowerCase();
+      if (!st.includes('discarded')) return c;
+      if (targetMonth && !(c.call_date || c.upload_time || '').startsWith(targetMonth)) return c;
+      return { ...c, status: 'Completed' };
+    });
+    setDialerCalls(updated);
+    cacheSnapshotRef.current.qaOps = { ...curQaOps, dialerCalls: updated };
+    persistCacheSnapshot();
+    return res;
+  };
+
   const purgeDisposedDialerCalls = async (month = null) => {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'purge_disposed_dialer_calls', month: month || selectedMonth });
@@ -2094,6 +2111,7 @@ export function DataProvider({ children }) {
     addDialerCalls,
     updateDialerCall,
     discardAllPendingDialerCalls,
+    restoreDiscardedDialerCalls,
     purgeDisposedDialerCalls,
     rmDirectory,
     updateRmMapping,
