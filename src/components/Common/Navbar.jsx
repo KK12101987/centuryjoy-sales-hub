@@ -97,30 +97,31 @@ export default function Navbar() {
     };
   }, []);
 
+  const permittedModules = currentUser ? getPermittedModules(currentUser, publicModulesConfig) : [];
+
+  // Auto-redirect if current active module is restricted under the user's supervisory scope
+  useEffect(() => {
+    if (currentUser && permittedModules.length > 0 && !permittedModules.includes(activeModule)) {
+      switchModule(permittedModules[0]);
+    }
+  }, [currentUser, permittedModules, activeModule, switchModule]);
+
   if (!currentUser) return null;
 
   const isDeveloperOrAdmin = currentUser.role === ROLES.ADMIN;
   const isManager = currentUser.role === ROLES.MANAGER;
-  const permittedModules = getPermittedModules(currentUser, publicModulesConfig);
   const allowedUploadTabs = getAllowedUploadTabs(currentUser, publicModulesConfig);
   const canUpload = allowedUploadTabs.length > 0;
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const roleConfig = ROLE_DEFINITIONS[currentUser.role] || ROLE_DEFINITIONS[ROLES.VIEWER];
 
-  // Auto-redirect if current active module is restricted under the user's supervisory scope
-  useEffect(() => {
-    if (permittedModules.length > 0 && !permittedModules.includes(activeModule)) {
-      switchModule(permittedModules[0]);
-    }
-  }, [permittedModules, activeModule, switchModule]);
-
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors shadow-sm print:hidden">
       <div className="w-full px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16 gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between min-h-16 py-1.5 xl:py-0 gap-2">
           
           {/* Brand & Title */}
-          <div className="flex items-center space-x-2.5 shrink-0">
+          <div className="flex items-center space-x-2 shrink-0 min-w-0">
             <CenturyJoyLogo 
               size="hero" 
               onClick={() => permittedModules.includes('consolidated') ? switchModule('consolidated') : switchModule(permittedModules[0])} 
@@ -221,7 +222,7 @@ export default function Navbar() {
           </div>
 
           {/* Module Switcher Tabs */}
-          <nav className="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-900/90 p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 shrink-0">
+          <nav className="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-900/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800/80 min-w-0 overflow-x-auto max-w-full">
             
             {/* 1. Consolidated Executive Dashboard */}
             {permittedModules.includes('consolidated') && (
@@ -574,7 +575,7 @@ export default function Navbar() {
         </div>
 
         {/* Mobile Navigation Bar */}
-        <div className="md:hidden flex items-center justify-around py-2 border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto space-x-1">
+        <div className="md:hidden flex items-center justify-start py-2 border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto space-x-1.5">
           {permittedModules.includes('consolidated') && (
             <button
               onClick={() => switchModule('consolidated')}

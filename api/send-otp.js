@@ -3,6 +3,7 @@
 // Hardened with Strict Rate Limiting, Anti-IP-Spoofing, HTML Escaping & Zero Stack Trace Leakage
 
 import nodemailer from 'nodemailer';
+import { readDomain } from './_store.js';
 import {
   applyCorsHeaders,
   checkRateLimit,
@@ -78,6 +79,19 @@ export default async function handler(req, res) {
       429,
       `A verification code was recently generated for this account. Please wait ${emailRateLimit.retryAfter} seconds.`
     );
+  }
+
+  // Prevent arbitrary external SMTP relay: only dispatch OTPs to active registered users
+  const users = await readDomain('users');
+  const matchedUser = Array.isArray(users)
+    ? users.find((u) => String(u?.email || '').trim().toLowerCase() === normalizedEmail)
+    : null;
+  if (!matchedUser || matchedUser.status === 'suspended') {
+    return res.status(200).json({
+      success: true,
+      delivered: false,
+      message: 'If this email is registered and active, a verification code has been dispatched.'
+    });
   }
 
   // 5. Strict Name Allowlisting & Defensive HTML Entity Encoding (CWE-79 / CWE-80)

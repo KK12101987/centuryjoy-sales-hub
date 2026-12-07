@@ -3,7 +3,6 @@ import { DataProvider, useData } from './context/DataContext';
 import Navbar from './components/Common/Navbar';
 import LoginPage from './components/Common/LoginPage';
 import Watermark from './components/Common/Watermark';
-import UploadCenterModal from './components/Common/UploadCenterModal';
 import DevModuleControlModal from './components/Common/DevModuleControlModal';
 import ChangeDefaultPasswordModal from './components/Common/ChangeDefaultPasswordModal';
 import ErrorBoundary from './components/Common/ErrorBoundary';
@@ -16,6 +15,7 @@ const L2DashboardMain = lazy(() => import('./components/L2Dashboard/L2DashboardM
 const RMProductivity = lazy(() => import('./components/RMProductivity/RMProductivity'));
 const QaDashboard = lazy(() => import('./components/QaDashboard/QaDashboard'));
 const UserManagement = lazy(() => import('./components/UserManagement/UserManagement'));
+const UploadCenterModal = lazy(() => import('./components/Common/UploadCenterModal'));
 
 function ModuleLoadingFallback() {
   return (
@@ -82,11 +82,15 @@ function AppContent() {
           )}
 
           {/* Universal Upload Center Modal */}
-          <UploadCenterModal 
-            isOpen={isUploadModalOpen} 
-            onClose={closeUploadModal} 
-            initialTab={uploadModalTab} 
-          />
+          {isUploadModalOpen && (
+            <Suspense fallback={null}>
+              <UploadCenterModal 
+                isOpen={isUploadModalOpen} 
+                onClose={closeUploadModal} 
+                initialTab={uploadModalTab} 
+              />
+            </Suspense>
+          )}
 
           {/* Developer Mode: Public Module Release Controller Modal */}
           <DevModuleControlModal

@@ -85,13 +85,26 @@ function buildUploadLogEntry(meta, fallbackUser) {
   };
 }
 
+function pickAllowedFields(obj, allowedKeys) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  const out = {};
+  for (const key of allowedKeys) {
+    if (Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== undefined) {
+      out[key] = obj[key];
+    }
+  }
+  return out;
+}
+
 function parseRowsInput(body) {
   if (body.gzRows) {
     const parsed = decompressGzipJson(body.gzRows);
     if (!Array.isArray(parsed)) throw new Error('Compressed payload must resolve to an array.');
-    return parsed;
+    if (parsed.length > 10000) throw new Error('Batch exceeds maximum allowed 10,000 rows.');
+    return sanitizePayload(parsed);
   }
   if (Array.isArray(body.rows)) {
+    if (body.rows.length > 10000) throw new Error('Batch exceeds maximum allowed 10,000 rows.');
     return body.rows;
   }
   throw new Error('Expected rows array or compressed gzRows payload.');
@@ -510,10 +523,7 @@ export default async function handler(req, res) {
       if (!isAdmin) {
         return sendSanitizedError(res, 403, 'Only Super Admin / Developer can purge RM Telephony data.');
       }
-      const { manifest } = await updateDomain('telephony', (cur) => ({
-        ...cur,
-        telephony: []
-      }));
+      const { manifest } = await updateDomain('telephony', () => []);
       return res.status(200).json({ success: true, versions: manifest.versions, telephony: [] });
     }
 
@@ -558,12 +568,13 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 403, 'Authorization required to update dialer calls.');
       }
       const { id, phone, updates } = body;
+      const safeUpdates = pickAllowedFields(updates, ['status', 'audited_by', 'audit_id', 'notes', 'primary_number', 'secondary_number']);
       const { manifest } = await updateDomain('qaOps', (cur) => ({
         ...cur,
         dialerCalls: (cur.dialerCalls || []).map((c) => {
           const matchById = id && c.id === id;
           const matchByPhone = !id && phone && c.phone_no === phone;
-          return (matchById || matchByPhone) ? { ...c, ...updates } : c;
+          return (matchById || matchByPhone) ? { ...c, ...safeUpdates } : c;
         })
       }));
       return res.status(200).json({ success: true, versions: manifest.versions });
@@ -644,12 +655,13 @@ export default async function handler(req, res) {
       }
       const { id, updatedFields } = body;
       if (!id) return sendSanitizedError(res, 400, 'Record ID required.');
+      const safeFields = pickAllowedFields(updatedFields, ['uploaderName', 'uploaderRole', 'fileName', 'systemName', 'mode', 'status', 'recordsCount', 'recordsUnit']);
 
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const list = cur.uploadHistory || [];
         const uploadHistory = action === 'delete_upload_record'
           ? list.filter((r) => r.id !== id)
-          : list.map((r) => (r.id === id ? { ...r, ...updatedFields } : r));
+          : list.map((r) => (r.id === id ? { ...r, ...safeFields } : r));
         return { ...cur, uploadHistory };
       });
       return res.status(200).json({ success: true, versions: manifest.versions });
@@ -685,10 +697,11 @@ export default async function handler(req, res) {
       if (!canConductAudits(actor)) {
         return sendSanitizedError(res, 403, 'Permission denied.');
       }
+      const safeRecord = pickAllowedFields(body.record, ['auditId', 'rmName', 'teamName', 'captainName', 'managerName', 'auditorName', 'to', 'cc', 'breachedParams', 'status', 'subject']);
       const entry = {
         id: Date.now(),
         timestamp: new Date().toISOString(),
-        ...(body.record || {})
+        ...safeRecord
       };
       const { manifest } = await updateDomain('qaOps', (cur) => ({
         ...cur,
@@ -701,10 +714,11 @@ export default async function handler(req, res) {
       if (!['admin', 'manager', 'captain', 'auditor'].includes(actor.role)) {
         return sendSanitizedError(res, 403, 'Permission denied.');
       }
+      const safeRecord = pickAllowedFields(body.record, ['rmName', 'teamName', 'captainName', 'managerName', 'coachName', 'actionTaken', 'notes', 'auditId', 'status']);
       const entry = {
         id: Date.now(),
         loggedAt: new Date().toISOString(),
-        ...(body.record || {})
+        ...safeRecord
       };
       const { manifest } = await updateDomain('qaOps', (cur) => ({
         ...cur,

@@ -299,11 +299,21 @@ export function DataProvider({ children }) {
     });
   }, [currentUser]);
 
+  const syncSeqRef = useRef(0);
+  const syncAbortRef = useRef(null);
+
   // 6. Fetch Incremental Cloud State from /api/state (Zero Polling)
   const syncCloudState = useCallback(async ({ force = false, userOverride = null, cachedVersions = null } = {}) => {
     verifyWatermarkIntegrity();
     const targetUser = userOverride || currentUser;
     if (!targetUser) return null;
+
+    if (syncAbortRef.current) {
+      syncAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    syncAbortRef.current = controller;
+    const requestSeq = ++syncSeqRef.current;
 
     setCloudSyncing(true);
     setCloudError(null);
@@ -316,15 +326,20 @@ export function DataProvider({ children }) {
         vgov: String(force ? 0 : (v.governance || 0)),
         force: force ? '1' : '0',
       });
-      const res = await secureFetch(`/api/state?${params.toString()}`, { method: 'GET' });
+      const res = await secureFetch(`/api/state?${params.toString()}`, {
+        method: 'GET',
+        signal: controller.signal
+      });
+      if (requestSeq !== syncSeqRef.current) return null;
       const payload = await res.json();
+      if (requestSeq !== syncSeqRef.current) return null;
       if (!res.ok || payload.success === false) {
         if (res.status === 401) {
           setDevDeviceAuthorized(false);
-    setPreviewPublicMode(false);
-    setIsDevDevice(false);
-    setPreviewPublicModeState(false);
-    setCurrentUser(null);
+          setPreviewPublicMode(false);
+          setIsDevDevice(false);
+          setPreviewPublicModeState(false);
+          setCurrentUser(null);
           return null;
         }
         throw new Error(payload.error || payload.message || 'Failed to sync cloud dashboard data.');
@@ -336,10 +351,15 @@ export function DataProvider({ children }) {
       applyDomainPayloads(payload.data || {}, payload.versions, payload.user || targetUser);
       return payload;
     } catch (err) {
+      if (err?.name === 'AbortError' || requestSeq !== syncSeqRef.current) {
+        return null;
+      }
       setCloudError(err.message || 'Cloud sync encountered an error.');
       throw err;
     } finally {
-      setCloudSyncing(false);
+      if (requestSeq === syncSeqRef.current) {
+        setCloudSyncing(false);
+      }
     }
   }, [currentUser, applyDomainPayloads]);
 
@@ -1063,7 +1083,7 @@ export function DataProvider({ children }) {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'purge_telephony' });
     setTelephony([]);
-    cacheSnapshotRef.current.telephony = { ...cacheSnapshotRef.current.telephony, telephony: [] };
+    cacheSnapshotRef.current.telephony = [];
     persistCacheSnapshot();
     return res;
   };
@@ -1959,6 +1979,11 @@ export function DataProvider({ children }) {
   };
 
   const logout = async () => {
+    syncSeqRef.current += 1;
+    if (syncAbortRef.current) {
+      syncAbortRef.current.abort();
+      syncAbortRef.current = null;
+    }
     try {
       await secureFetch('/api/auth', {
         method: 'POST',

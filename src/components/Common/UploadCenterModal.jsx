@@ -120,6 +120,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     status: 'VERIFIED'
   });
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   // Reset form when switching tabs
@@ -177,6 +186,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmL2Import = async () => {
+    if (isProcessing) return;
     if (!l2ColumnMapping.ticketNo || !l2ColumnMapping.finalTotalAmount) {
       setStatusMsg({ type: 'error', text: 'Please map both "Ticket Number" and "Total Amount" before proceeding.' });
       return;
@@ -441,6 +451,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmTelephonyImport = async () => {
+    if (isProcessing) return;
     if (!telRows || telRows.length === 0) {
       setStatusMsg({ type: 'error', text: '0 telephony records parsed. Please check the file headers and try again.' });
       return;
@@ -607,6 +618,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmQaImport = async () => {
+    if (isProcessing) return;
     if (!qaRows || qaRows.length === 0) {
       setStatusMsg({ type: 'error', text: '0 QA evaluations parsed. Please check the file or switch to the Dialer Call Recordings Log tab.' });
       return;
@@ -722,6 +734,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const handleConfirmDialerImport = async () => {
+    if (isProcessing) return;
     if (!dialerRows || dialerRows.length === 0) {
       setStatusMsg({ type: 'error', text: '0 dialer call records parsed. Please check the file headers and try again.' });
       return;
@@ -766,7 +779,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-[#0b1120] border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden text-slate-200">
+      <div className="bg-[#0b1120] border border-slate-800 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden text-slate-200">
         
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/80">
@@ -795,7 +808,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         </div>
 
         {/* Tab Navigation Ribbon */}
-        <div className="flex items-center gap-1 px-6 pt-3 pb-2 border-b border-slate-800/80 bg-slate-950/40 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1.5 px-6 pt-3 pb-2 border-b border-slate-800/80 bg-slate-950/40">
           {allowedTabs.includes('l2') && (
             <button
               onClick={() => handleTabSwitch('l2')}
@@ -1057,7 +1070,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </button>
                     <button
                       onClick={handleConfirmL2Import}
-                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-brand-600 hover:bg-brand-500 shadow-md shadow-brand-600/30 flex items-center gap-2 cursor-pointer"
+                      disabled={isProcessing}
+                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-brand-600 hover:bg-brand-500 shadow-md shadow-brand-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Confirm &amp; Ingest L2 Records</span>
@@ -1259,7 +1273,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </button>
                     <button
                       onClick={handleConfirmTelephonyImport}
-                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30 flex items-center gap-2 cursor-pointer"
+                      disabled={isProcessing}
+                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Confirm &amp; Ingest Telephony Data</span>
@@ -1340,7 +1355,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </button>
                     <button
                       onClick={handleConfirmQaImport}
-                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 shadow-md shadow-amber-600/30 flex items-center gap-2 cursor-pointer"
+                      disabled={isProcessing}
+                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 shadow-md shadow-amber-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Confirm &amp; Ingest QA Audits</span>
@@ -1421,7 +1437,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </button>
                     <button
                       onClick={handleConfirmDialerImport}
-                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow-md shadow-purple-600/30 flex items-center gap-2 cursor-pointer"
+                      disabled={isProcessing}
+                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow-md shadow-purple-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Confirm &amp; Load Dialer Calls</span>

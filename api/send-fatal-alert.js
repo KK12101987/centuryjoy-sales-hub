@@ -8,6 +8,7 @@ import {
   checkRateLimit,
   getTrustedClientIp,
   verifyWatermarkIntegrityHeader,
+  verifySessionCookie,
   sanitizePayload,
   sendSanitizedError,
   escapeHtml
@@ -35,6 +36,12 @@ export default async function handler(req, res) {
       403,
       'Security Exception: Access denied. Digital rights anti-tamper signature missing or invalid.'
     );
+  }
+
+  // 2b. Require authenticated session cookie to prevent unauthenticated SMTP relay
+  const session = verifySessionCookie(req);
+  if (!session) {
+    return sendSanitizedError(res, 401, 'Authentication required to access fatal alert dispatch.');
   }
 
   // Lightweight capability check for UI status badge (leaks zero secrets)
@@ -250,6 +257,9 @@ export default async function handler(req, res) {
     const plainRmName = String(rmName || 'N/A').replace(/[\r\n<>]/g, '').slice(0, 100);
     const attachments = [];
     if (pdfBase64 && typeof pdfBase64 === 'string' && pdfBase64.length > 100) {
+      if (pdfBase64.length > 7 * 1024 * 1024) {
+        return sendSanitizedError(res, 413, 'Attached scorecard PDF exceeds the maximum allowed size (5 MB).');
+      }
       const base64Data = pdfBase64.replace(/^data:[^;]+(?:;[^;]+)*;base64,/i, '');
       attachments.push({
         filename: `QA_Scorecard_Audit_${plainAuditId}.pdf`,

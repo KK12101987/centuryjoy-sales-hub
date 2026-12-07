@@ -431,12 +431,15 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
       setLockMessage("");
       return;
     }
-    const parts = callDuration.split(":");
+    const trimmedDur = callDuration.trim();
+    const parts = trimmedDur.split(":");
     let totalSeconds = 0;
     if (parts.length === 2) {
       totalSeconds = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
     } else if (parts.length === 3) {
       totalSeconds = parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseInt(parts[2], 10);
+    } else if (/^\d+$/.test(trimmedDur)) {
+      totalSeconds = parseInt(trimmedDur, 10);
     }
     if (!isNaN(totalSeconds) && totalSeconds < 120) {
       setAuditType("short");
@@ -1008,20 +1011,20 @@ Confidential • Century Joy Quality Assurance Division`;
       const result = await response.json().catch(() => ({}));
 
       if (response.ok && result.delivered) {
-        setMsg(`🚨 Fatal audit logged & Alert email with Scorecard PDF dispatched to ${modalTo.join(', ')}!`);
+        setMsg(`🚨 Fatal audit logged & Alert email with Scorecard PDF dispatched to ${effectiveTo.join(', ')}!`);
       } else {
         // SMTP credentials pending or test fallback: download PDF locally + launch Gmail Web composer
         triggerPdfDownload(pdfBase64, pendingPayload.id);
-        const gmailUrl = buildGmailWebUrl(pendingPayload, modalTo, modalCc, fatalViolations);
+        const gmailUrl = buildGmailWebUrl(pendingPayload, effectiveTo, effectiveCc, fatalViolations);
         window.open(gmailUrl, '_blank');
-        setMsg(`🚨 Fatal audit logged! Scorecard PDF downloaded — attach it in the opened Gmail composer for ${modalTo.join(', ')}.`);
+        setMsg(`🚨 Fatal audit logged! Scorecard PDF downloaded — attach it in the opened Gmail composer for ${effectiveTo.join(', ')}.`);
       }
     } catch {
       // Network or API failure fallback: download PDF locally + open in Gmail Web
       triggerPdfDownload(pdfBase64, pendingPayload.id);
-      const gmailUrl = buildGmailWebUrl(pendingPayload, modalTo, modalCc, fatalViolations);
+      const gmailUrl = buildGmailWebUrl(pendingPayload, effectiveTo, effectiveCc, fatalViolations);
       window.open(gmailUrl, '_blank');
-      setMsg(`🚨 Fatal audit logged! Scorecard PDF downloaded — attach it in the opened Gmail composer for ${modalTo.join(', ')}.`);
+      setMsg(`🚨 Fatal audit logged! Scorecard PDF downloaded — attach it in the opened Gmail composer for ${effectiveTo.join(', ')}.`);
     } finally {
       setIsDispatching(false);
       setIsFatalModalOpen(false);
@@ -2276,19 +2279,19 @@ Confidential • Century Joy Quality Assurance Division`;
                 </div>
                 <button
                   type="button"
+                  disabled={!/^\d{10}$/.test(String(numberConfirmModal.primaryInput || '').replace(/\D/g, '')) || /^(\d)\1{9}$/.test(String(numberConfirmModal.primaryInput || '').replace(/\D/g, ''))}
                   onClick={() => {
                     const digits = String(numberConfirmModal.primaryInput || '').replace(/\D/g, '');
-                    if (digits.length < 10) {
-                      setNumberConfirmModal((prev) => ({ ...prev, error: 'Please enter a valid 10-digit Primary Mobile Number.' }));
+                    if (digits.length !== 10 || /^(\d)\1{9}$/.test(digits)) {
+                      setNumberConfirmModal((prev) => ({ ...prev, error: 'Please enter an exact valid 10-digit Primary Mobile Number.' }));
                       return;
                     }
-                    const cleanPrimary = digits.length > 10 ? digits.slice(-10) : digits;
                     setIsPrimaryNumber(false);
                     setSecondaryNumber(numberConfirmModal.dialedPhone);
-                    setMobileNumber(cleanPrimary);
+                    setMobileNumber(digits);
                     setNumberConfirmModal({ open: false, dialedPhone: "", choice: null, primaryInput: "", error: "" });
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shadow-sm"
+                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Confirm &amp; Open Scorecard
                 </button>

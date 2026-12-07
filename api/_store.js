@@ -517,7 +517,7 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
           return cMatch || nMatch || tMatch;
         });
       }
-      return list;
+      return [];
     },
     qaAudits: (list) => {
       if (!Array.isArray(list)) return [];
@@ -544,7 +544,7 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
           return cMatch || nMatch || tMatch;
         });
       }
-      return list;
+      return role === 'auditor' ? list : [];
     },
     dialerCalls: (list, rmDirectory) => {
       if (!Array.isArray(list)) return [];
@@ -571,7 +571,7 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
         );
         return list.filter((c) => supervised.has((c.agent_id || '').toLowerCase()) || supervised.has((c.rm_name || '').toLowerCase()));
       }
-      return list;
+      return role === 'auditor' ? list : [];
     }
   };
 

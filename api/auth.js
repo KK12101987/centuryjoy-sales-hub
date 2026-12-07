@@ -25,13 +25,15 @@ function findUserByIdentifier(users, rawEmail) {
   const exact = users.find((u) => (u.email || '').toLowerCase() === clean);
   if (exact) return exact;
 
-  // Support legacy shorthand aliases only if unambiguous
-  const hints = ['nabonita', 'arindam', 'sayan', 'arnab', 'tanmoy', 'kushal', 'niladri', 'surajit', 'arijit', 'amit', 'arshi', 'nasima', 'pallabi', 'ranjana', 'shiuli', 'silpa', 'mousumi'];
-  for (const h of hints) {
-    if (clean.includes(h)) {
-      const matched = users.find((u) => (u.email || '').toLowerCase().includes(h) || (u.name || '').toLowerCase().includes(h));
-      if (matched) return matched;
-    }
+  // Support legacy shorthand aliases only on exact, unambiguous single-user match
+  const hints = new Set(['nabonita', 'arindam', 'sayan', 'arnab', 'tanmoy', 'kushal', 'niladri', 'surajit', 'arijit', 'amit', 'arshi', 'nasima', 'pallabi', 'ranjana', 'shiuli', 'silpa', 'mousumi']);
+  if (hints.has(clean)) {
+    const matches = users.filter((u) => {
+      const emailLocal = String(u.email || '').toLowerCase().split('@')[0];
+      const firstName = String(u.name || '').toLowerCase().trim().split(/\s+/)[0];
+      return emailLocal === clean || firstName === clean;
+    });
+    if (matches.length === 1) return matches[0];
   }
   return null;
 }
@@ -140,7 +142,7 @@ export default async function handler(req, res) {
       const user = findUserByIdentifier(gov.users || [], email);
 
       if (!user) {
-        return sendSanitizedError(res, 401, 'No registered account found with this email address.');
+        return sendSanitizedError(res, 401, 'Invalid credentials. Please verify your email and password.');
       }
 
       if (user.status === 'suspended') {
@@ -149,14 +151,7 @@ export default async function handler(req, res) {
 
       const validPassword = verifyPasswordHash(password, user.passwordSalt, user.passwordHash);
       if (!validPassword) {
-        const isMgrOrCap = user.role === 'manager' || user.role === 'captain';
-        return sendSanitizedError(
-          res,
-          401,
-          isMgrOrCap
-            ? 'Invalid password. (Use default 123456 or your updated personal password)'
-            : 'Invalid password. Please verify your credentials.'
-        );
+        return sendSanitizedError(res, 401, 'Invalid credentials. Please verify your email and password.');
       }
 
       const isManagerOrCaptain = user.role === 'manager' || user.role === 'captain';

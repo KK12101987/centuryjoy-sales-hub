@@ -625,13 +625,13 @@ export default function QcToolsSuite({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 mb-2">
               <AlertCircle className="w-3.5 h-3.5" />
-              <span>Historical Audit Data Purged</span>
+              <span>No Audit Records Found</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
               No Audit Records in Active Scope
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-lg">
-              All call audit records have been purged (0 evaluations found in active scope for {isAll ? 'All Months (Consolidated)' : p.monthLabel}). The <strong>7 QC Analytics Suite</strong> and <strong>ACPT Root Cause Engine</strong> dynamically derive their statistical control limits, defect frequencies, and pod stratifications from evaluated calls.
+              0 call audit evaluations found in active scope for {isAll ? 'All Months (Consolidated)' : p.monthLabel}. The <strong>7 QC Analytics Suite</strong> and <strong>ACPT Root Cause Engine</strong> dynamically derive their statistical control limits, defect frequencies, and pod stratifications from evaluated calls.
             </p>
           </div>
 
@@ -757,7 +757,7 @@ export default function QcToolsSuite({
                 <div className="flex-1 space-y-2 w-full">
                   <div className="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 pb-1">
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      4 Calibrated Quality Auditors (Basis of Grabbed Call Quality Data):
+                      {(p.checkSheet?.auditors || []).length} Calibrated Quality Auditors (Basis of Grabbed Call Quality Data):
                     </span>
                     <span className="text-[11px] font-extrabold text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-950/70 px-2.5 py-0.5 rounded-full border border-blue-300 dark:border-blue-800">
                       {p.checkSheet?.totalAuditedCalls || p.auditsCount} Total Call Evaluations in {p.monthLabel}
@@ -780,7 +780,7 @@ export default function QcToolsSuite({
 
                   <div className="text-[10.5px] text-slate-600 dark:text-slate-400 bg-white/70 dark:bg-slate-900/50 p-2 rounded border border-slate-200 dark:border-slate-800 mt-1 flex items-center space-x-1.5">
                     <span>
-                      <strong>Audit Grab Basis:</strong> Daily tallies below reflect defect infractions logged across 41 standardized QA checkpoints evaluated by these 4 calibrated auditors during dual-channel call monitoring.
+                      <strong>Audit Grab Basis:</strong> Daily tallies below reflect defect infractions logged across 41 standardized QA checkpoints evaluated by these {(p.checkSheet?.auditors || []).length} calibrated auditors during dual-channel call monitoring.
                     </span>
                   </div>
                 </div>

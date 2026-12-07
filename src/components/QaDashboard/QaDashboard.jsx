@@ -275,6 +275,13 @@ export default function QaDashboard() {
   if (dialerSubTab === 'zero') currentDialerDisplay = zeroCalls;
   if (dialerSubTab === 'disposed') currentDialerDisplay = disposedCalls;
 
+  const [dialerDurationSort, setDialerDurationSort] = useState('none'); // 'none' | 'asc' | 'desc'
+  const sortedDialerDisplay = useMemo(() => {
+    if (dialerDurationSort === 'none') return currentDialerDisplay;
+    const mult = dialerDurationSort === 'asc' ? 1 : -1;
+    return [...currentDialerDisplay].sort((a, b) => (getDurationSeconds(a.duration) - getDurationSeconds(b.duration)) * mult);
+  }, [currentDialerDisplay, dialerDurationSort]);
+
   // Handle audit action
   const handleAuditCall = (call) => {
     // Resolve RM name and team from directory if agent_id matches dialer_id or rm_name
@@ -807,7 +814,13 @@ export default function QaDashboard() {
               <thead className="sticky top-0 z-10 backdrop-blur-md bg-slate-50/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="py-2.5 px-3">Customer Phone</th>
-                  <th className="py-2.5 px-3">Call Duration</th>
+                  <th
+                    onClick={() => setDialerDurationSort((prev) => prev === 'none' ? 'desc' : prev === 'desc' ? 'asc' : 'none')}
+                    title="Click to sort by Call Duration"
+                    className="py-2.5 px-3 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition-colors"
+                  >
+                    Call Duration {dialerDurationSort === 'desc' ? '↓' : dialerDurationSort === 'asc' ? '↑' : '↕'}
+                  </th>
                   <th className="py-2.5 px-3">Agent &amp; Process</th>
                   <th className="py-2.5 px-3">Call Status</th>
                   <th className="py-2.5 px-3">Call Date / Timestamp</th>
@@ -815,14 +828,14 @@ export default function QaDashboard() {
                 </tr>
               </thead>
               <tbody key={`${dialerSubTab}-${dialerProcessFilter}-${showAllDialer ? 'all' : '50'}`} className="divide-y divide-slate-100 dark:divide-slate-800">
-                {currentDialerDisplay.length === 0 ? (
+                {sortedDialerDisplay.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="py-8 text-center text-slate-400 italic">
                       No calls in {dialerSubTab} queue.
                     </td>
                   </tr>
                 ) : (
-                  (showAllDialer ? currentDialerDisplay : currentDialerDisplay.slice(0, 50)).map((call, idx) => {
+                  (showAllDialer ? sortedDialerDisplay : sortedDialerDisplay.slice(0, 50)).map((call, idx) => {
                     const rowKey = call.id || call.phone_no || idx;
                     return (
                     <tr key={`${dialerSubTab}-${rowKey}-${idx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-850/40">
@@ -1117,7 +1130,7 @@ export default function QaDashboard() {
             </div>
 
             {/* Segmented Pill Selector */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+            <div className="flex flex-wrap items-center gap-1.5 pb-1 md:pb-0">
               {[
                 { id: "all", label: "Overview (All Tools + ACPT)", icon: "📊" },
                 { id: "checksheet", label: "1. Check Sheet", icon: "📋" },
