@@ -14,6 +14,17 @@ export default class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an unhandled error:', error, errorInfo);
+    const msg = String(error?.message || '').toLowerCase();
+    if (
+      (msg.includes('dynamically imported module') || msg.includes('loading chunk')) &&
+      typeof window !== 'undefined'
+    ) {
+      const lastReload = Number(sessionStorage.getItem('cj_chunk_reload') || 0);
+      if (Date.now() - lastReload > 15000) {
+        sessionStorage.setItem('cj_chunk_reload', String(Date.now()));
+        window.location.reload();
+      }
+    }
   }
 
   handleReload = () => {

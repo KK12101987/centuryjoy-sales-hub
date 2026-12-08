@@ -8,14 +8,41 @@ import ChangeDefaultPasswordModal from './components/Common/ChangeDefaultPasswor
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import { getPermittedModules } from './utils/auth';
 
-// Route-Based Code Splitting (React.lazy) for Optimal Bundle Delivery
-const ConsolidatedDashboard = lazy(() => import('./components/ConsolidatedDashboard/ConsolidatedDashboard'));
-const ManagerHub = lazy(() => import('./components/ManagerHub/ManagerHub'));
-const L2DashboardMain = lazy(() => import('./components/L2Dashboard/L2DashboardMain'));
-const RMProductivity = lazy(() => import('./components/RMProductivity/RMProductivity'));
-const QaDashboard = lazy(() => import('./components/QaDashboard/QaDashboard'));
-const UserManagement = lazy(() => import('./components/UserManagement/UserManagement'));
-const UploadCenterModal = lazy(() => import('./components/Common/UploadCenterModal'));
+// Route-Based Code Splitting (React.lazy) with Auto-Recovery on Stale Deployment Chunks
+function lazyWithRetry(importFn) {
+  return lazy(async () => {
+    try {
+      const mod = await importFn();
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('cj_chunk_reload');
+      }
+      return mod;
+    } catch (err) {
+      const msg = String(err?.message || '').toLowerCase();
+      const isChunkError =
+        msg.includes('dynamically imported module') ||
+        msg.includes('loading chunk') ||
+        msg.includes('importing a module script failed');
+      if (isChunkError && typeof window !== 'undefined') {
+        const lastReload = Number(sessionStorage.getItem('cj_chunk_reload') || 0);
+        if (Date.now() - lastReload > 15000) {
+          sessionStorage.setItem('cj_chunk_reload', String(Date.now()));
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      }
+      throw err;
+    }
+  });
+}
+
+const ConsolidatedDashboard = lazyWithRetry(() => import('./components/ConsolidatedDashboard/ConsolidatedDashboard'));
+const ManagerHub = lazyWithRetry(() => import('./components/ManagerHub/ManagerHub'));
+const L2DashboardMain = lazyWithRetry(() => import('./components/L2Dashboard/L2DashboardMain'));
+const RMProductivity = lazyWithRetry(() => import('./components/RMProductivity/RMProductivity'));
+const QaDashboard = lazyWithRetry(() => import('./components/QaDashboard/QaDashboard'));
+const UserManagement = lazyWithRetry(() => import('./components/UserManagement/UserManagement'));
+const UploadCenterModal = lazyWithRetry(() => import('./components/Common/UploadCenterModal'));
 
 function ModuleLoadingFallback() {
   return (
