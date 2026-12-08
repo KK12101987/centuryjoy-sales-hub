@@ -211,17 +211,22 @@ export default function QaDashboard() {
   };
 
   // Grouped Dialer Calls strictly adhering to supervisory scope:
-  // 1) Deduplicate exact duplicate CDR rows (phone+duration+timestamp+agent)
-  // 2) Combine multiple calls to the same phone number on the same date, summing durations
+  // 1) Exclude 00:00:00 calls completely
+  // 2) Deduplicate identical physical calls across appended reports (by recording URL or phone+duration+minute)
+  // 3) Combine multiple distinct non-zero calls to the same phone number on the same date, summing durations
   const activeDialerCalls = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
     const dedupMap = new Map();
     for (const c of base) {
+      if (getDurationSeconds(c.duration) <= 0) continue;
       const ph = String(c.phone_no || '').trim();
       const dur = String(c.duration || '').trim();
       const ts = String(c.call_date || c.upload_time || '').trim();
-      const ag = String(c.agent_id || '').trim().toLowerCase();
-      const k = ph ? `${ph}__${dur}__${ts}__${ag}` : String(c.id || Math.random());
+      const tsMin = ts.slice(0, 16);
+      const recUrl = String(c.recording_file || '').trim().toLowerCase();
+      const k = ph
+        ? (recUrl ? `${ph}__url__${recUrl}` : `${ph}__${dur}__${tsMin}`)
+        : String(c.id || Math.random());
       const prev = dedupMap.get(k);
       if (!prev) {
         dedupMap.set(k, c);
@@ -772,16 +777,6 @@ export default function QaDashboard() {
                 Short Calls ({shortCalls.length})
               </button>
               <button
-                onClick={() => setDialerSubTab('zero')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  dialerSubTab === 'zero'
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                00:00:00 (Verify) ({zeroCalls.length})
-              </button>
-              <button
                 onClick={() => setDialerSubTab('disposed')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   dialerSubTab === 'disposed'
@@ -824,7 +819,7 @@ export default function QaDashboard() {
                 <>
                   <button
                     onClick={async () => {
-                      const pendingCount = standardCalls.length + shortCalls.length + zeroCalls.length;
+                      const pendingCount = standardCalls.length + shortCalls.length;
                       if (window.confirm(`Are you sure you want to move all ${pendingCount} remaining pending calls (including previous days/weeks) to Disposed?`)) {
                         try {
                           await discardAllPendingDialerCalls();
@@ -841,7 +836,7 @@ export default function QaDashboard() {
                   {discardedCallsCount > 0 && (
                     <button
                       onClick={async () => {
-                        if (window.confirm(`Restore all ${discardedCallsCount} discarded calls back to Pending (Standard Calls, Short Calls, and 00:00:00 Verify)?`)) {
+                        if (window.confirm(`Restore all ${discardedCallsCount} discarded calls back to Pending (Standard Calls and Short Calls)?`)) {
                           try {
                             await restoreDiscardedDialerCalls();
                           } catch (err) {

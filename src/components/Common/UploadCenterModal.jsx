@@ -776,8 +776,9 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             discarded: 0
           };
         }).filter((c) => {
-          if (!c.phone_no) return false;
-          const dk = `${c.phone_no}__${c.call_date}__${c.duration}__${c.agent_id}`;
+          if (!c.phone_no || !c.duration || c.duration === '00:00:00') return false;
+          const recKey = c.recording_file ? `${c.phone_no}__url__${c.recording_file.toLowerCase()}` : null;
+          const dk = recKey || `${c.phone_no}__${c.call_date.slice(0, 16)}__${c.duration}`;
           if (seenDialer.has(dk)) return false;
           seenDialer.add(dk);
           return true;
