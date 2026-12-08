@@ -46,3 +46,23 @@
     zoom: 1 !important;
   }
 }
+
+@keyframes cpSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cpProgressFill {
+  0% { width: 12%; }
+  60% { width: 78%; }
+  90% { width: 94%; }
+  100% { width: 12%; }
+}
+
+.cp-spin-slow {
+  animation: cpSpinSlow 3.2s linear infinite;
+}
+
+.cp-progress-fill {
+  animation: cpProgressFill 2.8s ease-in-out infinite;
+}

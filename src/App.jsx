@@ -6,6 +6,7 @@ import Watermark from './components/Common/Watermark';
 import DevModuleControlModal from './components/Common/DevModuleControlModal';
 import ChangeDefaultPasswordModal from './components/Common/ChangeDefaultPasswordModal';
 import ErrorBoundary from './components/Common/ErrorBoundary';
+import CenturyPlyLoader from './components/Common/CenturyPlyLoader';
 import { getPermittedModules } from './utils/auth';
 
 // Route-Based Code Splitting (React.lazy) with Auto-Recovery on Stale Deployment Chunks
@@ -45,14 +46,7 @@ const UserManagement = lazyWithRetry(() => import('./components/UserManagement/U
 const UploadCenterModal = lazyWithRetry(() => import('./components/Common/UploadCenterModal'));
 
 function ModuleLoadingFallback() {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-[420px] space-y-4">
-      <div className="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
-      <div className="text-xs font-bold text-slate-400 font-mono tracking-wider uppercase animate-pulse">
-        Loading Module Operations...
-      </div>
-    </div>
-  );
+  return <CenturyPlyLoader />;
 }
 
 function AppContent() {
