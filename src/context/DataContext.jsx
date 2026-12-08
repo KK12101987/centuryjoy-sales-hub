@@ -1141,18 +1141,23 @@ export function DataProvider({ children }) {
     return res;
   };
 
-  const updateDialerCall = async (phoneOrId, updates) => {
+  const updateDialerCall = async (phoneOrId, updates, groupedIds = null) => {
     verifyWatermarkIntegrity();
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
     const list = curQaOps.dialerCalls || dialerCalls || [];
+    const idSet = Array.isArray(groupedIds) && groupedIds.length > 0 ? new Set(groupedIds.map((x) => String(x))) : null;
     const matched = list.find((c) => c.id === phoneOrId || c.phone_no === phoneOrId);
     const res = await mutateCloud({
       action: 'update_dialer_call',
       id: matched?.id,
+      ids: idSet ? Array.from(idSet) : undefined,
       phone: matched?.phone_no || phoneOrId,
       updates,
     });
-    const updated = list.map((c) => (c.id === phoneOrId || c.phone_no === phoneOrId ? { ...c, ...updates } : c));
+    const updated = list.map((c) => {
+      const hit = idSet ? (c.id && idSet.has(String(c.id))) : (c.id === phoneOrId || c.phone_no === phoneOrId);
+      return hit ? { ...c, ...updates } : c;
+    });
     setDialerCalls(updated);
     cacheSnapshotRef.current.qaOps = { ...curQaOps, dialerCalls: updated };
     persistCacheSnapshot();

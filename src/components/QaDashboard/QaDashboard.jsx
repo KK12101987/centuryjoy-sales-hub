@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
+import { normalizeRecordingUrl, resolveAudioPlaybackUrl } from '../../utils/formatters';
 import { 
   getAuditorScope, 
   ROLES, 
@@ -223,7 +224,7 @@ export default function QaDashboard() {
       const dur = String(c.duration || '').trim();
       const ts = String(c.call_date || c.upload_time || '').trim();
       const tsMin = ts.slice(0, 16);
-      const recUrl = String(c.recording_file || '').trim().toLowerCase();
+      const recUrl = normalizeRecordingUrl(c.recording_file).toLowerCase();
       const k = ph
         ? (recUrl ? `${ph}__url__${recUrl}` : `${ph}__${dur}__${tsMin}`)
         : String(c.id || Math.random());
@@ -264,7 +265,7 @@ export default function QaDashboard() {
           groupedIds: single.id ? [single.id] : [],
           segmentDurations: [single.duration || '00:00:00'],
           recordings: single.recording_file
-            ? [{ url: single.recording_file, duration: single.duration || '00:00:00' }]
+            ? [{ url: normalizeRecordingUrl(single.recording_file), duration: single.duration || '00:00:00' }]
             : []
         };
       }
@@ -280,7 +281,7 @@ export default function QaDashboard() {
       const seenUrls = new Set();
       const recordings = [];
       for (const s of sortedSegs) {
-        const url = String(s.recording_file || '').trim();
+        const url = normalizeRecordingUrl(s.recording_file);
         if (url && !seenUrls.has(url)) {
           seenUrls.add(url);
           recordings.push({ url, duration: s.duration || '00:00:00' });
@@ -919,7 +920,7 @@ export default function QaDashboard() {
                           <div key={rIdx} className="mt-1 flex items-center gap-1.5">
                             {/^https?:\/\//i.test(String(rec.url)) ? (
                               <>
-                                <audio controls preload="none" src={rec.url} className="h-6 w-44" />
+                                <audio controls preload="none" src={resolveAudioPlaybackUrl(rec.url)} className="h-6 w-44" />
                                 {call.groupedCount > 1 && (
                                   <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">{rec.duration}</span>
                                 )}
@@ -984,10 +985,10 @@ export default function QaDashboard() {
                             <span className="text-[11px] text-slate-400 italic">Auditor Only</span>
                           )
                         ) : dialerSubTab === 'disposed' ? (
-                          canAudit && String(call.status || '').toLowerCase().includes('discarded') ? (
+                          canAudit && (String(call.status || '').toLowerCase().includes('discarded') || String(call.status || '').toLowerCase().includes('dealer')) ? (
                             <button
                               type="button"
-                              onClick={() => updateDialerCall(rowKey, { status: 'Completed' })}
+                              onClick={() => updateDialerCall(rowKey, { status: 'Completed', call_type: '' }, call.groupedIds)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold cursor-pointer"
                               title="Restore this call back to Pending Calls"
                             >
@@ -1000,12 +1001,22 @@ export default function QaDashboard() {
                         ) : (
                           <div className="flex items-center justify-end gap-2">
                             {canAudit ? (
-                              <button
-                                onClick={() => handleAuditCall(call)}
-                                className="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-2xs cursor-pointer"
-                              >
-                                Audit Now
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => updateDialerCall(rowKey, { status: 'Disposed - Dealer Call', call_type: 'dealer' }, call.groupedIds)}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold text-[11px] cursor-pointer"
+                                  title="Mark as Dealer Call (non-Architect) and move to Disposed"
+                                >
+                                  Mark Dealer
+                                </button>
+                                <button
+                                  onClick={() => handleAuditCall(call)}
+                                  className="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-2xs cursor-pointer"
+                                >
+                                  Audit Now
+                                </button>
+                              </>
                             ) : (
                               <span 
                                 className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-semibold text-[11px] border border-slate-200 dark:border-slate-700/60 cursor-not-allowed inline-flex items-center gap-1"

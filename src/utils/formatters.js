@@ -33,3 +33,20 @@ export const fmtDuration = (seconds) => {
   }
   return `${p2(mins)}:${p2(secs)}`;
 };
+
+// Rewrite private Deepijatel LAN IP to public HTTPS domain
+export const normalizeRecordingUrl = (rawUrl) => {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  return s.replace(/^https?:\/\/172\.21\.21\.132\//i, 'https://centuryply.deepijatel.in/');
+};
+
+// Route Deepijatel .WAV URLs through authenticated inline audio proxy so browsers play instead of downloading
+export const resolveAudioPlaybackUrl = (rawUrl) => {
+  const normalized = normalizeRecordingUrl(rawUrl);
+  if (!normalized) return '';
+  if (/^https:\/\/centuryply\.deepijatel\.in\/calls\/.+\.wav$/i.test(normalized)) {
+    return `/api/audio-proxy?url=${encodeURIComponent(normalized)}`;
+  }
+  return normalized;
+};

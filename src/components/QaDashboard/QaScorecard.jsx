@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { isAuthorizedAuditor } from '../../utils/auth';
 import { secureFetch } from '../../utils/integrity';
+import { resolveAudioPlaybackUrl } from '../../utils/formatters';
 import { 
   Award, 
   CheckSquare, 
@@ -1265,6 +1266,34 @@ Confidential • Century Joy Quality Assurance Division`;
           </div>
         </div>
 
+        {!auditTarget?.isHistorical && ((auditTarget?.recordings && auditTarget.recordings.length > 0) || auditTarget?.recording_file) && (
+          <div className="mt-4 p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-2">
+              Call Recording Playback
+            </div>
+            <div className="flex flex-col gap-2">
+              {(auditTarget.recordings && auditTarget.recordings.length > 0
+                ? auditTarget.recordings
+                : [{ url: auditTarget.recording_file, duration: auditTarget.call_duration || callDuration }]
+              ).map((rec, idx) => (
+                <div key={idx} className="flex flex-wrap items-center gap-3">
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={resolveAudioPlaybackUrl(rec.url)}
+                    className="h-8 w-full max-w-md"
+                  />
+                  {rec.duration && (
+                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
+                      {rec.duration}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {msg && (
           <div className="mt-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">
             {msg}
@@ -1620,7 +1649,35 @@ Confidential • Century Joy Quality Assurance Division`;
 
           {/* Right: Submit Button & Feedback Toast */}
           <div className="flex items-center space-x-3 self-end lg:self-auto">
-            {msg && (
+            {!auditTarget?.isHistorical && ((auditTarget?.recordings && auditTarget.recordings.length > 0) || auditTarget?.recording_file) && (
+          <div className="mt-4 p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-2">
+              Call Recording Playback
+            </div>
+            <div className="flex flex-col gap-2">
+              {(auditTarget.recordings && auditTarget.recordings.length > 0
+                ? auditTarget.recordings
+                : [{ url: auditTarget.recording_file, duration: auditTarget.call_duration || callDuration }]
+              ).map((rec, idx) => (
+                <div key={idx} className="flex flex-wrap items-center gap-3">
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={resolveAudioPlaybackUrl(rec.url)}
+                    className="h-8 w-full max-w-md"
+                  />
+                  {rec.duration && (
+                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
+                      {rec.duration}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {msg && (
               <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 {msg}
               </span>

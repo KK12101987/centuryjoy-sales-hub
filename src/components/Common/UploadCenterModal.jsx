@@ -26,6 +26,7 @@ import {
   parseDate 
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
+import { normalizeRecordingUrl } from '../../utils/formatters';
 import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog } from '../../utils/auth';
 import rosterSeed from '../../data/rosterSeed.json';
 
@@ -771,7 +772,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             duration: durStr,
             status: String(row['Status'] || row['status'] || row['Dialer Status'] || 'Completed'),
             call_date: callDateStr,
-            recording_file: String(row['Recording Path'] || row['recording_path'] || row['Recording File'] || row['recording_file'] || row['Audio URL'] || '').trim(),
+            recording_file: normalizeRecordingUrl(row['Recording Path'] || row['recording_path'] || row['Recording File'] || row['recording_file'] || row['Audio URL'] || ''),
             process: String(row['Process'] || row['process'] || row['Process Name'] || rmMatch?.team_name || 'CenturyJoy'),
             discarded: 0
           };

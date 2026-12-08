@@ -591,14 +591,16 @@ export default async function handler(req, res) {
       if (!canConductAudits(actor)) {
         return sendSanitizedError(res, 403, 'Authorization required to update dialer calls.');
       }
-      const { id, phone, updates } = body;
-      const safeUpdates = pickAllowedFields(updates, ['status', 'audited_by', 'audit_id', 'notes', 'primary_number', 'secondary_number']);
+      const { id, ids, phone, updates } = body;
+      const idSet = Array.isArray(ids) && ids.length > 0 ? new Set(ids.map((x) => String(x))) : null;
+      const safeUpdates = pickAllowedFields(updates, ['status', 'call_type', 'audited_by', 'audit_id', 'notes', 'primary_number', 'secondary_number']);
       const { manifest } = await updateDomain('qaOps', (cur) => ({
         ...cur,
         dialerCalls: (cur.dialerCalls || []).map((c) => {
-          const matchById = id && c.id === id;
-          const matchByPhone = !id && phone && c.phone_no === phone;
-          return (matchById || matchByPhone) ? { ...c, ...safeUpdates } : c;
+          const matchByIds = idSet && c.id && idSet.has(String(c.id));
+          const matchById = !idSet && id && c.id === id;
+          const matchByPhone = !idSet && !id && phone && c.phone_no === phone;
+          return (matchByIds || matchById || matchByPhone) ? { ...c, ...safeUpdates } : c;
         })
       }));
       return res.status(200).json({ success: true, versions: manifest.versions });
