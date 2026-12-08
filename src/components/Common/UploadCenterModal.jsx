@@ -514,13 +514,38 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
         const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
-        const rawData = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        let headerRowIdx = 0;
+        for (let i = 0; i < Math.min(10, aoa.length); i++) {
+          const cells = (aoa[i] || []).map((c) => String(c || '').trim().toLowerCase());
+          if (cells.some((c) => c === 'name' || c === 'rm name' || c === 'agent name') &&
+              cells.some((c) => c === 'audit date' || c === 'call date' || c === 'mobile number' || c === 'total score' || c === '%age')) {
+            headerRowIdx = i;
+            break;
+          }
+        }
+        const headers = (aoa[headerRowIdx] || []).map((h) => String(h || '').trim());
+        const rawData = aoa.slice(headerRowIdx + 1).map((cells) => {
+          const obj = {};
+          headers.forEach((h, colIdx) => {
+            if (h) obj[h] = cells[colIdx] !== undefined ? cells[colIdx] : '';
+          });
+          return obj;
+        });
 
         if (!rawData || rawData.length === 0) {
           setStatusMsg({ type: 'error', text: 'QA sheet is empty.' });
           setIsProcessing(false);
           return;
         }
+
+        const safeNum = (v) => {
+          if (v === undefined || v === null) return 0;
+          const s = String(v).trim();
+          if (!s || /^n\/?a$/i.test(s) || s === '-') return 0;
+          const n = Number(s.replace('%', ''));
+          return isNaN(n) ? 0 : n;
+        };
 
         const parsedAudits = rawData
           .filter((row) => {
@@ -531,8 +556,24 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           const rm = String(row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || 'Agent').trim();
           const matchedRM = (rmDirectory || []).find((r) => (r.rm_name || '').toLowerCase() === rm.toLowerCase());
 
-          const rawScoreVal = row['Total Score'] ?? row['Score'] ?? row['Overall Score'] ?? row['Percentage'] ?? row['%age'] ?? row['Marks'] ?? row['Quality Score'] ?? row['Call Score'] ?? row['% Score'] ?? 80;
-          let parsedScore = typeof rawScoreVal === 'string' ? parseFloat(rawScoreVal.replace('%', '').trim()) : Number(rawScoreVal);
+          const pctRaw = row['%age'] ?? row['Percentage'] ?? row['% Score'] ?? row['Overall Score'] ?? row['Quality Score'] ?? row['Call Score'];
+          let parsedScore;
+          if (pctRaw !== undefined && pctRaw !== null && String(pctRaw).trim() !== '') {
+            const pctStr = String(pctRaw).trim();
+            const hasPctSign = pctStr.includes('%');
+            let n = parseFloat(pctStr.replace('%', '').trim());
+            if (!isNaN(n)) {
+              if (!hasPctSign && n > 0 && n <= 1) n = n * 100;
+              parsedScore = n;
+            }
+          }
+          if (parsedScore === undefined && row['Total Score'] !== undefined && row['Total'] !== undefined && safeNum(row['Total']) > 0) {
+            parsedScore = (safeNum(row['Total Score']) / safeNum(row['Total'])) * 100;
+          }
+          if (parsedScore === undefined) {
+            const fallbackRaw = row['Total Score'] ?? row['Score'] ?? row['Marks'] ?? 80;
+            parsedScore = typeof fallbackRaw === 'string' ? parseFloat(fallbackRaw.replace('%', '').trim()) : Number(fallbackRaw);
+          }
           if (isNaN(parsedScore)) parsedScore = 80;
           parsedScore = Math.min(100, Math.max(0, parsedScore));
 
@@ -541,7 +582,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           const rawDuration = formatDurationHMS(row['Call Duration'] || row['Duration'] || row['Talk Time'] || row['Length'] || '00:03:00');
 
           const remarks = row['Audit Observation'] || row['Remarks'] || row['Feedback'] || row['Comments'] || row['QA Feedback'] || row['Observation'] || row['Coaching Notes'] || 'Historical call audit evaluation.';
-          const missedPointers = row['Missed Pointers'] || row['Pointer Missed'] || row['pointer_missed'] || '';
+          const missedPointers = row['Missed Pointers'] || row['Pointer Missed'] || row['Improvement Areas'] || row['pointer_missed'] || '';
 
           const fatalField = String(row['Fatal'] || row['Fatal Flaw'] || row['Fatal Breach'] || row['fatal_breach'] || row['Is Fatal'] || row['Zero Override'] || row['Status'] || '').toLowerCase();
           const isFatal = fatalField.includes('fatal') || fatalField.includes('yes') || fatalField.includes('fail') || parsedScore === 0;
@@ -554,19 +595,32 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           );
           const scaleFactor = finalScore / 100;
 
-          const teamName = row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata';
+          const rawTeam = String(row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata').trim();
+          const teamName = /^unity\s*i$/i.test(rawTeam) ? 'Unity-I' : /^unity\s*ii$/i.test(rawTeam) ? 'Unity-II' : rawTeam;
           const canonicalParams = {
-            introduction: hasSubSections ? Number(row['Introduction'] ?? 0) : Math.round(5 * scaleFactor * 10) / 10,
-            project_registration: hasSubSections ? Number(row['Project Registration'] ?? 0) : Math.round(15 * scaleFactor * 10) / 10,
-            pricing_requirement: hasSubSections ? Number(row['Product & Pricing requirement'] ?? 0) : Math.round(10 * scaleFactor * 10) / 10,
-            product_feedback: hasSubSections ? Number(row['Product FeedBack'] ?? 0) : Math.round(3 * scaleFactor * 10) / 10,
-            cross_upsell: hasSubSections ? Number(row['Cross & Upsell of product'] ?? 0) : Math.round(20 * scaleFactor * 10) / 10,
-            marketing_benefit: hasSubSections ? Number(row['Marketing Benefit'] ?? 0) : Math.round(20 * scaleFactor * 10) / 10,
-            call_closure: hasSubSections ? Number(row['Call Closure'] ?? 0) : Math.round(2 * scaleFactor * 10) / 10,
-            softskill: hasSubSections ? Number(row['Softskill'] ?? 0) : Math.round(5 * scaleFactor * 10) / 10,
-            redemption: hasSubSections ? Number(row['Redemption'] ?? 0) : (isFatal ? 0 : 5),
-            gtm_adherence: hasSubSections ? Number(row['GTM Adherence'] ?? 0) : (isFatal ? 0 : 5),
-            crm_update: hasSubSections ? Number(row['CRM Update'] ?? 0) : (isFatal ? 0 : 10),
+            introduction: hasSubSections ? safeNum(row['Introduction']) : Math.round(5 * scaleFactor * 10) / 10,
+            project_registration: hasSubSections ? safeNum(row['Project Registration']) : Math.round(15 * scaleFactor * 10) / 10,
+            pricing_requirement: hasSubSections
+              ? (row['Product & Pricing requirement'] !== undefined
+                  ? safeNum(row['Product & Pricing requirement'])
+                  : safeNum(row['Product Pitching-AID Requirement Understanding']) + safeNum(row['Product Knowledge & Expertise']))
+              : Math.round(10 * scaleFactor * 10) / 10,
+            product_feedback: hasSubSections
+              ? (row['Product FeedBack'] !== undefined
+                  ? safeNum(row['Product FeedBack'])
+                  : safeNum(row['Product Fitment & Recommendation']))
+              : Math.round(3 * scaleFactor * 10) / 10,
+            cross_upsell: hasSubSections
+              ? (row['Cross & Upsell of product'] !== undefined
+                  ? safeNum(row['Cross & Upsell of product'])
+                  : safeNum(row['Manufacturing Excellence']) + safeNum(row['Value-Based Selling']))
+              : Math.round(20 * scaleFactor * 10) / 10,
+            marketing_benefit: hasSubSections ? safeNum(row['Marketing Benefit']) : Math.round(20 * scaleFactor * 10) / 10,
+            call_closure: hasSubSections ? safeNum(row['Call Closure']) : Math.round(2 * scaleFactor * 10) / 10,
+            softskill: hasSubSections ? safeNum(row['Softskill']) : Math.round(5 * scaleFactor * 10) / 10,
+            redemption: hasSubSections ? safeNum(row['Redemption']) : (isFatal ? 0 : 5),
+            gtm_adherence: hasSubSections ? safeNum(row['GTM Adherence']) : (isFatal ? 0 : 5),
+            crm_update: hasSubSections ? safeNum(row['CRM Update']) : (isFatal ? 0 : 10),
           };
 
           return {
