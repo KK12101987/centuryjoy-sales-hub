@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useData } from '../../context/DataContext';
 import { ROLE_DEFINITIONS, ROLES, getPermittedModules, getAllowedUploadTabs, canViewUploadLog } from '../../utils/auth';
 import CenturyJoyLogo from './CenturyJoyLogo';
@@ -640,10 +641,10 @@ export default function Navbar() {
 
       </div>
 
-      {/* Self-Service Change Password Modal (Senior Managers & Captains) */}
-      {isPwdModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-          <div className="max-w-md w-full bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
+      {/* Self-Service Change Password Modal (Portal to document.body so header backdrop-blur never clips it) */}
+      {isPwdModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="max-w-md w-full bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5 my-auto">
             <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center">
@@ -664,6 +665,7 @@ export default function Navbar() {
             </div>
 
             <form
+              noValidate
               onSubmit={async (e) => {
                 e.preventDefault();
                 setPwdError('');
@@ -705,6 +707,7 @@ export default function Navbar() {
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
                     type="password"
+                    autoFocus
                     value={curPwd}
                     onChange={(e) => setCurPwd(e.target.value)}
                     placeholder="Enter current password"
@@ -778,7 +781,8 @@ export default function Navbar() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </header>
   );
