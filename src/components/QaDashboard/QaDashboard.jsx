@@ -645,10 +645,10 @@ export default function QaDashboard() {
         <div className="min-w-0 shrink">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2 truncate">
             <BarChart3 className="w-5 h-5 text-amber-500 shrink-0" />
-            <span className="truncate">Quality Assurance &amp; 7 QC Analytics Suite</span>
+            <span className="truncate">Quality Assurance Analytics Suite</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            7 QC Statistical Tools Dashboard, 41-Parameter Evaluator &amp; Real-time Dialer Audio Queue.
+            Quality Assurance Analytics Dashboard, 41-Parameter Evaluator &amp; Real-time Dialer Audio Queue.
           </p>
         </div>
 
@@ -663,7 +663,7 @@ export default function QaDashboard() {
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>7 QC Dashboard</span>
+              <span>QA Analytics</span>
             </button>
 
             {/* Audit Scorecard */}
@@ -1167,10 +1167,10 @@ export default function QaDashboard() {
               </span>
               <div>
                 <h4 className="font-bold text-xs text-slate-900 dark:text-white">
-                  7 QC Analytics Operations Dashboard
+                  Quality Assurance Operations Dashboard
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Statistical Process Control, 80/20 Defect Pareto, Fishbone Root Cause &amp; Normal Distribution
+                  Team-Wise Audit Volume, 80/20 Defect Pareto, Fishbone Root Cause &amp; Score Distribution
                 </p>
               </div>
             </div>
@@ -1218,10 +1218,10 @@ export default function QaDashboard() {
               </span>
               <div>
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                  Data Insights (7 QC Tools Suite)
+                  Data Insights (Quality Assurance Analytics Suite)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Select a specific QC tool or view all 7 tools in a unified analytics grid
+                  Select a specific analytics module or view all modules in a unified grid
                 </p>
               </div>
             </div>
@@ -1230,14 +1230,12 @@ export default function QaDashboard() {
             <div className="flex flex-wrap items-center gap-1.5 pb-1 md:pb-0">
               {[
                 { id: "all", label: "Overview (All Tools + ACPT)", icon: "📊" },
+                { id: "teamcounts", label: "Team-Wise Audit Count", icon: "🏢" },
                 { id: "checksheet", label: "1. Check Sheet", icon: "📋" },
-                { id: "control", label: "2. Control Chart", icon: "📈" },
-                { id: "fishbone", label: "3. Cause & Effect", icon: "🐟" },
-                { id: "histogram", label: "4. Histogram", icon: "📶" },
-                { id: "stratification", label: "5. Stratification", icon: "🏛️" },
-                { id: "pareto", label: "6. Pareto Chart", icon: "📉" },
-                { id: "scatter", label: "7. Scatter Diagram", icon: "⚬" },
-                { id: "acpt", label: "8. ACPT Analysis", icon: "🎯" }
+                { id: "fishbone", label: "2. Cause & Effect", icon: "🐟" },
+                { id: "histogram", label: "3. Histogram", icon: "📶" },
+                { id: "pareto", label: "4. Pareto Chart", icon: "📉" },
+                { id: "acpt", label: "5. ACPT Analysis", icon: "🎯" }
               ].map((tool) => {
                 const isActive = selectedQcTool === tool.id;
                 return (
