@@ -100,6 +100,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   // Tab 3: QA Ingestion State
   const [qaRows, setQaRows] = useState([]);
   const [qaMode, setQaMode] = useState('append');
+  const [qaAuditorName, setQaAuditorName] = useState(() => currentUser?.name || 'Arindam Mitra');
 
   // Tab 4: Dialer Ingestion State
   const [dialerRows, setDialerRows] = useState([]);
@@ -635,7 +636,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             audit_date: rawAuditDate,
             team_name: teamName,
             franchise: teamName,
-            auditor_name: row['Auditor'] || row['Auditor Name'] || currentUser?.name || 'QA Team',
+            auditor_name: row['Auditor'] || row['Auditor Name'] || '',
+            has_explicit_auditor: Boolean(String(row['Auditor'] || row['Auditor Name'] || '').trim()),
             total_score: finalScore,
             percentage: finalScore,
             overall_score: finalScore,
@@ -682,7 +684,11 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     }
     try {
       setIsProcessing(true);
-      await addQaAuditsBulk(qaRows, qaMode, {
+      const finalQaRows = qaRows.map(({ has_explicit_auditor, ...rest }) => ({
+        ...rest,
+        auditor_name: has_explicit_auditor ? rest.auditor_name : (qaAuditorName || currentUser?.name || 'QA Team')
+      }));
+      await addQaAuditsBulk(finalQaRows, qaMode, {
         fileName: file?.name || 'QA_Calibrated_Scorecards.xlsx',
         uploaderName: currentUser?.name || 'Authorized Uploader',
         uploaderRole: currentUser?.designation || currentUser?.role || 'Quality Assurance Auditor'
@@ -1396,6 +1402,20 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </button>
                   </div>
 
+                  {/* Auditor Selector (Fallback if sheet has no Auditor column) */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-slate-400 font-semibold">Auditor Name (if not in sheet):</span>
+                    <select
+                      value={qaAuditorName}
+                      onChange={(e) => setQaAuditorName(e.target.value)}
+                      className="px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold text-xs focus:outline-none focus:border-amber-500"
+                    >
+                      {Array.from(new Set(['Arindam Mitra', 'Arnab Chakladaar', 'Nabonita Roy', 'Sayan Banik', currentUser?.name].filter(Boolean))).map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   {/* Mode Toggle */}
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-400 font-semibold">Ingestion Mode:</span>
@@ -1476,6 +1496,20 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     >
                       Change File
                     </button>
+                  </div>
+
+                  {/* Auditor Selector (Fallback if sheet has no Auditor column) */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-slate-400 font-semibold">Auditor Name (if not in sheet):</span>
+                    <select
+                      value={qaAuditorName}
+                      onChange={(e) => setQaAuditorName(e.target.value)}
+                      className="px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold text-xs focus:outline-none focus:border-amber-500"
+                    >
+                      {Array.from(new Set(['Arindam Mitra', 'Arnab Chakladaar', 'Nabonita Roy', 'Sayan Banik', currentUser?.name].filter(Boolean))).map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
                   </div>
 
                   {/* Mode Toggle */}

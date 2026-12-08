@@ -507,6 +507,30 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, versions: manifest.versions, deletedId: targetId });
     }
 
+    if (action === 'update_qa_audits_auditor') {
+      if (!isAdmin && !canConductAudits(actor)) {
+        return sendSanitizedError(res, 403, 'Authorization required to update QA auditor.');
+      }
+      const ids = Array.isArray(body.auditIds) ? body.auditIds.map((x) => String(x).trim()).filter(Boolean) : [];
+      const auditorName = String(body.auditorName || '').trim().slice(0, 80);
+      if (ids.length === 0 || !auditorName) {
+        return sendSanitizedError(res, 400, 'auditIds array and auditorName are required.');
+      }
+      const idSet = new Set(ids);
+      let updatedCount = 0;
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        qaAudits: (cur.qaAudits || []).map((a) => {
+          if (idSet.has(String(a.id))) {
+            updatedCount += 1;
+            return { ...a, auditor_name: auditorName };
+          }
+          return a;
+        })
+      }));
+      return res.status(200).json({ success: true, updatedCount, auditorName, versions: manifest.versions });
+    }
+
     if (action === 'purge_qa_audits' || action === 'restore_qa_audits') {
       if (!isAdmin) {
         return sendSanitizedError(res, 403, 'Only Super Admin / Developer can purge or restore QA audits.');

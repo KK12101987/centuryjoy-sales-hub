@@ -46,6 +46,7 @@ export default function QaDashboard() {
     restoreDiscardedDialerCalls,
     purgeDisposedDialerCalls,
     deleteQaAudit,
+    updateQaAuditsAuditor,
     purgeAllQaAudits,
     restoreDefaultQaAudits,
     openUploadModal,
@@ -1553,8 +1554,26 @@ export default function QaDashboard() {
                         {audit.is_fatal ? 'FATAL (0%)' : `${audit.overall_score}%`}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
-                      {audit.auditor_name}
+                    <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      {(isDev || canAudit) ? (
+                        <select
+                          value={audit.auditor_name || ''}
+                          onChange={(e) => {
+                            const nextName = e.target.value;
+                            if (nextName && nextName !== audit.auditor_name) {
+                              updateQaAuditsAuditor([audit.id], nextName);
+                            }
+                          }}
+                          title="Change auditor for this evaluation"
+                          className="bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-300 dark:hover:border-slate-700 rounded-lg px-1.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer focus:outline-none"
+                        >
+                          {Array.from(new Set([audit.auditor_name, 'Arindam Mitra', 'Arnab Chakladaar', 'Nabonita Roy', 'Sayan Banik', 'Kushal Kar'].filter(Boolean))).map((name) => (
+                            <option key={name} value={name} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">{name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        audit.auditor_name
+                      )}
                     </td>
                     <td className="py-3 px-4 text-slate-500 max-w-[280px] truncate" title={audit.pointer_missed || audit.observation || audit.feedback}>
                       {audit.pointer_missed || audit.observation || audit.feedback || 'All checkpoints verified'}
