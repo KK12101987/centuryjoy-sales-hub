@@ -1333,6 +1333,35 @@ export function DataProvider({ children }) {
     setIsUploadModalOpen(false);
   };
 
+  // Safe 60-second idle hard reload (only when logged in, visible, no audio playing, no modal/input focused, and Scorecard closed)
+  useEffect(() => {
+    if (!currentUser || typeof window === 'undefined') return undefined;
+    let lastActivityAt = Date.now();
+    const markActive = () => {
+      lastActivityAt = Date.now();
+    };
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivityAt < 60000) return;
+      if (document.visibilityState !== 'visible') return;
+      if (isUploadModalOpen) return;
+      if (document.querySelector('[data-qa-scorecard="open"]')) return;
+      const activeTag = document.activeElement?.tagName || '';
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+      const audioPlaying = Array.from(document.querySelectorAll('audio')).some((a) => !a.paused && !a.ended);
+      if (audioPlaying) return;
+
+      window.location.reload();
+    }, 10000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+      window.clearInterval(timer);
+    };
+  }, [currentUser, isUploadModalOpen]);
+
   const normalizeTeamName = (name) => {
     if (!name) return name;
     const clean = name.trim();

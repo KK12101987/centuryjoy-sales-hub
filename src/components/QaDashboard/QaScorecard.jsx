@@ -1156,7 +1156,7 @@ Confidential • Century Joy Quality Assurance Division`;
   const fatalParams = PARAMETERS.filter((p) => p.fatal);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-qa-scorecard="open">
       
       {/* ============================================================= */}
       {/* INTERACTIVE SCORECARD FORM (COMPLETELY SUPPRESSED IN PRINT)  */}
