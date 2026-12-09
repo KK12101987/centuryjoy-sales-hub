@@ -1,6 +1,7 @@
 // api/auth.js
 // Server-Side Authentication, Password Hashing (scrypt), Mandatory Onboarding Reset & Session Cookies
 
+import crypto from 'crypto';
 import {
   applyCorsHeaders,
   checkRateLimit,
@@ -119,6 +120,32 @@ export default async function handler(req, res) {
   const { action } = body;
 
   if (action === 'logout') {
+    const activeSession = verifySessionCookie(req);
+    if (activeSession && activeSession.purpose === 'session') {
+      try {
+        const nowIso = new Date().toISOString();
+        await updateDomain('governance', (cur) => {
+          const logs = Array.isArray(cur.loginLogs) ? [...cur.loginLogs] : [];
+          let updated = false;
+          for (let i = 0; i < logs.length; i++) {
+            const entry = logs[i];
+            const matchById = activeSession.sessionId && entry.id === activeSession.sessionId;
+            const matchFallback =
+              !activeSession.sessionId &&
+              !entry.logoutAt &&
+              (entry.email || '').toLowerCase() === (activeSession.email || '').toLowerCase();
+            if ((matchById || matchFallback) && !entry.logoutAt) {
+              logs[i] = { ...entry, logoutAt: nowIso, status: 'Logged Out' };
+              updated = true;
+              break;
+            }
+          }
+          return updated ? { ...cur, loginLogs: logs } : cur;
+        });
+      } catch {
+        // Non-fatal: still clear cookie cleanly
+      }
+    }
     clearSessionCookie(res);
     return res.status(200).json({ success: true });
   }
@@ -147,8 +174,8 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 401, 'Invalid credentials. Please verify your email and password.');
       }
 
-      if (user.status === 'suspended') {
-        return sendSanitizedError(res, 403, 'This account has been suspended by an administrator.');
+      if (user.status === 'suspended' || user.status === 'inactive') {
+        return sendSanitizedError(res, 403, 'This account is inactive or suspended. Please contact an administrator.');
       }
 
       const validPassword = verifyPasswordHash(password, user.passwordSalt, user.passwordHash);
@@ -156,7 +183,7 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 401, 'Invalid credentials. Please verify your email and password.');
       }
 
-      const isManagerOrCaptain = user.role === 'manager' || user.role === 'captain';
+      const isManagerOrCaptain = user.role === 'manager' || user.role === 'captain' || user.role === 'rm';
       const requiresPasswordChange =
         Boolean(user.mustChangePassword) ||
         password === '123456' ||
@@ -179,13 +206,34 @@ export default async function handler(req, res) {
         });
       }
 
+      const sessionId = crypto.randomUUID();
       const sessionToken = signSessionToken({
         purpose: 'session',
+        sessionId,
         email: user.email,
         role: user.role,
         name: user.name
       });
       setSessionCookie(res, sessionToken);
+
+      try {
+        await updateDomain('governance', (cur) => {
+          const prevLogs = Array.isArray(cur.loginLogs) ? cur.loginLogs : [];
+          const nextEntry = {
+            id: sessionId,
+            userName: user.name,
+            email: user.email,
+            role: user.role,
+            teamName: user.teamName || '',
+            loginAt: new Date().toISOString(),
+            logoutAt: null,
+            status: 'Active'
+          };
+          return { ...cur, loginLogs: [nextEntry, ...prevLogs].slice(0, 2000) };
+        });
+      } catch {
+        // Non-fatal: login succeeds even if log append retries
+      }
 
       return res.status(200).json({
         success: true,
@@ -258,13 +306,34 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 404, 'User account not found.');
       }
 
+      const sessionId = crypto.randomUUID();
       const sessionToken = signSessionToken({
         purpose: 'session',
+        sessionId,
         email: updatedUser.email,
         role: updatedUser.role,
         name: updatedUser.name
       });
       setSessionCookie(res, sessionToken);
+
+      try {
+        await updateDomain('governance', (cur) => {
+          const prevLogs = Array.isArray(cur.loginLogs) ? cur.loginLogs : [];
+          const nextEntry = {
+            id: sessionId,
+            userName: updatedUser.name,
+            email: updatedUser.email,
+            role: updatedUser.role,
+            teamName: updatedUser.teamName || '',
+            loginAt: new Date().toISOString(),
+            logoutAt: null,
+            status: 'Active'
+          };
+          return { ...cur, loginLogs: [nextEntry, ...prevLogs].slice(0, 2000) };
+        });
+      } catch {
+        // Non-fatal
+      }
 
       return res.status(200).json({
         success: true,

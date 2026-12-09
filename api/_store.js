@@ -323,6 +323,7 @@ function createSeedGovernance() {
   return {
     governanceSyncVersion: '2026-12-09-digital-joy-rm-sync',
     users: createSeedUsers(),
+    loginLogs: [],
     hierarchy,
     rmDirectory,
     customTeams: [],
@@ -734,7 +735,8 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
     const rawGov = domainBlobs.governance;
     out.governance = {
       ...rawGov,
-      users: role === 'admin' ? (rawGov.users || []).map(sanitizeUserForClient) : []
+      users: role === 'admin' ? (rawGov.users || []).map(sanitizeUserForClient) : [],
+      loginLogs: role === 'admin' ? (rawGov.loginLogs || []) : []
     };
   }
   return out;

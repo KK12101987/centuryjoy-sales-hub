@@ -6,6 +6,7 @@ import {
   getAllowedUploadTabs,
   getRoleStandardModules
 } from '../../utils/auth';
+import { exportToCsv } from '../../utils/exportCsv';
 import { 
   Users, 
   UserPlus, 
@@ -44,6 +45,8 @@ import {
   Check,
   Eye,
   EyeOff,
+  Download,
+  Clock,
   X
 } from 'lucide-react';
 
@@ -123,6 +126,7 @@ export default function UserManagement() {
     revertOffboard,
     promoteEmployee,
     lastOffboardAction,
+    loginLogs,
     customTeams,
     removedTeams,
     addNewTeam,
@@ -140,9 +144,13 @@ export default function UserManagement() {
 
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('users'); // 'users' | 'roles' | 'scope' | 'offboard'
+  const [activeTab, setActiveTab] = useState('users'); // 'users' | 'roles' | 'scope' | 'offboard' | 'login-logs'
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [loginLogSearch, setLoginLogSearch] = useState('');
+  const [loginLogRole, setLoginLogRole] = useState('all');
+  const [loginLogDate, setLoginLogDate] = useState('');
+  const [loginLogView, setLoginLogView] = useState('sessions'); // 'sessions' | 'summary'
 
   // Offboarding state
   const [offboardSubTab, setOffboardSubTab] = useState('active'); // 'active' | 'archived'
@@ -940,6 +948,15 @@ export default function UserManagement() {
           >
             <Sliders className="w-3.5 h-3.5 text-indigo-500" />
             <span>Public Module Gates</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('login-logs')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
+              activeTab === 'login-logs' ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-sm' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 text-cyan-500" />
+            <span>Login Logs ({(loginLogs || []).length})</span>
           </button>
         </div>
       </div>
@@ -2277,6 +2294,319 @@ export default function UserManagement() {
 
         </div>
       )}
+
+      {/* TAB: USER LOGIN & LOGOUT AUDIT LOGS */}
+      {activeTab === 'login-logs' && (() => {
+        const allLogs = Array.isArray(loginLogs) ? loginLogs : [];
+        const fmtDt = (iso) => {
+          if (!iso) return '—';
+          try {
+            return new Date(iso).toLocaleString('en-IN', {
+              year: 'numeric',
+              month: 'short',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: true,
+              timeZone: 'Asia/Kolkata',
+            });
+          } catch {
+            return iso;
+          }
+        };
+        const fmtDur = (inIso, outIso) => {
+          if (!inIso || !outIso) return '—';
+          const diffSec = Math.max(0, Math.floor((new Date(outIso) - new Date(inIso)) / 1000));
+          const h = Math.floor(diffSec / 3600);
+          const m = Math.floor((diffSec % 3600) / 60);
+          const s = diffSec % 60;
+          return `${h > 0 ? `${h}h ` : ''}${m}m ${s}s`;
+        };
+        const q = loginLogSearch.trim().toLowerCase();
+        const filteredLogs = allLogs.filter((l) => {
+          if (loginLogRole !== 'all' && l.role !== loginLogRole) return false;
+          if (loginLogDate && !(l.loginAt || '').startsWith(loginLogDate)) return false;
+          if (q) {
+            const match =
+              (l.userName || '').toLowerCase().includes(q) ||
+              (l.email || '').toLowerCase().includes(q) ||
+              (l.teamName || '').toLowerCase().includes(q);
+            if (!match) return false;
+          }
+          return true;
+        });
+
+        const summaryMap = new Map();
+        for (const l of filteredLogs) {
+          const key = (l.email || l.userName || 'unknown').toLowerCase();
+          if (!summaryMap.has(key)) {
+            summaryMap.set(key, {
+              userName: l.userName || 'Unknown',
+              email: l.email || '',
+              role: l.role || '',
+              teamName: l.teamName || '',
+              totalLogins: 0,
+              lastLoginAt: l.loginAt || null,
+              lastLogoutAt: l.logoutAt || null,
+              activeSessions: 0,
+            });
+          }
+          const rec = summaryMap.get(key);
+          rec.totalLogins += 1;
+          if (!rec.lastLoginAt || (l.loginAt && l.loginAt > rec.lastLoginAt)) {
+            rec.lastLoginAt = l.loginAt;
+          }
+          if (l.logoutAt && (!rec.lastLogoutAt || l.logoutAt > rec.lastLogoutAt)) {
+            rec.lastLogoutAt = l.logoutAt;
+          }
+          if (!l.logoutAt) rec.activeSessions += 1;
+        }
+        const summaryRows = Array.from(summaryMap.values()).sort((a, b) => b.totalLogins - a.totalLogins);
+        const activeCount = filteredLogs.filter((l) => !l.logoutAt).length;
+
+        const handleExportSessionsCsv = () => {
+          const rows = filteredLogs.map((l) => ({
+            'User Name': l.userName || '',
+            'Email': l.email || '',
+            'Role': ROLE_DEFINITIONS[l.role]?.label || l.role || '',
+            'Team': l.teamName || '',
+            'Login Date & Time (IST)': fmtDt(l.loginAt),
+            'Logout Date & Time (IST)': l.logoutAt ? fmtDt(l.logoutAt) : 'Active / Not Logged Out',
+            'Session Duration': fmtDur(l.loginAt, l.logoutAt),
+            'Status': l.logoutAt ? 'Logged Out' : 'Active Session',
+          }));
+          exportToCsv(`login_session_logs_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+        };
+
+        const handleExportSummaryCsv = () => {
+          const rows = summaryRows.map((s) => ({
+            'User Name': s.userName,
+            'Email': s.email,
+            'Role': ROLE_DEFINITIONS[s.role]?.label || s.role,
+            'Team': s.teamName,
+            'Total Logins': s.totalLogins,
+            'Last Login (IST)': fmtDt(s.lastLoginAt),
+            'Last Logout (IST)': fmtDt(s.lastLogoutAt),
+            'Open Sessions': s.activeSessions,
+          }));
+          exportToCsv(`user_login_counts_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+        };
+
+        return (
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-cyan-500" />
+                  <span>User Login &amp; Logout Activity Logs</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Tracks every user sign-in count, login date &amp; time, and explicit logout timestamp across the platform.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportSummaryCsv}
+                  disabled={summaryRows.length === 0}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export User Counts CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportSessionsCsv}
+                  disabled={filteredLogs.length === 0}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export Session Logs CSV</span>
+                </button>
+              </div>
+            </div>
+
+            {/* KPI Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">Total Login Events</div>
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">{filteredLogs.length}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">Unique Users Logged In</div>
+                <div className="text-xl font-extrabold text-cyan-600 dark:text-cyan-400 mt-0.5">{summaryRows.length}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">Active / Open Sessions</div>
+                <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{activeCount}</div>
+              </div>
+            </div>
+
+            {/* Filters & View Switch */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={loginLogSearch}
+                    onChange={(e) => setLoginLogSearch(e.target.value)}
+                    placeholder="Search name, email, team..."
+                    className="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={loginLogRole}
+                  onChange={(e) => setLoginLogRole(e.target.value)}
+                  className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none"
+                >
+                  <option value="all">All Roles</option>
+                  <option value={ROLES.ADMIN}>Super Admin</option>
+                  <option value={ROLES.MANAGER}>Senior Manager</option>
+                  <option value={ROLES.CAPTAIN}>Pod Captain</option>
+                  <option value={ROLES.RM}>Relationship Manager (RM)</option>
+                  <option value={ROLES.AUDITOR}>QA Auditor</option>
+                </select>
+                <input
+                  type="date"
+                  value={loginLogDate}
+                  onChange={(e) => setLoginLogDate(e.target.value)}
+                  className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none"
+                />
+                {loginLogDate && (
+                  <button
+                    type="button"
+                    onClick={() => setLoginLogDate('')}
+                    className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-white underline cursor-pointer"
+                  >
+                    Clear Date
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setLoginLogView('sessions')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                    loginLogView === 'sessions' ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-xs' : 'text-slate-500'
+                  }`}
+                >
+                  Session Logs ({filteredLogs.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLoginLogView('summary')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                    loginLogView === 'summary' ? 'bg-white dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 shadow-xs' : 'text-slate-500'
+                  }`}
+                >
+                  User Login Counts ({summaryRows.length})
+                </button>
+              </div>
+            </div>
+
+            {loginLogView === 'sessions' ? (
+              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase">
+                      <th className="py-2.5 px-3">User</th>
+                      <th className="py-2.5 px-3">Role &amp; Team</th>
+                      <th className="py-2.5 px-3">Login Date &amp; Time</th>
+                      <th className="py-2.5 px-3">Logout Date &amp; Time</th>
+                      <th className="py-2.5 px-3">Duration</th>
+                      <th className="py-2.5 px-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                    {filteredLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-400">
+                          No login events recorded yet matching these filters. New logins and logouts will appear here automatically.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredLogs.map((l, idx) => (
+                        <tr key={l.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900 dark:text-white">{l.userName}</div>
+                            <div className="text-[11px] text-slate-500">{l.email}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{ROLE_DEFINITIONS[l.role]?.label || l.role}</span>
+                            {l.teamName && <div className="text-[11px] text-slate-400">{l.teamName}</div>}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">{fmtDt(l.loginAt)}</td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                            {l.logoutAt ? fmtDt(l.logoutAt) : <span className="text-slate-400 italic">Active / Not Logged Out</span>}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">{fmtDur(l.loginAt, l.logoutAt)}</td>
+                          <td className="py-2.5 px-3">
+                            {l.logoutAt ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                Logged Out
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                Active
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase">
+                      <th className="py-2.5 px-3">User</th>
+                      <th className="py-2.5 px-3">Role &amp; Team</th>
+                      <th className="py-2.5 px-3 text-center">Total Logins</th>
+                      <th className="py-2.5 px-3">Last Login</th>
+                      <th className="py-2.5 px-3">Last Logout</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                    {summaryRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-400">
+                          No user login summary data matching these filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      summaryRows.map((s) => (
+                        <tr key={s.email || s.userName} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900 dark:text-white">{s.userName}</div>
+                            <div className="text-[11px] text-slate-500">{s.email}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{ROLE_DEFINITIONS[s.role]?.label || s.role}</span>
+                            {s.teamName && <div className="text-[11px] text-slate-400">{s.teamName}</div>}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-cyan-100 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300">
+                              {s.totalLogins}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">{fmtDt(s.lastLoginAt)}</td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">{fmtDt(s.lastLogoutAt)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB 3: ROLE PERMISSION MATRIX */}
       {activeTab === 'roles' && (

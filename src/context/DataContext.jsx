@@ -94,6 +94,7 @@ export function DataProvider({ children }) {
   const [customTeams, setCustomTeams] = useState([]);
   const [removedTeams, setRemovedTeams] = useState([]);
   const [lastOffboardAction, setLastOffboardAction] = useState(null);
+  const [loginLogs, setLoginLogs] = useState([]);
 
   // Ref mirrors avoid stale closures in async mutations & keep IndexedDB cache current
   const cloudVersionsRef = useRef({ tickets: 0, telephony: 0, qaOps: 0, governance: 0 });
@@ -270,6 +271,7 @@ export function DataProvider({ children }) {
       if (g.hierarchy) setHierarchy(g.hierarchy);
       if (Array.isArray(g.rmDirectory)) setRmDirectory(g.rmDirectory);
       if (Array.isArray(g.users) && g.users.length > 0) setUsers(g.users);
+      if (Array.isArray(g.loginLogs)) setLoginLogs(g.loginLogs);
       if (Array.isArray(g.customTeams)) setCustomTeams(g.customTeams);
       if (Array.isArray(g.removedTeams)) setRemovedTeams(g.removedTeams);
       if (g.lastOffboardAction !== undefined) setLastOffboardAction(g.lastOffboardAction);
@@ -2259,6 +2261,7 @@ export function DataProvider({ children }) {
     revertOffboard,
     promoteEmployee,
     lastOffboardAction,
+    loginLogs,
     customTeams,
     removedTeams,
     addNewTeam,
