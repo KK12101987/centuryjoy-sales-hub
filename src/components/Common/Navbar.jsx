@@ -116,8 +116,7 @@ export default function Navbar() {
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const roleConfig = ROLE_DEFINITIONS[currentUser.role] || ROLE_DEFINITIONS[ROLES.VIEWER];
 
-  const isManagerOrCaptain = currentUser.role === ROLES.MANAGER || currentUser.role === ROLES.CAPTAIN;
-  const consolidatedLabel = isManagerOrCaptain ? 'Command Center' : 'Consolidated';
+  const consolidatedLabel = 'Command Center';
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors shadow-sm print:hidden">

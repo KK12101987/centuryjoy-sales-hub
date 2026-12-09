@@ -225,7 +225,7 @@ export default function ConsolidatedDashboard() {
                 ? `${currentUser.managerKey} Command Center`
                 : currentUser?.role === 'captain'
                 ? `${currentUser.teamName || currentUser.captainKey} Command Center`
-                : 'Integrated Operational Performance'}
+                : 'Enterprise Command Center'}
             </h1>
             <p className="text-slate-600 dark:text-slate-300 text-sm max-w-2xl">
               {currentUser?.role === 'manager'

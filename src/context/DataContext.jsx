@@ -396,8 +396,7 @@ export function DataProvider({ children }) {
     const permitted = getPermittedModules(user, pubConfig || publicModulesConfig);
     if (permitted.length > 0) {
       setActiveModule((prevMod) => {
-        const isMgrOrCap = user?.role === ROLES.MANAGER || user?.role === ROLES.CAPTAIN;
-        const nextMod = (forceCommandCenter && isMgrOrCap && permitted.includes('consolidated'))
+        const nextMod = (forceCommandCenter && permitted.includes('consolidated'))
           ? 'consolidated'
           : (permitted.includes(prevMod) ? prevMod : permitted[0]);
         try { localStorage.setItem('century_active_module_v2', nextMod); } catch {}
