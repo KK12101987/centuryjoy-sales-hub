@@ -309,10 +309,20 @@ export default function RMProductivity() {
     return agg(periodFiltered, includeOpenSessions);
   }, [periodFiltered, includeOpenSessions]);
 
-  // Flag RMs / daily rows where Break Time exceeds Logged-in Time
+  // Flag RMs / daily rows where Break Time exceeds Logged-in Time (normalized to canonical RM names)
   const breakOverLoginAnomalies = useMemo(() => {
-    return periodFiltered.filter((r) => (r.l || 0) > 0 && (r.b || 0) > (r.l || 0));
-  }, [periodFiltered]);
+    const canonMap = new Map([['swasitka kolla', 'Swastika Kolla']]);
+    for (const rm of rmDirectory || []) {
+      if (rm?.rm_name) canonMap.set(rm.rm_name.toLowerCase().trim(), rm.rm_name);
+      if (rm?.dialer_id && rm?.rm_name) canonMap.set(rm.dialer_id.toLowerCase().trim(), rm.rm_name);
+    }
+    return periodFiltered
+      .filter((r) => (r.l || 0) > 0 && (r.b || 0) > (r.l || 0))
+      .map((r) => ({
+        ...r,
+        r: canonMap.get(String(r.r || '').toLowerCase().trim()) || r.r
+      }));
+  }, [periodFiltered, rmDirectory]);
 
   const anomalyRmSet = useMemo(() => {
     return new Set(breakOverLoginAnomalies.map((r) => r.r));
@@ -1078,14 +1088,6 @@ export default function RMProductivity() {
                 <span>Uploaded by : {latestUploaders?.telephony || 'Nasima Banu'}</span>
               </span>
             )}
-            {breakOverLoginAnomalies.length > 0 && (
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30"
-                title={breakOverLoginAnomalies.map((r) => `${r.r} (${r.d}: ${fmtP((r.b / r.l) * 100)})`).join(', ')}
-              >
-                <span>Break &gt; Login ({breakOverLoginAnomalies.length}): {breakOverLoginAnomalies.map((r) => `${r.r} [${r.d}]`).join(', ')}</span>
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -1113,6 +1115,32 @@ export default function RMProductivity() {
             </button>
           </div>
         </div>
+
+        {/* Dedicated Break > Login Anomaly Alert Banner with Proper Heading */}
+        {breakOverLoginAnomalies.length > 0 && (
+          <div className="px-4 py-3 bg-rose-50/90 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-900/50">
+            <div className="flex items-center gap-2 mb-1.5">
+              <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wide">
+                Break Time Exceeded Login Hours Alert ({breakOverLoginAnomalies.length} {breakOverLoginAnomalies.length === 1 ? 'Instance' : 'Instances'})
+              </h4>
+              <span className="text-[11px] text-rose-600/90 dark:text-rose-400/80 hidden sm:inline">
+                • RMs whose recorded break duration exceeded total login duration on the selected date(s)
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {breakOverLoginAnomalies.map((r, idx) => (
+                <span
+                  key={`${r.r}-${r.d}-${idx}`}
+                  title={`${r.r} (${r.d}): Break ${fmtT(r.b)} vs Login ${fmtT(r.l)} (${fmtP((r.b / r.l) * 100)})`}
+                  className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 shadow-2xs"
+                >
+                  {r.r} <span className="ml-1 text-[10px] font-mono text-rose-500 dark:text-rose-400">[{r.d}]</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Table */}
         <div className="overflow-x-auto">

@@ -170,7 +170,7 @@ export const SEED_USERS = [
   },
   {
     name: 'Arshi Afreen Jamal',
-    email: 'arshi.afreen@centuryply.com',
+    email: 'arshi.jamal@centuryply.com',
     role: ROLES.CAPTAIN,
     managerKey: 'Arijit Nath',
     captainKey: 'Arshi Afreen Jamal',
@@ -221,7 +221,7 @@ export const SEED_USERS = [
   },
   {
     name: 'Ranjana Mohajan',
-    email: 'ranjana.m@centuryply.com',
+    email: 'ranjana.mohajan@centuryply.com',
     role: ROLES.CAPTAIN,
     managerKey: 'Niladri Bhadra',
     captainKey: 'Ranjana Mohajan',
@@ -238,7 +238,7 @@ export const SEED_USERS = [
   },
   {
     name: 'Shiuli Bhattacharjee',
-    email: 'shiuli.b@centuryply.com',
+    email: 'shiuli.bhattacharjee@centuryply.com',
     role: ROLES.CAPTAIN,
     managerKey: 'Niladri Bhadra',
     captainKey: 'Shiuli Bhattacharjee',
