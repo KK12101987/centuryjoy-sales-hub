@@ -1127,11 +1127,14 @@ export default function RMProductivity() {
         {/* Dedicated Break > Login Anomaly Alert Banner with Proper Heading */}
         {breakOverLoginAnomalies.length > 0 && (
           <div className="px-4 py-3 bg-rose-50/90 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-900/50">
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wide">
+              <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wide">
                 Non-Productive Break Exceeded Login Hours Alert ({breakOverLoginAnomalies.length} {breakOverLoginAnomalies.length === 1 ? 'Instance' : 'Instances'})
               </h4>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-600 text-white shadow-2xs">
+                Total Non-Prod Break: {fmtTotalT(breakOverLoginAnomalies.reduce((s, r) => s + (r.bnp || 0), 0))}
+              </span>
               <span className="text-[11px] text-rose-600/90 dark:text-rose-400/80 hidden sm:inline">
                 • Non-Productive = LUNCH + BIOBREAK + TEA_BREAK | Productive = CRM_UPDATE, CALL_LISTENING, TEAM_MEET, etc.
               </span>
@@ -1143,7 +1146,11 @@ export default function RMProductivity() {
                   title={`${r.r} (${r.d}): Non-Prod Break ${fmtT(r.bnp || 0)} vs Login ${fmtT(r.l)} (${fmtP(((r.bnp || 0) / r.l) * 100)})`}
                   className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 shadow-2xs"
                 >
-                  {r.r} <span className="ml-1 text-[10px] font-mono text-rose-500 dark:text-rose-400">[{r.d}]</span>
+                  {r.r}
+                  <span className="ml-1 text-[10px] font-mono text-rose-500 dark:text-rose-400">[{r.d}]</span>
+                  <span className="ml-1.5 pl-1.5 border-l border-rose-200 dark:border-rose-800 font-mono text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                    {fmtT(r.bnp || 0)}
+                  </span>
                 </span>
               ))}
             </div>
