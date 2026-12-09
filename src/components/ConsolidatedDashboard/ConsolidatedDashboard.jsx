@@ -201,6 +201,77 @@ export default function ConsolidatedDashboard() {
     });
   }, [managers, currentUser, filteredTickets, filteredTelephony, filteredQa]);
 
+  // Team-wise bifurcation for the 3 Command Center KPI cards
+  const teamBreakdown = useMemo(() => {
+    const normalizeTeam = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return null;
+      const sl = s.toLowerCase();
+      if (sl === 'unity - 1' || sl === 'unity-1' || sl === 'unity_process') return 'Unity-I';
+      if (sl === 'unity-2' || sl === 'vibrant') return 'Unity-II';
+      if (sl === 'catalyst_process' || sl === 'catalyst-1') return 'Catlyst-I';
+      if (sl === 'catalyst-2') return 'Catlyst-II';
+      return s;
+    };
+
+    const l2Map = new Map();
+    for (const t of filteredTickets) {
+      const team = normalizeTeam(t.teamDisplay || t.team) || 'Field / Direct';
+      l2Map.set(team, (l2Map.get(team) || 0) + (Number(t.finalTotalAmount) || 0));
+    }
+
+    const telMap = new Map();
+    for (const r of filteredTelephony) {
+      const team = normalizeTeam(r.a);
+      if (!team) continue;
+      const cur = telMap.get(team) || { dials: 0, conn: 0 };
+      cur.dials += Number(r.t ?? r.n ?? 0) || 0;
+      cur.conn += Number(r.conn ?? r.k ?? 0) || 0;
+      telMap.set(team, cur);
+    }
+
+    const qaMap = new Map();
+    for (const a of filteredQa) {
+      const team = normalizeTeam(a.team_name);
+      if (!team) continue;
+      const cur = qaMap.get(team) || { sum: 0, validCount: 0, totalCount: 0 };
+      cur.totalCount += 1;
+      if (!a.is_fatal) {
+        cur.sum += Number(a.overall_score) || 0;
+        cur.validCount += 1;
+      }
+      qaMap.set(team, cur);
+    }
+
+    const l2Rows = Array.from(l2Map.entries())
+      .map(([team, amount]) => ({ team, amount }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 6);
+    const maxL2 = Math.max(1, ...l2Rows.map((x) => x.amount));
+
+    const telRows = Array.from(telMap.entries())
+      .map(([team, v]) => ({
+        team,
+        dials: v.dials,
+        conn: v.conn,
+        connRate: v.dials > 0 ? ((v.conn / v.dials) * 100).toFixed(1) : '0.0',
+      }))
+      .sort((a, b) => b.dials - a.dials)
+      .slice(0, 6);
+    const maxDials = Math.max(1, ...telRows.map((x) => x.dials));
+
+    const qaRows = Array.from(qaMap.entries())
+      .map(([team, v]) => ({
+        team,
+        score: v.validCount > 0 ? Number((v.sum / v.validCount).toFixed(1)) : 0,
+        count: v.totalCount,
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
+
+    return { l2Rows, maxL2, telRows, maxDials, qaRows };
+  }, [filteredTickets, filteredTelephony, filteredQa]);
+
   return (
     <div className="space-y-6">
       
@@ -289,34 +360,56 @@ export default function ConsolidatedDashboard() {
         </div>
       </div>
 
-      {/* Tri-Factor Pillar KPI Summary Cards */}
+      {/* Tri-Factor Team-Bifurcated KPI Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
-        {/* Pillar 1: Financial L2 Reconciliations */}
+        {/* Card 1: Business Given (L2 Approved) */}
         <div 
           onClick={() => permittedModules.includes('l2') && switchModule('l2')}
-          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden ${permittedModules.includes('l2') ? 'hover:shadow-xl hover:border-brand-500/50 cursor-pointer' : ''}`}
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden flex flex-col justify-between ${permittedModules.includes('l2') ? 'hover:shadow-xl hover:border-brand-500/50 cursor-pointer' : ''}`}
         >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform">
-              <CreditCard className="w-6 h-6" />
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform">
+                <CreditCard className="w-6 h-6" />
+              </div>
+              {permittedModules.includes('l2') && (
+                <span className="flex items-center text-xs font-semibold text-brand-600 dark:text-brand-400 group-hover:translate-x-1 transition-transform">
+                  <span>Inspect L2</span>
+                  <ChevronRight className="w-4 h-4 ml-0.5" />
+                </span>
+              )}
             </div>
-            {permittedModules.includes('l2') && (
-              <span className="flex items-center text-xs font-semibold text-brand-600 dark:text-brand-400 group-hover:translate-x-1 transition-transform">
-                <span>Inspect L2</span>
-                <ChevronRight className="w-4 h-4 ml-0.5" />
-              </span>
-            )}
-          </div>
 
-          <div className="space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Pillar 1 • Financial Approvals</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {formatINR(totalAmount)}
+            <div className="space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Business Given (L2 Approved)</span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                {formatINR(totalAmount)}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Across <span className="font-semibold text-slate-700 dark:text-slate-300">{nf.format(filteredTickets.length)}</span> approved tickets
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Across <span className="font-semibold text-slate-700 dark:text-slate-300">{nf.format(filteredTickets.length)}</span> transactions
-            </p>
+
+            {/* Team-wise L2 Bifurcation */}
+            {teamBreakdown.l2Rows.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {teamBreakdown.l2Rows.map((item) => (
+                  <div key={item.team} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300 truncate pr-2">{item.team}</span>
+                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 shrink-0">{formatINR(item.amount)}</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-500 rounded-full transition-all"
+                        style={{ width: `${Math.max(6, (item.amount / teamBreakdown.maxL2) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
@@ -327,39 +420,67 @@ export default function ConsolidatedDashboard() {
           </div>
         </div>
 
-        {/* Pillar 2: RM Calling Productivity */}
+        {/* Card 2: Dialer Usage */}
         <div 
           onClick={() => permittedModules.includes('productivity') && switchModule('productivity')}
-          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden ${permittedModules.includes('productivity') ? 'hover:shadow-xl hover:border-emerald-500/50 cursor-pointer' : ''}`}
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden flex flex-col justify-between ${permittedModules.includes('productivity') ? 'hover:shadow-xl hover:border-emerald-500/50 cursor-pointer' : ''}`}
         >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform">
-              <PhoneCall className="w-6 h-6" />
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform">
+                <PhoneCall className="w-6 h-6" />
+              </div>
+              {permittedModules.includes('productivity') && (
+                <span className="flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform">
+                  <span>View Telephony</span>
+                  <ChevronRight className="w-4 h-4 ml-0.5" />
+                </span>
+              )}
             </div>
-            {permittedModules.includes('productivity') && (
-              <span className="flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform">
-                <span>View Telephony</span>
-                <ChevronRight className="w-4 h-4 ml-0.5" />
-              </span>
-            )}
-          </div>
 
-          <div className="space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Pillar 2 • Calling Telephony</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
-                <span className="text-lg font-semibold text-slate-400">Field Ops (No Dialer)</span>
-              ) : (
-                <>{nf.format(totalDials)} <span className="text-lg font-normal text-slate-400">Dials</span></>
-              )}
+            <div className="space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Dialer Usage</span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                  <span className="text-lg font-semibold text-slate-400">Field Ops (No Dialer)</span>
+                ) : (
+                  <>{nf.format(totalDials)} <span className="text-lg font-normal text-slate-400">Calls Dialed</span></>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                  <span>Direct field visits without dialer queue</span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">{nf.format(totalConnected)} Connected</span>
+                    {' • '}
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{connectivityRate}% Connectivity</span>
+                  </>
+                )}
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
-                <span>Direct field visits without dialer queue</span>
-              ) : (
-                <><span className="font-semibold text-emerald-600 dark:text-emerald-400">{connectivityRate}%</span> Connected ({nf.format(totalConnected)} calls)</>
-              )}
-            </p>
+
+            {/* Team-wise Dialer Bifurcation */}
+            {!(currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical') && teamBreakdown.telRows.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {teamBreakdown.telRows.map((item) => (
+                  <div key={item.team} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300 truncate pr-2">{item.team}</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                        {nf.format(item.dials)} ({item.connRate}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${Math.max(6, (item.dials / teamBreakdown.maxDials) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
@@ -370,39 +491,63 @@ export default function ConsolidatedDashboard() {
           </div>
         </div>
 
-        {/* Pillar 3: Quality Assurance & 7 QC Analytics */}
+        {/* Card 3: Quality Score */}
         <div 
           onClick={() => permittedModules.includes('qa') && switchModule('qa')}
-          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden ${permittedModules.includes('qa') ? 'hover:shadow-xl hover:border-amber-500/50 cursor-pointer' : ''}`}
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-6 shadow-sm transition-all relative overflow-hidden flex flex-col justify-between ${permittedModules.includes('qa') ? 'hover:shadow-xl hover:border-amber-500/50 cursor-pointer' : ''}`}
         >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
-              <CheckCircle2 className="w-6 h-6" />
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              {permittedModules.includes('qa') && (
+                <span className="flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400 group-hover:translate-x-1 transition-transform">
+                  <span>Explore QA</span>
+                  <ChevronRight className="w-4 h-4 ml-0.5" />
+                </span>
+              )}
             </div>
-            {permittedModules.includes('qa') && (
-              <span className="flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400 group-hover:translate-x-1 transition-transform">
-                <span>Explore QA</span>
-                <ChevronRight className="w-4 h-4 ml-0.5" />
-              </span>
-            )}
-          </div>
 
-          <div className="space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Pillar 3 • Quality Assurance</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
-                <span className="text-lg font-semibold text-slate-400">Field Ops (QA Exempt)</span>
-              ) : (
-                <>{avgQaScore}% <span className="text-lg font-normal text-slate-400">Avg Score</span></>
-              )}
+            <div className="space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Quality Score</span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                  <span className="text-lg font-semibold text-slate-400">Field Ops (QA Exempt)</span>
+                ) : (
+                  <>{avgQaScore}% <span className="text-lg font-normal text-slate-400">Total Avg Score</span></>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
+                  <span>Not applicable to field stream</span>
+                ) : (
+                  <>Across <span className="font-semibold text-slate-700 dark:text-slate-300">{nf.format(filteredQa.length)}</span> audited calls</>
+                )}
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical' ? (
-                <span>Not applicable to field stream</span>
-              ) : (
-                <>Evaluated across <span className="font-semibold text-slate-700 dark:text-slate-300">41 sub-parameters</span></>
-              )}
-            </p>
+
+            {/* Team-wise Quality Score Bifurcation */}
+            {!(currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical') && teamBreakdown.qaRows.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {teamBreakdown.qaRows.map((item) => (
+                  <div key={item.team} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300 truncate pr-2">{item.team}</span>
+                      <span className={`font-mono font-bold shrink-0 ${item.score >= 85 ? 'text-emerald-600 dark:text-emerald-400' : item.score >= 70 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-500'}`}>
+                        {item.score.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${item.score >= 85 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                        style={{ width: `${Math.min(100, Math.max(4, item.score))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
