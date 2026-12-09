@@ -364,7 +364,7 @@ export function DataProvider({ children }) {
   }, [currentUser, applyDomainPayloads]);
 
   // Helper to apply user scope defaults when authenticating or switching session
-  const bindUserScopeState = useCallback((user, pubConfig = null) => {
+  const bindUserScopeState = useCallback((user, pubConfig = null, forceCommandCenter = false) => {
     if (pubConfig) {
       savePublicModulesConfig(pubConfig);
       setPublicModulesConfig(pubConfig);
@@ -396,7 +396,10 @@ export function DataProvider({ children }) {
     const permitted = getPermittedModules(user, pubConfig || publicModulesConfig);
     if (permitted.length > 0) {
       setActiveModule((prevMod) => {
-        const nextMod = permitted.includes(prevMod) ? prevMod : permitted[0];
+        const isMgrOrCap = user?.role === ROLES.MANAGER || user?.role === ROLES.CAPTAIN;
+        const nextMod = (forceCommandCenter && isMgrOrCap && permitted.includes('consolidated'))
+          ? 'consolidated'
+          : (permitted.includes(prevMod) ? prevMod : permitted[0]);
         try { localStorage.setItem('century_active_module_v2', nextMod); } catch {}
         return nextMod;
       });
@@ -1997,11 +2000,7 @@ export function DataProvider({ children }) {
       };
     }
 
-    bindUserScopeState(data.user, data.publicModulesConfig);
-    const loginPermitted = getPermittedModules(data.user, data.publicModulesConfig);
-    if ((data.user?.role === ROLES.MANAGER || data.user?.role === ROLES.CAPTAIN) && loginPermitted.includes('consolidated')) {
-      switchModule('consolidated');
-    }
+    bindUserScopeState(data.user, data.publicModulesConfig, true);
     await syncCloudState({ force: true, userOverride: data.user });
     resetFilters();
     return { requiresPasswordChange: false, user: data.user };
@@ -2019,11 +2018,7 @@ export function DataProvider({ children }) {
       throw new Error(data.error || data.message || 'Password update failed.');
     }
 
-    bindUserScopeState(data.user, data.publicModulesConfig);
-    const loginPermitted = getPermittedModules(data.user, data.publicModulesConfig);
-    if ((data.user?.role === ROLES.MANAGER || data.user?.role === ROLES.CAPTAIN) && loginPermitted.includes('consolidated')) {
-      switchModule('consolidated');
-    }
+    bindUserScopeState(data.user, data.publicModulesConfig, true);
     await syncCloudState({ force: true, userOverride: data.user });
     resetFilters();
     return data.user;
