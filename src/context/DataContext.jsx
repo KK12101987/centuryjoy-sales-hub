@@ -1998,6 +1998,10 @@ export function DataProvider({ children }) {
     }
 
     bindUserScopeState(data.user, data.publicModulesConfig);
+    const loginPermitted = getPermittedModules(data.user, data.publicModulesConfig);
+    if ((data.user?.role === ROLES.MANAGER || data.user?.role === ROLES.CAPTAIN) && loginPermitted.includes('consolidated')) {
+      switchModule('consolidated');
+    }
     await syncCloudState({ force: true, userOverride: data.user });
     resetFilters();
     return { requiresPasswordChange: false, user: data.user };
@@ -2016,6 +2020,10 @@ export function DataProvider({ children }) {
     }
 
     bindUserScopeState(data.user, data.publicModulesConfig);
+    const loginPermitted = getPermittedModules(data.user, data.publicModulesConfig);
+    if ((data.user?.role === ROLES.MANAGER || data.user?.role === ROLES.CAPTAIN) && loginPermitted.includes('consolidated')) {
+      switchModule('consolidated');
+    }
     await syncCloudState({ force: true, userOverride: data.user });
     resetFilters();
     return data.user;

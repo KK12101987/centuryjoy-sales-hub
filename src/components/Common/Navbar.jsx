@@ -116,10 +116,14 @@ export default function Navbar() {
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const roleConfig = ROLE_DEFINITIONS[currentUser.role] || ROLE_DEFINITIONS[ROLES.VIEWER];
 
+  const isManagerOrCaptain = currentUser.role === ROLES.MANAGER || currentUser.role === ROLES.CAPTAIN;
+  const consolidatedLabel = isManagerOrCaptain ? 'Command Center' : 'Consolidated';
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors shadow-sm print:hidden">
       <div className="w-full px-4 sm:px-6">
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between min-h-16 py-1.5 xl:py-0 gap-2">
+        {/* Row 1: Brand, Month Switcher & Right Utility Actions */}
+        <div className="flex items-center justify-between h-14 gap-2">
           
           {/* Brand & Title */}
           <div className="flex items-center space-x-2 shrink-0 min-w-0">
@@ -221,115 +225,6 @@ export default function Navbar() {
                 </div>
               </div>
           </div>
-
-          {/* Module Switcher Tabs */}
-          <nav className="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-900/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800/80 min-w-0 overflow-x-auto max-w-full">
-            
-            {/* 1. Consolidated Executive Dashboard */}
-            {permittedModules.includes('consolidated') && (
-              <button
-                onClick={() => switchModule('consolidated')}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  activeModule === 'consolidated'
-                    ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-                <span>Consolidated</span>
-              </button>
-            )}
-
-            {/* 1b. Divisions & Pods Dashboard */}
-            {permittedModules.includes('divisions') && (
-              <button
-                onClick={() => switchModule('divisions')}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  activeModule === 'divisions'
-                    ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span>
-                  {currentUser.role === ROLES.MANAGER
-                    ? 'My Division'
-                    : currentUser.role === ROLES.CAPTAIN
-                    ? 'My Pod'
-                    : 'Divisions & Pods'}
-                </span>
-              </button>
-            )}
-
-            {/* 2. L2 Financial Reconciliation */}
-            {permittedModules.includes('l2') && (
-              <button
-                onClick={() => switchModule('l2')}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  activeModule === 'l2'
-                    ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                <span>L2 Approvals</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono shrink-0">
-                  {(scopedTickets || tickets).length}
-                </span>
-              </button>
-            )}
-
-            {/* 3. RM Calling Productivity */}
-            {permittedModules.includes('productivity') && (
-              <button
-                onClick={() => switchModule('productivity')}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  activeModule === 'productivity'
-                    ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-                <span>RM Telephony</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono shrink-0">
-                  {(scopedTelephony || telephony).length}
-                </span>
-              </button>
-            )}
-
-            {/* 4. QA Auditing & QC Tools */}
-            {permittedModules.includes('qa') && (
-              <button
-                onClick={() => switchModule('qa')}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  activeModule === 'qa'
-                    ? 'bg-white dark:bg-slate-800 text-brand-700 dark:text-brand-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>QA & QC Tools</span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono shrink-0">
-                  {(scopedQaAudits || qaAudits).length}
-                </span>
-              </button>
-            )}
-
-            {/* 5. User & Scope Management (Admin only) */}
-            {permittedModules.includes('users') && (
-              <button
-                onClick={() => switchModule('users')}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  activeModule === 'users'
-                    ? 'bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                <span>Users & Scope</span>
-              </button>
-            )}
-          </nav>
 
           {/* Right Action Bar */}
           <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
@@ -575,6 +470,114 @@ export default function Navbar() {
 
         </div>
 
+        {/* Row 2: Dedicated Two-Tier Hero Module Navigation Bar (Desktop & Tablet) */}
+        <nav className="hidden md:flex items-center gap-2 py-2 border-t border-slate-200/70 dark:border-slate-800/80 overflow-x-auto">
+          {permittedModules.includes('consolidated') && (
+            <button
+              onClick={() => switchModule('consolidated')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'consolidated'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span>{consolidatedLabel}</span>
+            </button>
+          )}
+
+          {permittedModules.includes('divisions') && (
+            <button
+              onClick={() => switchModule('divisions')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'divisions'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+              }`}
+            >
+              <Layers className="w-4 h-4 shrink-0" />
+              <span>
+                {currentUser.role === ROLES.MANAGER
+                  ? 'My Division'
+                  : currentUser.role === ROLES.CAPTAIN
+                  ? 'My Pod'
+                  : 'Divisions & Pods'}
+              </span>
+            </button>
+          )}
+
+          {permittedModules.includes('l2') && (
+            <button
+              onClick={() => switchModule('l2')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'l2'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+              }`}
+            >
+              <CreditCard className="w-4 h-4 shrink-0" />
+              <span>L2 Approvals</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-mono shrink-0 ${
+                activeModule === 'l2' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              }`}>
+                {(scopedTickets || tickets).length}
+              </span>
+            </button>
+          )}
+
+          {permittedModules.includes('productivity') && (
+            <button
+              onClick={() => switchModule('productivity')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'productivity'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+              }`}
+            >
+              <PhoneCall className="w-4 h-4 shrink-0" />
+              <span>RM Telephony</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-mono shrink-0 ${
+                activeModule === 'productivity' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              }`}>
+                {(scopedTelephony || telephony).length}
+              </span>
+            </button>
+          )}
+
+          {permittedModules.includes('qa') && (
+            <button
+              onClick={() => switchModule('qa')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'qa'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>QA Analytics</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-mono shrink-0 ${
+                activeModule === 'qa' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              }`}>
+                {(scopedQaAudits || qaAudits).length}
+              </span>
+            </button>
+          )}
+
+          {permittedModules.includes('users') && (
+            <button
+              onClick={() => switchModule('users')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'users'
+                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25'
+                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+              }`}
+            >
+              <Users className="w-4 h-4 shrink-0" />
+              <span>Users & Scope</span>
+            </button>
+          )}
+        </nav>
+
         {/* Mobile Navigation Bar */}
         <div className="md:hidden flex items-center justify-start py-2 border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto space-x-1.5">
           {permittedModules.includes('consolidated') && (
@@ -584,7 +587,7 @@ export default function Navbar() {
                 activeModule === 'consolidated' ? 'bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Consolidated
+              {consolidatedLabel}
             </button>
           )}
           {permittedModules.includes('divisions') && (
