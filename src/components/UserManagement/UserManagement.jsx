@@ -157,6 +157,7 @@ export default function UserManagement() {
     candidateName: '',
     targetRole: 'captain', // 'captain' | 'manager'
     targetTeam: 'Unity-II',
+    officialEmail: '',
     assignedAgents: [],
   });
 
@@ -552,22 +553,28 @@ export default function UserManagement() {
     }
   };
 
-  const handleConfirmPromotion = (e) => {
+  const handleConfirmPromotion = async (e) => {
     e.preventDefault();
     if (!promotionData.candidateName) {
       alert('Please select an employee to promote.');
       return;
     }
+    const cleanEmail = String(promotionData.officialEmail || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@centuryply\.com$/i.test(cleanEmail)) {
+      alert('Please enter a valid official @centuryply.com email ID for the newly promoted Captain/Manager.');
+      return;
+    }
     try {
-      promoteEmployee(
+      await promoteEmployee(
         promotionData.candidateName,
         promotionData.targetRole,
         promotionData.assignedAgents,
-        promotionData.targetTeam
+        promotionData.targetTeam,
+        cleanEmail
       );
       setAlertMsg({
         type: 'success',
-        text: `Successfully promoted "${promotionData.candidateName}" to ${promotionData.targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain'}! Assigned team members updated across all systems.`,
+        text: `Successfully promoted "${promotionData.candidateName}" to ${promotionData.targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain'} (${cleanEmail})! Full team scope & Fatal Alert mail chain updated.`,
         canRevert: false,
         revertTarget: '',
       });
@@ -576,6 +583,7 @@ export default function UserManagement() {
         candidateName: '',
         targetRole: 'captain',
         targetTeam: 'Unity-II',
+        officialEmail: '',
         assignedAgents: [],
       });
       setTimeout(() => setAlertMsg({ type: '', text: '', canRevert: false, revertTarget: '' }), 5000);
@@ -3148,10 +3156,14 @@ export default function UserManagement() {
                   onChange={(e) => {
                     const cand = e.target.value;
                     const matched = activeRms.find((r) => r.rm_name === cand);
+                    const existingOfficial = (matched?.email || '').toLowerCase().endsWith('@centuryply.com')
+                      ? matched.email.toLowerCase()
+                      : (cand ? `${cand.toLowerCase().trim().replace(/\s+/g, '.')}@centuryply.com` : '');
                     setPromotionData((prev) => ({
                       ...prev,
                       candidateName: cand,
                       targetTeam: matched?.team_name || prev.targetTeam,
+                      officialEmail: existingOfficial,
                     }));
                   }}
                   className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-semibold"
@@ -3195,6 +3207,23 @@ export default function UserManagement() {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                  Official <span className="text-purple-600 dark:text-purple-400 font-bold">@centuryply.com</span> Email ID *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={promotionData.officialEmail || ''}
+                  onChange={(e) => setPromotionData((prev) => ({ ...prev, officialEmail: e.target.value }))}
+                  placeholder="e.g. aparna.biswas@centuryply.com"
+                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-medium"
+                />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Upgrades login email to this official <code>@centuryply.com</code> ID, grants full Captain/Team scope, and sets this email as the primary Fatal Alert recipient for the team.
+                </p>
               </div>
 
               {promotionData.targetRole === 'captain' && (

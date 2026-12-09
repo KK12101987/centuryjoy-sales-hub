@@ -309,7 +309,7 @@ function createSeedQaOps() {
       'Catlyst-I': { to: ['pallabi.chura@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
       'SoarZone-II': { to: ['ranjana.m@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
       'SoarZone-I': { to: ['shiuli.b@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
-      'Zenith Pod': { to: ['silpa.palchina@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
+      'Zenith Pod': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
     },
     mailChainHistory: [],
     coachingLogs: []
@@ -409,6 +409,34 @@ export async function getManifest() {
 }
 
 const GOVERNANCE_SYNC_VERSION = '2026-12-09-digital-joy-rm-sync';
+const QA_OPS_SYNC_VERSION = '2026-12-09-unity1-manager-fallback';
+
+function applyQaOpsMailChainSync(qaOpsData) {
+  const chains = { ...(qaOpsData.teamEmailChains || {}) };
+  const unity1 = chains['Unity-I'] || {};
+  const unity1To = Array.isArray(unity1.to) ? unity1.to : [];
+  if (unity1To.length === 0 || unity1To.some((e) => e.toLowerCase().includes('mousumi'))) {
+    chains['Unity-I'] = {
+      to: ['arijit.nath@centuryply.com'],
+      cc: (Array.isArray(unity1.cc) ? unity1.cc : ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'])
+        .filter((e) => !e.toLowerCase().includes('mousumi') && e.toLowerCase() !== 'arijit.nath@centuryply.com')
+    };
+  }
+  const zenith = chains['Zenith Pod'] || {};
+  const zenithTo = Array.isArray(zenith.to) ? zenith.to : [];
+  if (zenithTo.some((e) => e.toLowerCase().includes('silpa'))) {
+    chains['Zenith Pod'] = {
+      to: ['arijit.nath@centuryply.com'],
+      cc: (Array.isArray(zenith.cc) ? zenith.cc : ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'])
+        .filter((e) => !e.toLowerCase().includes('silpa') && e.toLowerCase() !== 'arijit.nath@centuryply.com')
+    };
+  }
+  return {
+    ...qaOpsData,
+    qaOpsSyncVersion: QA_OPS_SYNC_VERSION,
+    teamEmailChains: chains
+  };
+}
 
 function applyDigitalJoyGovernanceSync(govData) {
   const freshHierarchy = JSON.parse(JSON.stringify(loadSeedJson('hierarchy.json')));
@@ -452,6 +480,12 @@ export async function readDomain(domainKey) {
       const synced = applyDigitalJoyGovernanceSync(existing.data);
       const { etag } = await writeRawObject(pathname, synced);
       await bumpManifestVersion('governance');
+      return { data: synced, etag };
+    }
+    if (domainKey === 'qaOps' && existing.data?.qaOpsSyncVersion !== QA_OPS_SYNC_VERSION) {
+      const synced = applyQaOpsMailChainSync(existing.data);
+      const { etag } = await writeRawObject(pathname, synced);
+      await bumpManifestVersion('qaOps');
       return { data: synced, etag };
     }
     return existing;

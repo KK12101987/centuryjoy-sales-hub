@@ -945,6 +945,110 @@ export default async function handler(req, res) {
       });
     }
 
+    if (action === 'promote_employee') {
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      const candidateName = String(body.candidateName || '').trim();
+      const targetRole = body.targetRole === 'manager' ? 'manager' : 'captain';
+      const teamName = String(body.teamName || '').trim();
+      const managerName = String(body.managerName || 'Arijit Nath').trim();
+      const officialEmail = String(body.officialEmail || '').trim().toLowerCase();
+      const previousEmail = String(body.previousEmail || '').trim().toLowerCase();
+
+      if (!candidateName) {
+        return sendSanitizedError(res, 400, 'Candidate name is required for promotion.');
+      }
+      if (!EMAIL_REGEX.test(officialEmail) || !officialEmail.endsWith('@centuryply.com')) {
+        return sendSanitizedError(res, 400, 'An official @centuryply.com email address is required for promoted Captains/Managers.');
+      }
+
+      const fullModules = ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
+      const { data: gov, manifest: govManifest } = await updateDomain('governance', (cur) => {
+        const list = cur.users || [];
+        const candLower = candidateName.toLowerCase();
+        const conflict = list.find(
+          (u) =>
+            (u.email || '').toLowerCase() === officialEmail &&
+            (u.name || '').toLowerCase().trim() !== candLower &&
+            (u.rmName || '').toLowerCase().trim() !== candLower &&
+            (u.email || '').toLowerCase() !== previousEmail
+        );
+        if (conflict) {
+          throw new Error(`Email "${officialEmail}" is already assigned to another user (${conflict.name}).`);
+        }
+
+        const idx = list.findIndex(
+          (u) =>
+            (previousEmail && (u.email || '').toLowerCase() === previousEmail) ||
+            (u.rmName || '').toLowerCase().trim() === candLower ||
+            (u.name || '').toLowerCase().trim() === candLower
+        );
+
+        const nextProfile = {
+          name: escapeHtml(candidateName.slice(0, 100)),
+          email: officialEmail,
+          role: targetRole,
+          managerKey: targetRole === 'manager' ? candidateName : managerName,
+          captainKey: targetRole === 'captain' ? candidateName : null,
+          teamName: teamName || null,
+          designation: targetRole === 'manager' ? 'Senior Manager' : `Pod Captain (${teamName || 'Pod'})`,
+          permittedModules: fullModules,
+          status: 'active',
+          updatedAt: new Date().toISOString()
+        };
+
+        let nextUsers;
+        if (idx !== -1) {
+          nextUsers = [...list];
+          nextUsers[idx] = { ...list[idx], ...nextProfile };
+        } else {
+          const cred = hashPassword('123456');
+          nextUsers = [
+            ...list,
+            {
+              ...nextProfile,
+              isPhysicalOnly: false,
+              canUploadQA: false,
+              canUploadL2: false,
+              mustChangePassword: true,
+              passwordChanged: false,
+              passwordSalt: cred.salt,
+              passwordHash: cred.hash,
+              isProtected: false,
+              createdAt: new Date().toISOString()
+            }
+          ];
+        }
+        return { ...cur, users: nextUsers };
+      });
+
+      let qaVersions = {};
+      if (teamName) {
+        const { manifest: qaManifest } = await updateDomain('qaOps', (cur) => {
+          const chains = { ...(cur.teamEmailChains || {}) };
+          const existingChain = chains[teamName] || {};
+          const mgrEmail = `${managerName.toLowerCase().replace(/\s+/g, '.')}@centuryply.com`;
+          const baseCc = Array.isArray(existingChain.cc)
+            ? existingChain.cc
+            : [mgrEmail, 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'];
+          const nextCc = Array.from(
+            new Set([mgrEmail, ...baseCc].filter((e) => e && e.toLowerCase() !== officialEmail && !e.toLowerCase().includes('mousumi')))
+          );
+          chains[teamName] = {
+            to: [officialEmail],
+            cc: nextCc
+          };
+          return { ...cur, teamEmailChains: chains };
+        });
+        qaVersions = qaManifest.versions;
+      }
+
+      return res.status(200).json({
+        success: true,
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: { ...govManifest.versions, ...qaVersions }
+      });
+    }
+
     if (action === 'update_hierarchy') {
       if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
       if (!body.hierarchy || typeof body.hierarchy !== 'object') {

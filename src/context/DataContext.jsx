@@ -1722,18 +1722,21 @@ export function DataProvider({ children }) {
 
   const reactivateRm = (rmName) => revertOffboard(rmName);
 
-  const promoteEmployee = (candidateName, targetRole = 'captain', assignedAgents = [], teamName = '') => {
+  const promoteEmployee = async (candidateName, targetRole = 'captain', assignedAgents = [], teamName = '', officialEmail = '') => {
     verifyWatermarkIntegrity();
     const candidate = rmDirectory.find((r) => r.rm_name.toLowerCase() === candidateName.toLowerCase());
     if (!candidate) return null;
     const manager = candidate.manager_name || 'Arijit Nath';
     const finalTeam = teamName || candidate.team_name || 'Unity-II';
+    const cleanOfficialEmail = String(officialEmail || '').trim().toLowerCase();
+    const previousEmail = (candidate.email || '').trim().toLowerCase();
 
     let promotedCandidate = null;
     const updatedRms = rmDirectory.map((rm) => {
       if (rm.rm_name.toLowerCase() === candidateName.toLowerCase()) {
         promotedCandidate = {
           ...rm,
+          email: cleanOfficialEmail || rm.email,
           designation: targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain',
           captain_name: targetRole === 'captain' ? candidateName : rm.captain_name,
           team_name: finalTeam,
@@ -1759,15 +1762,20 @@ export function DataProvider({ children }) {
     const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
     if (targetRole === 'captain') {
       if (!tree[manager]) tree[manager] = {};
-      tree[manager][candidateName] = assignedAgents.length > 0 ? assignedAgents : [candidateName];
+      const finalMembers = Array.from(new Set([candidateName, ...assignedAgents]));
+      tree[manager][candidateName] = finalMembers;
       for (const cap in tree[manager]) {
         if (cap !== candidateName) {
           if (cap.includes('(Interim:') && cap.toLowerCase().includes((finalTeam || '').toLowerCase())) {
             delete tree[manager][cap];
           } else {
             tree[manager][cap] = (tree[manager][cap] || []).filter(
-              (ag) => !assignedAgents.includes(ag) && ag !== candidateName
+              (ag) => !finalMembers.includes(ag)
             );
+            // Remove empty placeholder pod like "Unity - 1" once its members are transferred to the new captain
+            if (tree[manager][cap].length === 0 && cap.toLowerCase().startsWith('unity')) {
+              delete tree[manager][cap];
+            }
           }
         }
       }
@@ -1777,7 +1785,38 @@ export function DataProvider({ children }) {
     const nextHierarchy = { ...hierarchy, tree };
     setHierarchy(nextHierarchy);
 
-    syncGovernanceSnapshot({ rmDirectory: updatedRms, hierarchy: nextHierarchy });
+    await syncGovernanceSnapshot({ rmDirectory: updatedRms, hierarchy: nextHierarchy });
+
+    if (cleanOfficialEmail) {
+      const res = await mutateCloud({
+        action: 'promote_employee',
+        candidateName,
+        targetRole,
+        teamName: finalTeam,
+        managerName: manager,
+        officialEmail: cleanOfficialEmail,
+        previousEmail
+      });
+      if (Array.isArray(res.users)) {
+        setUsers(res.users);
+      }
+      if (finalTeam) {
+        setTeamEmailChains((prev) => {
+          const existingChain = prev?.[finalTeam] || {};
+          const mgrEmail = `${manager.toLowerCase().replace(/\s+/g, '.')}@centuryply.com`;
+          const baseCc = Array.isArray(existingChain.cc)
+            ? existingChain.cc
+            : [mgrEmail, 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'];
+          return {
+            ...prev,
+            [finalTeam]: {
+              to: [cleanOfficialEmail],
+              cc: Array.from(new Set([mgrEmail, ...baseCc].filter((e) => e && e.toLowerCase() !== cleanOfficialEmail && !e.toLowerCase().includes('mousumi'))))
+            }
+          };
+        });
+      }
+    }
     return promotedCandidate;
   };
 
