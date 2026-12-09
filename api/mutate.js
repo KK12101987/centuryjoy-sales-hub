@@ -753,6 +753,205 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, entry, versions: manifest.versions });
     }
 
+    if (action === 'coaching_create') {
+      if (!['admin', 'manager', 'captain', 'auditor'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only Managers, Captains, QA Auditors, or Admins can raise coaching tickets.');
+      }
+      const rec = body.record || {};
+      const rmName = String(rec.rmName || '').trim();
+      if (!rmName) return sendSanitizedError(res, 400, 'RM Name is required to raise a coaching ticket.');
+
+      const { data: gov } = await readDomain('governance');
+      const govUsers = gov?.users || [];
+      const govRms = gov?.rmDirectory || [];
+
+      const rmDirRec = govRms.find((r) => (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase());
+      const teamName = String(rec.teamName || rmDirRec?.team_name || '').trim();
+      const captainName = String(rec.captainName || rmDirRec?.captain_name || '').trim();
+      const managerName = String(rec.managerName || rmDirRec?.manager_name || 'Arijit Nath').trim();
+      const targetAuditor = String(rec.targetAuditor || 'Arindam Mitra').trim();
+
+      const capClean = captainName.toLowerCase();
+      const activeCaptainUser = govUsers.find(
+        (u) =>
+          u.role === 'captain' &&
+          u.status !== 'inactive' &&
+          u.status !== 'suspended' &&
+          ((teamName && (u.teamName || '').toLowerCase().trim() === teamName.toLowerCase()) ||
+            (capClean && !capClean.startsWith('unity') && (u.name || '').toLowerCase().trim() === capClean))
+      );
+
+      const rmUser = govUsers.find(
+        (u) =>
+          (u.rmName || '').toLowerCase().trim() === rmName.toLowerCase() ||
+          (u.name || '').toLowerCase().trim() === rmName.toLowerCase()
+      );
+      const rmEmail = (rmDirRec?.email || rmUser?.email || '').trim().toLowerCase();
+      const mgrUser = govUsers.find((u) => u.role === 'manager' && (u.name || '').toLowerCase().trim() === managerName.toLowerCase());
+      const managerEmail = (mgrUser?.email || `${managerName.toLowerCase().replace(/\s+/g, '.')}@centuryply.com`).trim().toLowerCase();
+      const audUser = govUsers.find(
+        (u) =>
+          (u.name || '').toLowerCase().trim() === targetAuditor.toLowerCase() ||
+          (targetAuditor.toLowerCase().includes('sayan') && (u.name || '').toLowerCase().includes('sayan')) ||
+          (targetAuditor.toLowerCase().includes('arnab') && (u.name || '').toLowerCase().includes('arnab')) ||
+          (targetAuditor.toLowerCase().includes('arindam') && (u.name || '').toLowerCase().includes('arindam'))
+      );
+
+      const nowIso = new Date().toISOString();
+      const ticket = {
+        id: Date.now(),
+        ticketId: `CT-${String(Date.now()).slice(-5)}`,
+        rmName,
+        rmEmail,
+        teamName,
+        captainName: activeCaptainUser ? activeCaptainUser.name : captainName,
+        captainEmail: activeCaptainUser ? activeCaptainUser.email.toLowerCase() : '',
+        requiresCaptainSignOff: Boolean(activeCaptainUser),
+        managerName,
+        managerEmail,
+        targetAuditor,
+        auditorEmail: (audUser?.email || 'arindam.centuryply@gmail.com').trim().toLowerCase(),
+        raisedBy: actor.name || rec.supervisor || 'Supervisor',
+        raisedByRole: actor.role,
+        raisedAt: nowIso,
+        date: String(rec.date || nowIso.slice(0, 10)),
+        focus: String(rec.focus || '').trim().slice(0, 500),
+        notes: String(rec.notes || '').trim().slice(0, 1500),
+        auditId: rec.auditId || null,
+        fatalCountBefore: Number(rec.fatalCountBefore || 0),
+        status: 'Open',
+        acceptedBy: null,
+        acceptedAt: null,
+        scheduledAt: null,
+        gmeetLink: '',
+        rmSignedOff: false,
+        rmSignedBy: null,
+        rmSignedAt: null,
+        captainSignedOff: false,
+        captainSignedBy: null,
+        captainSignedAt: null,
+        acknowledgedAt: null,
+        closedBy: null,
+        closedAt: null,
+        loggedAt: nowIso
+      };
+
+      const { manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        coachingLogs: [ticket, ...(cur.coachingLogs || [])]
+      }));
+      return res.status(200).json({ success: true, ticket, versions: manifest.versions });
+    }
+
+    if (action === 'coaching_accept') {
+      if (!['admin', 'auditor'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only QA Auditors, Nabonita Roy, Arindam Mitra, or Admins can accept & schedule coaching tickets.');
+      }
+      const targetId = String(body.ticketId || body.id || '').trim();
+      const gmeetLink = String(body.gmeetLink || '').trim();
+      const scheduledAt = String(body.scheduledAt || '').trim();
+      if (!targetId) return sendSanitizedError(res, 400, 'Ticket ID is required.');
+      if (!gmeetLink || !/^https:\/\/(meet\.google\.com|calendar\.google\.com)\//i.test(gmeetLink)) {
+        return sendSanitizedError(res, 400, 'Please enter a valid Google Meet link (https://meet.google.com/...).');
+      }
+
+      let updatedTicket = null;
+      const nowIso = new Date().toISOString();
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const list = cur.coachingLogs || [];
+        const nextList = list.map((t) => {
+          if (String(t.id) === targetId || String(t.ticketId) === targetId) {
+            updatedTicket = {
+              ...t,
+              status: 'Scheduled',
+              gmeetLink,
+              scheduledAt: scheduledAt || t.date || nowIso.slice(0, 10),
+              acceptedBy: actor.name,
+              acceptedByEmail: actor.email,
+              acceptedAt: nowIso
+            };
+            return updatedTicket;
+          }
+          return t;
+        });
+        return { ...cur, coachingLogs: nextList };
+      });
+      if (!updatedTicket) return sendSanitizedError(res, 404, 'Coaching ticket not found.');
+      return res.status(200).json({ success: true, ticket: updatedTicket, versions: manifest.versions });
+    }
+
+    if (action === 'coaching_signoff') {
+      if (!['admin', 'captain', 'rm', 'manager'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only the RM or Pod Captain can sign off coaching.');
+      }
+      const targetId = String(body.ticketId || body.id || '').trim();
+      const signOffRole = body.signOffRole === 'captain' ? 'captain' : 'rm';
+      if (!targetId) return sendSanitizedError(res, 400, 'Ticket ID is required.');
+
+      let updatedTicket = null;
+      let justCompletedAck = false;
+      const nowIso = new Date().toISOString();
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const list = cur.coachingLogs || [];
+        const nextList = list.map((t) => {
+          if (String(t.id) === targetId || String(t.ticketId) === targetId) {
+            const wasAck = t.status === 'Acknowledged' || t.status === 'Closed';
+            const next = { ...t };
+            if (signOffRole === 'rm') {
+              next.rmSignedOff = true;
+              next.rmSignedBy = actor.name;
+              next.rmSignedAt = nowIso;
+            } else {
+              next.captainSignedOff = true;
+              next.captainSignedBy = actor.name;
+              next.captainSignedAt = nowIso;
+            }
+            const readyToClose = Boolean(next.rmSignedOff) && (!next.requiresCaptainSignOff || Boolean(next.captainSignedOff));
+            if (readyToClose && t.status !== 'Closed') {
+              next.status = 'Acknowledged';
+              next.acknowledgedAt = next.acknowledgedAt || nowIso;
+              if (!wasAck) justCompletedAck = true;
+            }
+            updatedTicket = next;
+            return next;
+          }
+          return t;
+        });
+        return { ...cur, coachingLogs: nextList };
+      });
+      if (!updatedTicket) return sendSanitizedError(res, 404, 'Coaching ticket not found.');
+      return res.status(200).json({ success: true, ticket: updatedTicket, justCompletedAck, versions: manifest.versions });
+    }
+
+    if (action === 'coaching_close') {
+      if (!['admin', 'auditor'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only QA Auditors, Nabonita Roy, Arindam Mitra, or Admins can close coaching tickets.');
+      }
+      const targetId = String(body.ticketId || body.id || '').trim();
+      if (!targetId) return sendSanitizedError(res, 400, 'Ticket ID is required.');
+
+      let updatedTicket = null;
+      const nowIso = new Date().toISOString();
+      const { manifest } = await updateDomain('qaOps', (cur) => {
+        const list = cur.coachingLogs || [];
+        const nextList = list.map((t) => {
+          if (String(t.id) === targetId || String(t.ticketId) === targetId) {
+            updatedTicket = {
+              ...t,
+              status: 'Closed',
+              closedBy: actor.name,
+              closedAt: nowIso
+            };
+            return updatedTicket;
+          }
+          return t;
+        });
+        return { ...cur, coachingLogs: nextList };
+      });
+      if (!updatedTicket) return sendSanitizedError(res, 404, 'Coaching ticket not found.');
+      return res.status(200).json({ success: true, ticket: updatedTicket, versions: manifest.versions });
+    }
+
     // ------------------------------------------------------------------------
     // 5. GOVERNANCE: PUBLIC MODULE GATES, USERS CRUD, HIERARCHY & RM DIRECTORY
     // ------------------------------------------------------------------------

@@ -728,7 +728,22 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
         const c = normRm(a.rm_name);
         return c !== a.rm_name ? { ...a, rm_name: c } : a;
       }),
-      dialerCalls: filterByRole.dialerCalls(domainBlobs.qaOps.dialerCalls, rmDir)
+      dialerCalls: filterByRole.dialerCalls(domainBlobs.qaOps.dialerCalls, rmDir),
+      coachingLogs: (domainBlobs.qaOps.coachingLogs || []).filter((c) => {
+        if (role === 'admin' || role === 'auditor' || sessionUser?.managerKey === 'all') return true;
+        if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+          return (c.managerName || '').toLowerCase() === effectiveMgr.toLowerCase();
+        }
+        if (role === 'captain') {
+          const capMatch = effectiveCap && (c.captainName || '').toLowerCase() === effectiveCap.toLowerCase();
+          const teamMatch = sessionUser?.teamName && (c.teamName || '').toLowerCase() === sessionUser.teamName.toLowerCase();
+          return capMatch || teamMatch;
+        }
+        if (role === 'rm' && rmMatchSet) {
+          return rmMatchSet.has((c.rmName || '').toLowerCase().trim());
+        }
+        return false;
+      })
     };
   }
   if (domainBlobs.governance !== undefined) {

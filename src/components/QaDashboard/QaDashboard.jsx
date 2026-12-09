@@ -11,6 +11,7 @@ import {
 } from '../../utils/auth';
 import QaScorecard from './QaScorecard';
 import QcToolsSuite from './QcToolsSuite';
+import CoachingTicketsPanel from '../Coaching/CoachingTicketsPanel';
 import { exportToCsv } from '../../utils/exportCsv';
 import { 
   CheckCircle2, 
@@ -33,7 +34,8 @@ import {
   Download,
   Award,
   FileEdit,
-  ClipboardCheck
+  ClipboardCheck,
+  GraduationCap
 } from 'lucide-react';
 
 export default function QaDashboard() {
@@ -55,7 +57,8 @@ export default function QaDashboard() {
     currentUser,
     publicModulesConfig,
     selectedMonth,
-    activeDatasetMeta
+    activeDatasetMeta,
+    coachingLogs
   } = useData();
 
   const qaPublicAccess = getQaPublicAccess(currentUser, publicModulesConfig);
@@ -714,6 +717,19 @@ export default function QaDashboard() {
               <span>History ({scopedQaAudits.length})</span>
             </button>
             )}
+
+            {/* Coaching Tickets & Sign-Off */}
+            {!isInsightsOnly && (
+            <button
+              onClick={() => setActiveTab('coaching')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                effectiveTab === 'coaching' ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+              <span>Coaching Tickets ({(coachingLogs || []).length})</span>
+            </button>
+            )}
           </div>
 
           {/* Direct Upload QA / Dialer Trigger (Restricted to Authorized QA Uploaders) */}
@@ -1060,6 +1076,11 @@ export default function QaDashboard() {
       )}
 
       {/* TAB 3: SEVEN QUALITY CONTROL (7 QC) TOOLS DASHBOARD */}
+      {/* TAB 4: COACHING TICKETS & SIGN-OFF */}
+      {!isInsightsOnly && effectiveTab === 'coaching' && (
+        <CoachingTicketsPanel title="Coaching Requests, GMeet Scheduling & Sign-Offs" />
+      )}
+
       {/* TAB 0: 7 QC TOOLS ANALYTICS SUITE (Never rendered for RM role) */}
       {!isRmUser && effectiveTab === 'qctools' && (
         <div className="space-y-6">

@@ -4,6 +4,7 @@ import { formatINR, nf, fmtDuration } from '../../utils/formatters';
 import { verifyWatermarkIntegrity } from '../../utils/integrity';
 import { exportToCsv } from '../../utils/exportCsv';
 import CenturyJoyLogo from '../Common/CenturyJoyLogo';
+import CoachingTicketsPanel from '../Coaching/CoachingTicketsPanel';
 import { 
   CreditCard, 
   PhoneCall, 
@@ -96,7 +97,8 @@ export default function ManagerHub() {
     availableMonths,
     selectedMonth,
     coachingLogs,
-    logCoachingAction
+    logCoachingAction,
+    createCoachingTicket
   } = useData();
 
   // Dynamic Senior Managers & Pod Captains derived from live hierarchy + active rmDirectory + customTeams
@@ -731,34 +733,47 @@ export default function ManagerHub() {
     }
   };
 
-  const handleSaveCoaching = (e) => {
+  const handleSaveCoaching = async (e) => {
     e.preventDefault();
     if (!coachingTarget) return;
 
-    if (logCoachingAction) {
-      logCoachingAction({
-        rmName: coachingTarget.rm_name,
-        teamName: coachingTarget.team_name || activePodConfig.team,
-        captainName: coachingTarget.captain_name || activePodConfig.captain || activeCaptainName,
-        managerName: coachingTarget.manager_name || (viewType === 'pod' || isCaptain ? activePodConfig.manager : activeManagerName),
-        supervisor: coachingDelegation.senderName,
-        senderRole: coachingDelegation.senderRole,
-        senderName: coachingDelegation.senderName,
-        targetAuditor: coachingTargetAuditor,
-        delegationLevel: coachingDelegation.isEscalation 
-          ? 'Senior Manager Escalation (≥3 Fatals)' 
-          : 'Pod Captain Coaching (<3 Fatals)',
-        date: coachingDate,
-        focus: coachingFocus,
-        notes: coachingNotes,
-        status: coachingStatus,
-        fatalCountBefore: coachingTarget.fatalCount
-      });
-    }
+    const payload = {
+      rmName: coachingTarget.rm_name,
+      teamName: coachingTarget.team_name || activePodConfig.team,
+      captainName: coachingTarget.captain_name || activePodConfig.captain || activeCaptainName,
+      managerName: coachingTarget.manager_name || (viewType === 'pod' || isCaptain ? activePodConfig.manager : activeManagerName),
+      supervisor: coachingDelegation.senderName,
+      senderRole: coachingDelegation.senderRole,
+      senderName: coachingDelegation.senderName,
+      targetAuditor: coachingTargetAuditor,
+      delegationLevel: coachingDelegation.isEscalation 
+        ? 'Senior Manager Escalation (≥3 Fatals)' 
+        : 'Pod Captain Coaching (<3 Fatals)',
+      date: coachingDate,
+      focus: coachingFocus,
+      notes: coachingNotes,
+      status: 'Open',
+      fatalCountBefore: coachingTarget.fatalCount
+    };
 
-    setCoachingToast(`✓ Coaching session successfully logged for ${coachingTarget.rm_name}!`);
-    setTimeout(() => setCoachingToast(""), 4000);
-    setCoachingTarget(null);
+    try {
+      if (createCoachingTicket) {
+        const res = await createCoachingTicket(payload);
+        setCoachingToast(
+          res?.emailResult?.delivered
+            ? `✓ Coaching Ticket ${res?.ticket?.ticketId || ''} raised & emailed to Nabonita Roy (CC: Arpan Ghosh, Arindam Mitra, Manager & QA)!`
+            : `✓ Coaching Ticket ${res?.ticket?.ticketId || ''} raised in app for ${coachingTarget.rm_name}!`
+        );
+      } else if (logCoachingAction) {
+        logCoachingAction(payload);
+        setCoachingToast(`✓ Coaching session successfully logged for ${coachingTarget.rm_name}!`);
+      }
+      setTimeout(() => setCoachingToast(""), 5000);
+      setCoachingTarget(null);
+    } catch (err) {
+      setCoachingToast(err?.message || 'Failed to raise coaching ticket.');
+      setTimeout(() => setCoachingToast(""), 5000);
+    }
   };
 
   return (
@@ -1456,6 +1471,9 @@ export default function ManagerHub() {
 
         </div>
       )}
+
+      {/* Shared Coaching Tickets & Audit Log across Divisions & Pods */}
+      <CoachingTicketsPanel title="Coaching Request Tickets & Audit Log" />
 
       {/* ============================================================= */}
       {/* 3. LOG COUNSELING / COACHING SESSION MODAL                    */}

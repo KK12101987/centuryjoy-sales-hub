@@ -1275,6 +1275,140 @@ export function DataProvider({ children }) {
     return entry;
   };
 
+  const dispatchCoachingEmail = async (type, ticket, toList, ccList) => {
+    const cleanTo = Array.from(new Set((toList || []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean)));
+    const cleanCc = Array.from(new Set((ccList || []).map((e) => String(e || '').trim().toLowerCase()).filter((e) => e && !cleanTo.includes(e))));
+    if (cleanTo.length === 0) return { delivered: false };
+    try {
+      const res = await secureFetch('/api/send-coaching-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type,
+          to: cleanTo,
+          cc: cleanCc,
+          replyTo: currentUser?.email || undefined,
+          ticketId: ticket.ticketId,
+          rmName: ticket.rmName,
+          teamName: ticket.teamName,
+          captainName: ticket.captainName,
+          managerName: ticket.managerName,
+          raisedBy: ticket.raisedBy,
+          targetAuditor: ticket.targetAuditor,
+          focus: ticket.focus,
+          notes: ticket.notes,
+          date: ticket.date,
+          scheduledAt: ticket.scheduledAt,
+          gmeetLink: ticket.gmeetLink,
+          acceptedBy: ticket.acceptedBy,
+          rmSignedBy: ticket.rmSignedBy,
+          rmSignedAt: ticket.rmSignedAt,
+          captainSignedBy: ticket.captainSignedBy,
+          captainSignedAt: ticket.captainSignedAt,
+          requiresCaptainSignOff: ticket.requiresCaptainSignOff
+        })
+      });
+      const result = await res.json().catch(() => ({}));
+      if (res.ok && result.delivered) {
+        return { delivered: true, to: cleanTo, cc: cleanCc };
+      }
+      if (typeof window !== 'undefined' && result.subject) {
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(cleanTo.join(','))}&cc=${encodeURIComponent(cleanCc.join(','))}&su=${encodeURIComponent(result.subject)}&body=${encodeURIComponent(`Ticket: ${ticket.ticketId}\nRM: ${ticket.rmName} (${ticket.teamName})\nFocus: ${ticket.focus || ''}${ticket.gmeetLink ? `\nGoogle Meet: ${ticket.gmeetLink}` : ''}`)}`;
+        window.open(gmailUrl, '_blank');
+      }
+      return { delivered: false, fallbackOpened: true, to: cleanTo, cc: cleanCc };
+    } catch {
+      return { delivered: false };
+    }
+  };
+
+  const createCoachingTicket = async (coachingRecord) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'coaching_create', record: coachingRecord });
+    if (res.ticket) {
+      const curQaOps = cacheSnapshotRef.current.qaOps || {};
+      const updated = [res.ticket, ...(curQaOps.coachingLogs || coachingLogs || [])];
+      setCoachingLogs(updated);
+      cacheSnapshotRef.current.qaOps = { ...curQaOps, coachingLogs: updated };
+      persistCacheSnapshot();
+
+      const emailResult = await dispatchCoachingEmail(
+        'raised',
+        res.ticket,
+        ['nabonita.roy@centuryply.com'],
+        ['arpan.ghosh@centuryply.com', 'arindam.centuryply@gmail.com', res.ticket.managerEmail, res.ticket.auditorEmail]
+      );
+      return { ticket: res.ticket, emailResult };
+    }
+    return { ticket: null };
+  };
+
+  const acceptCoachingTicket = async (ticketId, { gmeetLink, scheduledAt }) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'coaching_accept', ticketId, gmeetLink, scheduledAt });
+    if (res.ticket) {
+      const curQaOps = cacheSnapshotRef.current.qaOps || {};
+      const updated = (curQaOps.coachingLogs || coachingLogs || []).map((t) =>
+        (t.id === res.ticket.id || t.ticketId === res.ticket.ticketId) ? res.ticket : t
+      );
+      setCoachingLogs(updated);
+      cacheSnapshotRef.current.qaOps = { ...curQaOps, coachingLogs: updated };
+      persistCacheSnapshot();
+
+      const toList = [res.ticket.rmEmail, res.ticket.captainEmail].filter(Boolean);
+      const emailResult = await dispatchCoachingEmail(
+        'scheduled',
+        res.ticket,
+        toList.length > 0 ? toList : [res.ticket.managerEmail],
+        ['nabonita.roy@centuryply.com', 'arpan.ghosh@centuryply.com', 'arindam.centuryply@gmail.com', res.ticket.managerEmail, res.ticket.auditorEmail]
+      );
+      return { ticket: res.ticket, emailResult };
+    }
+    return { ticket: null };
+  };
+
+  const signOffCoachingTicket = async (ticketId, signOffRole) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'coaching_signoff', ticketId, signOffRole });
+    if (res.ticket) {
+      const curQaOps = cacheSnapshotRef.current.qaOps || {};
+      const updated = (curQaOps.coachingLogs || coachingLogs || []).map((t) =>
+        (t.id === res.ticket.id || t.ticketId === res.ticket.ticketId) ? res.ticket : t
+      );
+      setCoachingLogs(updated);
+      cacheSnapshotRef.current.qaOps = { ...curQaOps, coachingLogs: updated };
+      persistCacheSnapshot();
+
+      let emailResult = null;
+      if (res.justCompletedAck) {
+        emailResult = await dispatchCoachingEmail(
+          'acknowledged',
+          res.ticket,
+          ['nabonita.roy@centuryply.com'],
+          ['arpan.ghosh@centuryply.com', 'arindam.centuryply@gmail.com', res.ticket.managerEmail, res.ticket.auditorEmail]
+        );
+      }
+      return { ticket: res.ticket, justCompletedAck: res.justCompletedAck, emailResult };
+    }
+    return { ticket: null };
+  };
+
+  const closeCoachingTicket = async (ticketId) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'coaching_close', ticketId });
+    if (res.ticket) {
+      const curQaOps = cacheSnapshotRef.current.qaOps || {};
+      const updated = (curQaOps.coachingLogs || coachingLogs || []).map((t) =>
+        (t.id === res.ticket.id || t.ticketId === res.ticket.ticketId) ? res.ticket : t
+      );
+      setCoachingLogs(updated);
+      cacheSnapshotRef.current.qaOps = { ...curQaOps, coachingLogs: updated };
+      persistCacheSnapshot();
+      return { ticket: res.ticket };
+    }
+    return { ticket: null };
+  };
+
   const recordUploadEvent = async (recordData) => {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'add_upload_record', record: recordData });
@@ -2285,6 +2419,10 @@ export function DataProvider({ children }) {
     logFatalEmail,
     coachingLogs,
     logCoachingAction,
+    createCoachingTicket,
+    acceptCoachingTicket,
+    signOffCoachingTicket,
+    closeCoachingTicket,
     displayScale,
     setDisplayScale: updateDisplayScale,
     effectiveZoom,
