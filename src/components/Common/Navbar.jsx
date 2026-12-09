@@ -470,17 +470,17 @@ export default function Navbar() {
         </div>
 
         {/* Row 2: Dedicated Two-Tier Hero Module Navigation Bar (Desktop & Tablet) */}
-        <nav className="hidden md:flex items-center gap-2 py-2 border-t border-slate-200/70 dark:border-slate-800/80 overflow-x-auto">
+        <nav className="hidden md:flex items-stretch justify-between gap-2.5 py-2.5 border-t border-slate-200/80 dark:border-slate-800/90 overflow-x-auto">
           {permittedModules.includes('consolidated') && (
             <button
               onClick={() => switchModule('consolidated')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'consolidated'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <LayoutDashboard className="w-5 h-5 shrink-0" />
               <span>{consolidatedLabel}</span>
             </button>
           )}
@@ -488,13 +488,13 @@ export default function Navbar() {
           {permittedModules.includes('divisions') && (
             <button
               onClick={() => switchModule('divisions')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'divisions'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <Layers className="w-4 h-4 shrink-0" />
+              <Layers className="w-5 h-5 shrink-0" />
               <span>
                 {currentUser.role === ROLES.MANAGER
                   ? 'My Division'
@@ -508,15 +508,15 @@ export default function Navbar() {
           {permittedModules.includes('l2') && (
             <button
               onClick={() => switchModule('l2')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'l2'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <CreditCard className="w-4 h-4 shrink-0" />
+              <CreditCard className="w-5 h-5 shrink-0" />
               <span>L2 Approvals</span>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-mono shrink-0 ${
+              <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'l2' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
                 {(scopedTickets || tickets).length}
@@ -527,15 +527,15 @@ export default function Navbar() {
           {permittedModules.includes('productivity') && (
             <button
               onClick={() => switchModule('productivity')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'productivity'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <PhoneCall className="w-4 h-4 shrink-0" />
+              <PhoneCall className="w-5 h-5 shrink-0" />
               <span>RM Telephony</span>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-mono shrink-0 ${
+              <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'productivity' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
                 {(scopedTelephony || telephony).length}
@@ -546,15 +546,15 @@ export default function Navbar() {
           {permittedModules.includes('qa') && (
             <button
               onClick={() => switchModule('qa')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'qa'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
               <span>QA Analytics</span>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-mono shrink-0 ${
+              <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'qa' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
                 {(scopedQaAudits || qaAudits).length}
@@ -565,13 +565,13 @@ export default function Navbar() {
           {permittedModules.includes('users') && (
             <button
               onClick={() => switchModule('users')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'users'
-                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25'
-                  : 'bg-slate-100/80 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-600/30 ring-1 ring-purple-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-purple-400/50 shadow-2xs'
               }`}
             >
-              <Users className="w-4 h-4 shrink-0" />
+              <Users className="w-5 h-5 shrink-0" />
               <span>Users & Scope</span>
             </button>
           )}

@@ -221,11 +221,7 @@ export default function ConsolidatedDashboard() {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {currentUser?.role === 'manager'
-                ? `${currentUser.managerKey} Command Center`
-                : currentUser?.role === 'captain'
-                ? `${currentUser.teamName || currentUser.captainKey} Command Center`
-                : 'Enterprise Command Center'}
+              Century Joy Command Center
             </h1>
             <p className="text-slate-600 dark:text-slate-300 text-sm max-w-2xl">
               {currentUser?.role === 'manager'
