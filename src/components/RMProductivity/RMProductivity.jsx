@@ -69,7 +69,9 @@ const M = {
   ip: { t: 'Idle %', get: (a) => (a.l ? (a.i / a.l) * 100 : null), fmt: fmtP },
   h: { t: 'AHT', get: (a) => (a.k ? a.h / a.k : null), fmt: fmtT },
   b: { t: 'Total Break time', get: (a) => (a.vd ? (a.avg ? a.b / a.vd : a.b) : null), fmt: fmtT },
-  brkp: { t: 'Break %', get: (a) => (a.l ? (a.b / a.l) * 100 : null), fmt: fmtP }
+  bp: { t: 'Productive Break time', get: (a) => (a.vd ? (a.avg ? a.bp / a.vd : a.bp) : null), fmt: fmtT },
+  bnp: { t: 'Non-Productive Break time', get: (a) => (a.vd ? (a.avg ? a.bnp / a.vd : a.bnp) : null), fmt: fmtT },
+  brkp: { t: 'Non-Prod. Break %', get: (a) => (a.l ? (a.bnp / a.l) * 100 : null), fmt: fmtP }
 };
 
 function agg(rs, incx = false) {
@@ -309,7 +311,7 @@ export default function RMProductivity() {
     return agg(periodFiltered, includeOpenSessions);
   }, [periodFiltered, includeOpenSessions]);
 
-  // Flag RMs / daily rows where Break Time exceeds Logged-in Time (normalized to canonical RM names)
+  // Flag RMs / daily rows where Non-Productive Break Time exceeds Logged-in Time
   const breakOverLoginAnomalies = useMemo(() => {
     const canonMap = new Map([['swasitka kolla', 'Swastika Kolla']]);
     for (const rm of rmDirectory || []) {
@@ -317,7 +319,7 @@ export default function RMProductivity() {
       if (rm?.dialer_id && rm?.rm_name) canonMap.set(rm.dialer_id.toLowerCase().trim(), rm.rm_name);
     }
     return periodFiltered
-      .filter((r) => (r.l || 0) > 0 && (r.b || 0) > (r.l || 0))
+      .filter((r) => (r.l || 0) > 0 && (r.bnp || 0) > (r.l || 0))
       .map((r) => ({
         ...r,
         r: canonMap.get(String(r.r || '').toLowerCase().trim()) || r.r
@@ -407,12 +409,12 @@ export default function RMProductivity() {
       'Date', 'Manager', 'Agency', 'RM Captain', 'RM', 
       'Total Calls', 'Connected Calls', 'Not Connected Calls', 
       'Connection %', 'Logged-in Time', 'Idle Time', 'Idle %', 
-      'AHT', 'Break Time', 'Break %'
+      'AHT', 'Productive Break', 'Non-Productive Break', 'Non-Prod. Break %'
     ];
     const rows = periodFiltered.map((r) => {
       const kp = r.n ? ((r.k / r.n) * 100).toFixed(1) + '%' : '0.0%';
       const ip = r.l ? ((r.i / r.l) * 100).toFixed(1) + '%' : '0.0%';
-      const brkp = r.l ? ((r.b / r.l) * 100).toFixed(1) + '%' : '0.0%';
+      const brkp = r.l ? (((r.bnp || 0) / r.l) * 100).toFixed(1) + '%' : '0.0%';
       const aht = r.k ? fmtT(r.h / r.k) : '—';
       return [
         r.d,
@@ -428,7 +430,8 @@ export default function RMProductivity() {
         fmtT(r.i),
         ip,
         aht,
-        fmtT(r.b),
+        fmtT(r.bp || 0),
+        fmtT(r.bnp || 0),
         brkp
       ].join(',');
     });
@@ -539,12 +542,12 @@ export default function RMProductivity() {
       const idleAlert = idlePctVal > 25 ? 'text-amber-500 dark:text-amber-400 font-semibold' : 'text-slate-700 dark:text-slate-300';
 
       const breakPctVal = M.brkp.get(a) || 0;
-      const hasBreakOverLogin = (a.l > 0 && a.b > a.l) || (isLeaf && anomalyRmSet.has(node.label));
+      const hasBreakOverLogin = (a.l > 0 && a.bnp > a.l) || (isLeaf && anomalyRmSet.has(node.label));
       const breakAlert = hasBreakOverLogin
         ? 'text-rose-600 dark:text-rose-400 font-bold'
         : breakPctVal > 20
           ? 'text-amber-500 dark:text-amber-400 font-semibold'
-          : 'text-slate-700 dark:text-slate-300';
+          : 'text-emerald-600 dark:text-emerald-400 font-semibold';
 
       rows.push(
         <tr
@@ -582,9 +585,9 @@ export default function RMProductivity() {
               {hasBreakOverLogin && (
                 <span
                   className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-bold"
-                  title="Break Time exceeds Logged-in Time in source APR"
+                  title="Non-Productive Break Time (LUNCH + BIOBREAK + TEA_BREAK) exceeds Logged-in Time"
                 >
-                  Break &gt; Login
+                  Non-Prod Break &gt; Login
                 </span>
               )}
             </div>
@@ -635,12 +638,17 @@ export default function RMProductivity() {
             {fmtT(M.h.get(a))}
           </td>
 
-          {/* BREAK */}
-          <td className="py-2.5 px-3 text-right text-xs font-mono text-slate-900 dark:text-slate-100">
-            {fmtT(M.b.get(a))}
+          {/* PROD. BREAK */}
+          <td className="py-2.5 px-3 text-right text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+            {fmtT(M.bp.get(a))}
           </td>
 
-          {/* BREAK % */}
+          {/* NON-PROD. BREAK */}
+          <td className="py-2.5 px-3 text-right text-xs font-mono font-semibold text-amber-600 dark:text-amber-400">
+            {fmtT(M.bnp.get(a))}
+          </td>
+
+          {/* NON-PROD. % */}
           <td className={`py-2.5 px-3 text-right text-xs ${breakAlert}`}>
             {fmtP(M.brkp.get(a))}
           </td>
@@ -1043,16 +1051,16 @@ export default function RMProductivity() {
           </div>
         </div>
 
-        {/* Card 6: AVG BREAK / RM / DAY */}
+        {/* Card 6: AVG NON-PROD BREAK / RM / DAY */}
         <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm space-y-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            AVG BREAK / RM / DAY
+            AVG NON-PROD BREAK / RM / DAY
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100 leading-tight">
-            {fmtT(M.b.get(totalSummary))}
+          <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 leading-tight">
+            {fmtT(M.bnp.get(totalSummary))}
           </div>
           <div className="text-[11px] text-slate-400 truncate">
-            {fmtP(M.brkp.get(totalSummary))} of logged-in
+            {fmtP(M.brkp.get(totalSummary))} of login · Prod: {fmtT(M.bp.get(totalSummary))}
           </div>
         </div>
 
@@ -1121,18 +1129,18 @@ export default function RMProductivity() {
           <div className="px-4 py-3 bg-rose-50/90 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-900/50">
             <div className="flex items-center gap-2 mb-1.5">
               <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-              <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wide">
-                Break Time Exceeded Login Hours Alert ({breakOverLoginAnomalies.length} {breakOverLoginAnomalies.length === 1 ? 'Instance' : 'Instances'})
+                <h4 className="text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wide">
+                Non-Productive Break Exceeded Login Hours Alert ({breakOverLoginAnomalies.length} {breakOverLoginAnomalies.length === 1 ? 'Instance' : 'Instances'})
               </h4>
               <span className="text-[11px] text-rose-600/90 dark:text-rose-400/80 hidden sm:inline">
-                • RMs whose recorded break duration exceeded total login duration on the selected date(s)
+                • Non-Productive = LUNCH + BIOBREAK + TEA_BREAK | Productive = CRM_UPDATE, CALL_LISTENING, TEAM_MEET, etc.
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {breakOverLoginAnomalies.map((r, idx) => (
                 <span
                   key={`${r.r}-${r.d}-${idx}`}
-                  title={`${r.r} (${r.d}): Break ${fmtT(r.b)} vs Login ${fmtT(r.l)} (${fmtP((r.b / r.l) * 100)})`}
+                  title={`${r.r} (${r.d}): Non-Prod Break ${fmtT(r.bnp || 0)} vs Login ${fmtT(r.l)} (${fmtP(((r.bnp || 0) / r.l) * 100)})`}
                   className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 shadow-2xs"
                 >
                   {r.r} <span className="ml-1 text-[10px] font-mono text-rose-500 dark:text-rose-400">[{r.d}]</span>
@@ -1180,11 +1188,14 @@ export default function RMProductivity() {
                 <th onClick={() => handleSort('h')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
                   AHT
                 </th>
-                <th onClick={() => handleSort('b')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
-                  BREAK
+                <th onClick={() => handleSort('bp')} className="py-2.5 px-3 text-right cursor-pointer hover:text-emerald-500 text-emerald-700 dark:text-emerald-400" title="All breaks except LUNCH, BIOBREAK & TEA_BREAK">
+                  PROD. BREAK
                 </th>
-                <th onClick={() => handleSort('brkp')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
-                  BREAK %
+                <th onClick={() => handleSort('bnp')} className="py-2.5 px-3 text-right cursor-pointer hover:text-amber-500 text-amber-700 dark:text-amber-400" title="LUNCH + BIOBREAK + TEA_BREAK">
+                  NON-PROD. BREAK
+                </th>
+                <th onClick={() => handleSort('brkp')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500" title="Non-Productive Break % of Logged-in Time">
+                  NON-PROD. %
                 </th>
               </tr>
             </thead>
@@ -1227,10 +1238,13 @@ export default function RMProductivity() {
                 <td className="py-2.5 px-3 text-right text-xs font-mono text-slate-900 dark:text-slate-100">
                   {fmtT(M.h.get(totalSummary))}
                 </td>
-                <td className="py-2.5 px-3 text-right text-xs font-mono text-slate-900 dark:text-slate-100">
-                  {fmtT(M.b.get(totalSummary))}
+                <td className="py-2.5 px-3 text-right text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  {fmtT(M.bp.get(totalSummary))}
                 </td>
-                <td className="py-2.5 px-3 text-right text-xs font-semibold text-amber-500 dark:text-amber-400">
+                <td className="py-2.5 px-3 text-right text-xs font-mono font-semibold text-amber-600 dark:text-amber-400">
+                  {fmtT(M.bnp.get(totalSummary))}
+                </td>
+                <td className={`py-2.5 px-3 text-right text-xs font-semibold ${(M.brkp.get(totalSummary) || 0) > 20 ? 'text-amber-500 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                   {fmtP(M.brkp.get(totalSummary))}
                 </td>
               </tr>

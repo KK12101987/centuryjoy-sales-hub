@@ -410,10 +410,9 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           const h = talk + hold + wrap;
 
           const lunch = parseExcelDuration(row['LUNCH'] || row['Lunch']);
-          const bio = parseExcelDuration(row['BIOBREAK'] || row['Biobreak'] || row['BIO_BREAK']);
+          const bio = parseExcelDuration(row['BIOBREAK'] || row['Biobreak']);
           const tea = parseExcelDuration(row['TEA_BREAK'] || row['Tea Break']);
-          const lunchBrk = parseExcelDuration(row['LUNCH_BREAK'] || row['Lunch Break']);
-          const bnp = lunch + bio + tea + lunchBrk;
+          const bnp = lunch + bio + tea;
           const bp = Math.max(0, b - bnp);
           const tp = h + bp;
           const x = l > 16 * 3600 ? 1 : 0;
