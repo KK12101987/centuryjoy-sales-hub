@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { DataProvider, useData } from './context/DataContext';
 import Navbar from './components/Common/Navbar';
 import LoginPage from './components/Common/LoginPage';
@@ -67,17 +67,30 @@ function AppContent() {
   const permittedModules = currentUser ? getPermittedModules(currentUser, publicModulesConfig) : [];
   const effectiveModule = permittedModules.includes(activeModule) ? activeModule : (permittedModules[0] || null);
 
+  // Option A: Compensated Adaptive Font Scaling when Screen Adaptation zoom < 100%
+  useEffect(() => {
+    const z = Number(effectiveZoom) || 1;
+    const basePx = z < 1 ? Math.min(19.2, 16 / Math.max(0.75, z)) : 16;
+    document.documentElement.style.fontSize = `${basePx.toFixed(2)}px`;
+    return () => {
+      document.documentElement.style.fontSize = '';
+    };
+  }, [effectiveZoom]);
+
   return (
     <div 
       id="app-scale-root"
       style={{ zoom: effectiveZoom }}
       className="min-h-screen w-full bg-slate-50 dark:bg-[#070a12] text-slate-800 dark:text-slate-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-150"
     >
-      {/* Print zoom reset stylesheet */}
+      {/* Print zoom & font reset stylesheet */}
       <style>{`
         @media print {
           #app-scale-root, body, html {
             zoom: 1 !important;
+          }
+          html {
+            font-size: 16px !important;
           }
         }
       `}</style>
