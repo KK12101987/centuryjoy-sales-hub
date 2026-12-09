@@ -25,7 +25,7 @@ import {
 
 const require = createRequire(import.meta.url);
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'auditor', 'viewer'];
+const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'rm', 'auditor', 'viewer'];
 const AUTHORIZED_AUDITOR_EMAILS = [
   'nabonita.roy@centuryply.com',
   'arindam.centuryply@gmail.com',
@@ -788,7 +788,7 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 400, 'Invalid role selected.');
       }
 
-      const isManagerOrCaptain = targetRole === 'manager' || targetRole === 'captain';
+      const isManagerOrCaptain = targetRole === 'manager' || targetRole === 'captain' || targetRole === 'rm';
       const suppliedPwd = String(u.initialPassword || '').trim();
       if (suppliedPwd && suppliedPwd.length < 6) {
         return sendSanitizedError(res, 400, 'Password must be at least 6 characters.');
@@ -806,6 +806,9 @@ export default async function handler(req, res) {
           name: escapeHtml(String(u.name).trim().slice(0, 100)),
           email: normalizedEmail,
           role: targetRole,
+          rmName: u.rmName || (targetRole === 'rm' ? String(u.name).trim().slice(0, 100) : null),
+          dialerId: u.dialerId || null,
+          mobile: u.mobile || '',
           managerKey: u.managerKey || 'all',
           captainKey: u.captainKey || null,
           teamName: u.teamName || null,
@@ -813,8 +816,10 @@ export default async function handler(req, res) {
           canUploadQA: Boolean(u.canUploadQA),
           canUploadTelephony: Boolean(u.canUploadTelephony),
           canUploadL2: Boolean(u.canUploadL2),
-          permittedModules: Array.isArray(u.permittedModules) ? u.permittedModules : null,
-          designation: String(u.designation || '').trim() || 'Staff Member',
+          permittedModules: Array.isArray(u.permittedModules)
+            ? u.permittedModules
+            : (targetRole === 'rm' ? ['l2', 'productivity', 'qa'] : null),
+          designation: String(u.designation || '').trim() || (targetRole === 'rm' ? `Relationship Manager (${u.teamName || 'Digital Joy'})` : 'Staff Member'),
           isPhysicalOnly: Boolean(u.isPhysicalOnly),
           mustChangePassword: rawPwd === '123456' ? true : Boolean(u.mustChangePassword),
           passwordChanged: rawPwd !== '123456',
@@ -854,7 +859,7 @@ export default async function handler(req, res) {
 
         const {
           initialPassword, passwordHash, passwordSalt, isProtected,
-          name, role, managerKey, captainKey, teamName, qaScope,
+          name, role, rmName, dialerId, mobile, managerKey, captainKey, teamName, qaScope,
           canUploadQA, canUploadTelephony, canUploadL2, permittedModules,
           designation, isPhysicalOnly, status
         } = updates;
@@ -878,6 +883,9 @@ export default async function handler(req, res) {
         const safeProfile = {};
         if (name !== undefined) safeProfile.name = escapeHtml(String(name).trim().slice(0, 100));
         if (role !== undefined && ALLOWED_ROLES.includes(String(role).toLowerCase())) safeProfile.role = String(role).toLowerCase();
+        if (rmName !== undefined) safeProfile.rmName = rmName;
+        if (dialerId !== undefined) safeProfile.dialerId = dialerId;
+        if (mobile !== undefined) safeProfile.mobile = mobile;
         if (managerKey !== undefined) safeProfile.managerKey = managerKey;
         if (captainKey !== undefined) safeProfile.captainKey = captainKey;
         if (teamName !== undefined) safeProfile.teamName = teamName;

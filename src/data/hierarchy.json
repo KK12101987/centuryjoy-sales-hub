@@ -2,28 +2,16 @@
   "tree": {
     "Arijit Nath": {
       "Arshi Afreen Jamal": [
-        "Anusrita Sircar",
         "Arshi Afreen Jamal",
         "Debapriya Basu",
+        "Ishani Dey",
         "Md Sadik",
         "Pritha Bhattacharya",
+        "Ronika Banerjee",
         "Shalini Bose",
-        "Sujita Hazra",
-        "Suvra Sen",
         "Sholanki Dhar",
-        "Ishani Dey",
-        "Ronika Banerjee"
-      ],
-      "Mousumi Chakraborty": [
-        "Aparna Biswas",
-        "Chandrima Bhattacharya",
-        "Mousumi Chakraborty",
-        "Naga Sindhuja",
-        "Rajrupa Dey",
-        "Sk Shamsher Ali",
-        "Somashree Saha",
-        "Srabani Chakraborti",
-        "SWASITKA KOLLA"
+        "Sujita Hazra",
+        "Suvra Sen"
       ],
       "Arijit Nath": [
         "Aishwarya Tripathy",
@@ -31,8 +19,13 @@
         "Shaikh Nagur Shariff",
         "Subhash Yadav"
       ],
-      "Silpa Palchina": [
-        "Silpa Palchina"
+      "Unity - 1": [
+        "Aparna Biswas",
+        "Naga Sindhuja",
+        "Rajrupa Dey",
+        "Sk Shamsher Ali",
+        "Srabani Chakraborti",
+        "Swastika Kolla"
       ]
     },
     "Niladri Bhadra": {
@@ -56,7 +49,7 @@
         "Ria Majumdar",
         "Satashri Roy",
         "Shiuli Bhattacharjee",
-        "SNEHA BISWAS MUKHERJEE",
+        "Sneha Biswas Mukherjee",
         "Sraboni Roy"
       ],
       "Niladri Bhadra": [
@@ -82,14 +75,12 @@
         "Jyotirmayee Sardar",
         "Kaushani Saha",
         "Nasima Banu",
-        "Payal Bhattacharya",
         "Rajeswari Mondal"
       ],
       "Pallabi Chura": [
         "Abhishek Chatterjee",
-        "Aiswarya K",
         "Jerry Jose",
-        "MD Essam",
+        "Md Essam",
         "Pallabi Chura",
         "Rishita Hazra",
         "Saheli Roy",
@@ -128,67 +119,73 @@
     "arshi afreen jamal": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Arshi Afreen Jamal"
+      "member": "Arshi Afreen Jamal",
+      "team": "Unity-II"
     },
     "debapriya basu": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Debapriya Basu"
+      "member": "Debapriya Basu",
+      "team": "Unity-II"
     },
     "md sadik": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Md Sadik"
+      "member": "Md Sadik",
+      "team": "Unity-II"
     },
     "pritha bhattacharya": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Pritha Bhattacharya"
+      "member": "Pritha Bhattacharya",
+      "team": "Unity-II"
     },
     "shalini bose": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Shalini Bose"
+      "member": "Shalini Bose",
+      "team": "Unity-II"
     },
     "sujita hazra": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Sujita Hazra"
+      "member": "Sujita Hazra",
+      "team": "Unity-II"
     },
     "suvra sen": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Suvra Sen"
+      "member": "Suvra Sen",
+      "team": "Unity-II"
     },
     "aparna biswas": {
       "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Aparna Biswas"
+      "captain": "Unity - 1",
+      "member": "Aparna Biswas",
+      "team": "Unity-I"
     },
     "chandrima bhattacharya": {
       "manager": "Arijit Nath",
       "captain": "Mousumi Chakraborty",
       "member": "Chandrima Bhattacharya"
     },
-    "mousumi chakraborty": {
-      "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Mousumi Chakraborty"
-    },
     "naga sindhuja": {
       "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Naga Sindhuja"
+      "captain": "Unity - 1",
+      "member": "Naga Sindhuja",
+      "team": "Unity-I"
     },
     "rajrupa dey": {
       "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Rajrupa Dey"
+      "captain": "Unity - 1",
+      "member": "Rajrupa Dey",
+      "team": "Unity-I"
     },
     "sk shamsher ali": {
       "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Sk Shamsher Ali"
+      "captain": "Unity - 1",
+      "member": "Sk Shamsher Ali",
+      "team": "Unity-I"
     },
     "somashree saha": {
       "manager": "Arijit Nath",
@@ -197,8 +194,9 @@
     },
     "srabani chakraborti": {
       "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Srabani Chakraborti"
+      "captain": "Unity - 1",
+      "member": "Srabani Chakraborti",
+      "team": "Unity-I"
     },
     "swasitka kolla": {
       "manager": "Arijit Nath",
@@ -208,147 +206,170 @@
     "alisha jaiswal": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Alisha Jaiswal"
+      "member": "Alisha Jaiswal",
+      "team": "SoarZone-II"
     },
     "bondita borkotoky": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Bondita Borkotoky"
+      "member": "Bondita Borkotoky",
+      "team": "SoarZone-II"
     },
     "hemant sharma": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Hemant Sharma"
+      "member": "Hemant Sharma",
+      "team": "SoarZone-II"
     },
     "koyel bhandari": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Koyel Bhandari"
+      "member": "Koyel Bhandari",
+      "team": "SoarZone-II"
     },
     "ranjana mohajan": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Ranjana Mohajan"
+      "member": "Ranjana Mohajan",
+      "team": "SoarZone-II"
     },
     "sudeshna das": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Sudeshna Das"
+      "member": "Sudeshna Das",
+      "team": "SoarZone-II"
     },
     "taniya bhattacharjee": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Taniya Bhattacharjee"
+      "member": "Taniya Bhattacharjee",
+      "team": "SoarZone-II"
     },
     "vinayak burman": {
       "manager": "Niladri Bhadra",
       "captain": "Ranjana Mohajan",
-      "member": "Vinayak Burman"
+      "member": "Vinayak Burman",
+      "team": "SoarZone-II"
     },
     "ananya dhara": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Ananya Dhara"
+      "member": "Ananya Dhara",
+      "team": "SoarZone-I"
     },
     "arunraj singh rehal": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Arunraj Singh Rehal"
+      "member": "Arunraj Singh Rehal",
+      "team": "SoarZone-I"
     },
     "jutirmoy mazumder": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Jutirmoy Mazumder"
+      "member": "Jutirmoy Mazumder",
+      "team": "SoarZone-I"
     },
     "krupa joshi": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Krupa Joshi"
+      "member": "Krupa Joshi",
+      "team": "SoarZone-I"
     },
     "laxmi sharma": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Laxmi Sharma"
+      "member": "Laxmi Sharma",
+      "team": "SoarZone-I"
     },
     "pritam mondal": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Pritam Mondal"
+      "member": "Pritam Mondal",
+      "team": "SoarZone-I"
     },
     "ria majumdar": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Ria Majumdar"
+      "member": "Ria Majumdar",
+      "team": "SoarZone-I"
     },
     "satashri roy": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Satashri Roy"
+      "member": "Satashri Roy",
+      "team": "SoarZone-I"
     },
     "shiuli bhattacharjee": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Shiuli Bhattacharjee"
+      "member": "Shiuli Bhattacharjee",
+      "team": "SoarZone-I"
     },
     "sneha biswas mukherjee": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "SNEHA BISWAS MUKHERJEE"
+      "member": "Sneha Biswas Mukherjee",
+      "team": "SoarZone-I"
     },
     "sraboni roy": {
       "manager": "Niladri Bhadra",
       "captain": "Shiuli Bhattacharjee",
-      "member": "Sraboni Roy"
+      "member": "Sraboni Roy",
+      "team": "SoarZone-I"
     },
     "akash kumar shaw": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Akash Kumar Shaw"
+      "member": "Akash Kumar Shaw",
+      "team": "Catlyst-II"
     },
     "anjali sahani": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Anjali Sahani"
+      "member": "Anjali Sahani",
+      "team": "Catlyst-II"
     },
     "anubha arora": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Anubha Arora"
+      "member": "Anubha Arora",
+      "team": "Catlyst-II"
     },
     "ishika shyamal": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Ishika Shyamal"
+      "member": "Ishika Shyamal",
+      "team": "Catlyst-II"
     },
     "jyotirmayee sardar": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Jyotirmayee Sardar"
+      "member": "Jyotirmayee Sardar",
+      "team": "Catlyst-II"
     },
     "kaushani saha": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Kaushani Saha"
+      "member": "Kaushani Saha",
+      "team": "Catlyst-II"
     },
     "nasima banu": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Nasima Banu"
-    },
-    "payal bhattacharya": {
-      "manager": "Surajit Laha",
-      "captain": "Nasima Banu",
-      "member": "Payal Bhattacharya"
+      "member": "Nasima Banu",
+      "team": "Catlyst-II"
     },
     "rajeswari mondal": {
       "manager": "Surajit Laha",
       "captain": "Nasima Banu",
-      "member": "Rajeswari Mondal"
+      "member": "Rajeswari Mondal",
+      "team": "Catlyst-II"
     },
     "abhishek chatterjee": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Abhishek Chatterjee"
+      "member": "Abhishek Chatterjee",
+      "team": "Catlyst-I"
     },
     "aiswarya k": {
       "manager": "Surajit Laha",
@@ -358,47 +379,56 @@
     "jerry jose": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Jerry Jose"
+      "member": "Jerry Jose",
+      "team": "Catlyst-I"
     },
     "md essam": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "MD Essam"
+      "member": "Md Essam",
+      "team": "Catlyst-I"
     },
     "pallabi chura": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Pallabi Chura"
+      "member": "Pallabi Chura",
+      "team": "Catlyst-I"
     },
     "rishita hazra": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Rishita Hazra"
+      "member": "Rishita Hazra",
+      "team": "Catlyst-I"
     },
     "saheli roy": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Saheli Roy"
+      "member": "Saheli Roy",
+      "team": "Catlyst-I"
     },
     "sanhita dutta": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Sanhita Dutta"
+      "member": "Sanhita Dutta",
+      "team": "Catlyst-I"
     },
     "sanjukta biswas": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Sanjukta Biswas"
+      "member": "Sanjukta Biswas",
+      "team": "Catlyst-I"
     },
     "solanki tapadar": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Solanki Tapadar"
+      "member": "Solanki Tapadar",
+      "team": "Catlyst-I"
     },
     "uma beriwal": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
-      "member": "Uma Beriwal"
+      "member": "Uma Beriwal",
+      "team": "Catlyst-I"
     },
     "bhim singh": {
       "manager": "Amit Singal",
@@ -540,33 +570,143 @@
       "captain": "Surajit Laha",
       "member": "Syed Mueen"
     },
-    "silpa palchina": {
-      "manager": "Arijit Nath",
-      "captain": "Silpa Palchina",
-      "member": "Silpa Palchina"
-    },
     "ronika banerjee": {
       "manager": "Arijit Nath",
-      "captain": "Silpa Palchina",
-      "member": "Ronika Banerjee"
+      "captain": "Arshi Afreen Jamal",
+      "member": "Ronika Banerjee",
+      "team": "Unity-II"
     },
     "sholanki dhar": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "Sholanki Dhar"
+      "member": "Sholanki Dhar",
+      "team": "Unity-II"
     },
     "ishani dey": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
-      "member": "ISHANI DEY"
+      "member": "Ishani Dey",
+      "team": "Unity-II"
+    },
+    "swastika kolla": {
+      "manager": "Arijit Nath",
+      "captain": "Unity - 1",
+      "member": "Swastika Kolla",
+      "team": "Unity-I"
     }
   },
   "aliases": {
-    "swastika kolla": "swasitka kolla",
+    "swastika kolla": "Swastika Kolla",
     "shaik nagur shariff": "shaikh nagur shariff",
     "ria majumder": "ria majumdar",
     "aishwrya tripathy": "aishwarya tripathy",
     "ch naga sindhuja": "naga sindhuja",
-    "abhishek chatterje": "abhishek chatterjee"
+    "abhishek chatterje": "abhishek chatterjee",
+    "arshi_afreen_j": "Arshi Afreen Jamal",
+    "arshi afreen jamal": "Arshi Afreen Jamal",
+    "debopriya_basu": "Debapriya Basu",
+    "debapriya basu": "Debapriya Basu",
+    "i_dey": "Ishani Dey",
+    "ishani dey": "Ishani Dey",
+    "md_sadik": "Md Sadik",
+    "md sadik": "Md Sadik",
+    "pritha_b": "Pritha Bhattacharya",
+    "pritha bhattacharya": "Pritha Bhattacharya",
+    "ronika_b": "Ronika Banerjee",
+    "ronika banerjee": "Ronika Banerjee",
+    "shalini_b": "Shalini Bose",
+    "shalini bose": "Shalini Bose",
+    "s_dhar": "Sholanki Dhar",
+    "sholanki dhar": "Sholanki Dhar",
+    "s_hazra": "Sujita Hazra",
+    "sujita hazra": "Sujita Hazra",
+    "suvra_sen": "Suvra Sen",
+    "suvra sen": "Suvra Sen",
+    "apabiswas": "Aparna Biswas",
+    "aparna biswas": "Aparna Biswas",
+    "naga_ch": "Naga Sindhuja",
+    "naga sindhuja": "Naga Sindhuja",
+    "r_dey": "Rajrupa Dey",
+    "rajrupa dey": "Rajrupa Dey",
+    "sk_shamsher_ali": "Sk Shamsher Ali",
+    "sk shamsher ali": "Sk Shamsher Ali",
+    "srabonich": "Srabani Chakraborti",
+    "srabani chakraborti": "Srabani Chakraborti",
+    "swastika_kolla": "Swastika Kolla",
+    "alisha": "Alisha Jaiswal",
+    "alisha jaiswal": "Alisha Jaiswal",
+    "bondita": "Bondita Borkotoky",
+    "bondita borkotoky": "Bondita Borkotoky",
+    "hemsharma": "Hemant Sharma",
+    "hemant sharma": "Hemant Sharma",
+    "koybhandari": "Koyel Bhandari",
+    "koyel bhandari": "Koyel Bhandari",
+    "ranmahajan": "Ranjana Mohajan",
+    "ranjana mohajan": "Ranjana Mohajan",
+    "suddas": "Sudeshna Das",
+    "sudeshna das": "Sudeshna Das",
+    "taniya": "Taniya Bhattacharjee",
+    "taniya bhattacharjee": "Taniya Bhattacharjee",
+    "vinburman": "Vinayak Burman",
+    "vinayak burman": "Vinayak Burman",
+    "anadhara": "Ananya Dhara",
+    "ananya dhara": "Ananya Dhara",
+    "arusingh": "Arunraj Singh Rehal",
+    "arunraj singh rehal": "Arunraj Singh Rehal",
+    "jutmojumder": "Jutirmoy Mazumder",
+    "jutirmoy mazumder": "Jutirmoy Mazumder",
+    "krujoshi": "Krupa Joshi",
+    "krupa joshi": "Krupa Joshi",
+    "laxsharma": "Laxmi Sharma",
+    "laxmi sharma": "Laxmi Sharma",
+    "primondal": "Pritam Mondal",
+    "pritam mondal": "Pritam Mondal",
+    "riamojumder": "Ria Majumdar",
+    "ria majumdar": "Ria Majumdar",
+    "satroy": "Satashri Roy",
+    "satashri roy": "Satashri Roy",
+    "shiuli": "Shiuli Bhattacharjee",
+    "shiuli bhattacharjee": "Shiuli Bhattacharjee",
+    "snebiswas": "Sneha Biswas Mukherjee",
+    "sneha biswas mukherjee": "Sneha Biswas Mukherjee",
+    "sraroy": "Sraboni Roy",
+    "sraboni roy": "Sraboni Roy",
+    "akash__shaw": "Akash Kumar Shaw",
+    "akash kumar shaw": "Akash Kumar Shaw",
+    "anjali_sahani": "Anjali Sahani",
+    "anjali sahani": "Anjali Sahani",
+    "anubha_arora": "Anubha Arora",
+    "anubha arora": "Anubha Arora",
+    "ishika_shyamal": "Ishika Shyamal",
+    "ishika shyamal": "Ishika Shyamal",
+    "jyotirmayee_s": "Jyotirmayee Sardar",
+    "jyotirmayee sardar": "Jyotirmayee Sardar",
+    "kaushani_saha": "Kaushani Saha",
+    "kaushani saha": "Kaushani Saha",
+    "nasima": "Nasima Banu",
+    "nasima banu": "Nasima Banu",
+    "r_mondal": "Rajeswari Mondal",
+    "rajeswari mondal": "Rajeswari Mondal",
+    "abhishekch": "Abhishek Chatterjee",
+    "abhishek chatterjee": "Abhishek Chatterjee",
+    "jerry_josh": "Jerry Jose",
+    "jerry jose": "Jerry Jose",
+    "md_essam": "Md Essam",
+    "md essam": "Md Essam",
+    "pallabi_chura": "Pallabi Chura",
+    "pallabi chura": "Pallabi Chura",
+    "rishita_hazra": "Rishita Hazra",
+    "rishita hazra": "Rishita Hazra",
+    "saheli_roy": "Saheli Roy",
+    "saheli roy": "Saheli Roy",
+    "sanhitad": "Sanhita Dutta",
+    "sanhita dutta": "Sanhita Dutta",
+    "sanjukta_biswas": "Sanjukta Biswas",
+    "sanjukta biswas": "Sanjukta Biswas",
+    "solanki_tapadar": "Solanki Tapadar",
+    "solanki tapadar": "Solanki Tapadar",
+    "uma_b": "Uma Beriwal",
+    "uma beriwal": "Uma Beriwal",
+    "swasitka kolla": "Swastika Kolla"
   }
 }

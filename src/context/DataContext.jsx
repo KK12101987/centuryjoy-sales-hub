@@ -555,6 +555,13 @@ export function DataProvider({ children }) {
   const userScopedTickets = useMemo(() => {
     if (!currentUser) return [];
     if (currentUser.role === ROLES.AUDITOR) return [];
+    if (currentUser.role === ROLES.RM) {
+      const rawName = (currentUser.rmName || currentUser.name || '').toLowerCase().trim();
+      const dialer = (currentUser.dialerId || '').toLowerCase().trim();
+      const rmSet = new Set([rawName, dialer].filter(Boolean));
+      if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
+      return tickets.filter((t) => rmSet.has((t.relationshipManager || '').toLowerCase().trim()));
+    }
     const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
     if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
       return tickets.filter((t) => t.manager === effectiveMgr);
@@ -1377,6 +1384,13 @@ export function DataProvider({ children }) {
     if (!telephony) return [];
     let base = telephony;
     if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
+      if (currentUser.role === ROLES.RM) {
+        const rawName = (currentUser.rmName || currentUser.name || '').toLowerCase().trim();
+        const dialer = (currentUser.dialerId || '').toLowerCase().trim();
+        const rmSet = new Set([rawName, dialer].filter(Boolean));
+        if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
+        return base.filter((r) => rmSet.has((r.r || '').toLowerCase().trim()));
+      }
       const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
       if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
         base = base.filter((r) => r.m === effectiveMgr);
@@ -1415,6 +1429,12 @@ export function DataProvider({ children }) {
           const aud = (a.auditor_name || '').toLowerCase().trim();
           return aud === uName || aud === uEmail || (uFirst.length >= 4 && aud.includes(uFirst));
         });
+      } else if (currentUser.role === ROLES.RM) {
+        const rawName = (currentUser.rmName || currentUser.name || '').toLowerCase().trim();
+        const dialer = (currentUser.dialerId || '').toLowerCase().trim();
+        const rmSet = new Set([rawName, dialer].filter(Boolean));
+        if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
+        base = base.filter((a) => rmSet.has((a.rm_name || '').toLowerCase().trim()));
       } else if (currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
         const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
         if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
@@ -1443,6 +1463,9 @@ export function DataProvider({ children }) {
   const scopedDialerCalls = useMemo(() => {
     let base = dialerCalls || [];
     if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
+      if (currentUser.role === ROLES.RM) {
+        return [];
+      }
       const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
       if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
         const supervisedRms = new Set(

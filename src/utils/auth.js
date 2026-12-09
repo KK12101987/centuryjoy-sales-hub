@@ -3,10 +3,13 @@
  * Unified User Registry for Century Joy Complete Dashboard
  */
 
+import rmDirectorySeed from '../data/rmDirectory.json';
+
 export const ROLES = {
   ADMIN: 'admin',
   MANAGER: 'manager',
   CAPTAIN: 'captain',
+  RM: 'rm',
   AUDITOR: 'auditor',
   VIEWER: 'viewer',
 };
@@ -36,6 +39,16 @@ export const ROLE_DEFINITIONS = {
     label: 'Pod Captain',
     description: 'Directly oversees assigned pod metrics and call history in read-only review; no direct call scoring or uploads',
     badgeColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+    canManageUsers: false,
+    canAssignScope: false,
+    canUploadData: false,
+    canViewAllFinancials: false,
+    canConductAudits: false,
+  },
+  [ROLES.RM]: {
+    label: 'Relationship Manager (RM)',
+    description: 'Scoped self-service view of own L2 business given, own RM Telephony productivity, and own audited call scorecards (no QA Analytics Suite)',
+    badgeColor: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800',
     canManageUsers: false,
     canAssignScope: false,
     canUploadData: false,
@@ -173,23 +186,6 @@ export const SEED_USERS = [
     createdAt: '2026-10-01T00:00:00.000Z',
   },
   {
-    name: 'Mousumi Chakraborty',
-    email: 'mousumi.c@centuryply.com',
-    role: ROLES.CAPTAIN,
-    managerKey: 'Arijit Nath',
-    captainKey: 'Mousumi Chakraborty',
-    teamName: 'Unity-I',
-    designation: 'Pod Captain (Unity-I)',
-    isPhysicalOnly: false,
-    canUploadQA: false,
-    canUploadL2: false,
-    mustChangePassword: true,
-    passwordChanged: false,
-    status: 'active',
-    isProtected: false,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
     name: 'Nasima Banu',
     email: 'nasima.banu@centuryply.com',
     role: ROLES.CAPTAIN,
@@ -264,13 +260,13 @@ export const SEED_USERS = [
     managerKey: 'Arijit Nath',
     captainKey: 'Silpa Palchina',
     teamName: 'Zenith Pod',
-    designation: 'Pod Captain (Zenith Pod)',
+    designation: 'Pod Captain (Zenith Pod - Archived)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
     mustChangePassword: true,
     passwordChanged: false,
-    status: 'active',
+    status: 'inactive',
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
   },
@@ -358,6 +354,39 @@ export const SEED_USERS = [
     isProtected: false,
     createdAt: '2026-10-01T00:00:00.000Z',
   },
+  // Auto-seeded Relationship Manager (RM) accounts from Digital Joy Team master directory
+  ...(() => {
+    const captainNames = new Set([
+      'arshi afreen jamal',
+      'nasima banu',
+      'pallabi chura',
+      'ranjana mohajan',
+      'shiuli bhattacharjee',
+    ]);
+    return (rmDirectorySeed || [])
+      .filter((r) => r.status !== 'inactive' && r.email && !captainNames.has((r.rm_name || '').toLowerCase().trim()))
+      .map((r) => ({
+        name: r.rm_name,
+        email: r.email.toLowerCase().trim(),
+        role: ROLES.RM,
+        rmName: r.rm_name,
+        dialerId: r.dialer_id,
+        managerKey: r.manager_name,
+        captainKey: r.captain_name,
+        teamName: r.team_name,
+        mobile: r.mobile_number || '',
+        designation: `Relationship Manager (${r.team_name})`,
+        isPhysicalOnly: false,
+        canUploadQA: false,
+        canUploadL2: false,
+        permittedModules: ['l2', 'productivity', 'qa'],
+        mustChangePassword: true,
+        passwordChanged: false,
+        status: 'active',
+        isProtected: false,
+        createdAt: '2026-12-09T00:00:00.000Z',
+      }));
+  })(),
 ];
 
 /**
@@ -551,6 +580,9 @@ export function getRoleStandardModules(user) {
   if (user.role === ROLES.AUDITOR) {
     return ['qa'];
   }
+  if (user.role === ROLES.RM) {
+    return ['l2', 'productivity', 'qa'];
+  }
   if (user.role === ROLES.MANAGER || user.role === ROLES.CAPTAIN) {
     return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
   }
@@ -590,7 +622,7 @@ export function getPermittedModules(user, publicConfigOverride = null) {
 
   // Public users can only view modules that are both role-assigned AND toggled ON publicly
   const permitted = standardModules.filter(mod =>
-    publicAllowed.includes(mod) || (mod === 'qa' && Boolean(publicConfig.qc_insights))
+    publicAllowed.includes(mod) || (mod === 'qa' && user?.role !== ROLES.RM && Boolean(publicConfig.qc_insights))
   );
 
   // 'users' management console is strictly admin/dev-only, never public
@@ -607,6 +639,13 @@ export function getQaPublicAccess(user, publicConfigOverride = null) {
   const standardModules = getRoleStandardModules(user);
   if (!standardModules.includes('qa')) return 'none';
   const isDevActive = isDevDeviceAuthorized() && !isPreviewPublicMode();
+  if (user?.role === ROLES.RM) {
+    if (isDevActive) return 'rm_history_only';
+    const publicConfig = publicConfigOverride
+      ? { ...DEFAULT_PUBLIC_MODULES, ...publicConfigOverride }
+      : getPublicModulesConfig();
+    return publicConfig.qa ? 'rm_history_only' : 'none';
+  }
   if (isDevActive) return 'full';
 
   const publicConfig = publicConfigOverride
@@ -667,7 +706,7 @@ export function getAllowedUploadTabs(user, publicConfigOverride = null) {
  */
 export function canConductCallAudits(user) {
   if (!user) return false;
-  if (user.role === ROLES.MANAGER || user.role === ROLES.CAPTAIN || user.role === ROLES.VIEWER) {
+  if (user.role === ROLES.MANAGER || user.role === ROLES.CAPTAIN || user.role === ROLES.RM || user.role === ROLES.VIEWER) {
     return false;
   }
   return isAuthorizedAuditor(user);

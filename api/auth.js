@@ -22,7 +22,9 @@ function findUserByIdentifier(users, rawEmail) {
   const clean = String(rawEmail || '').trim().toLowerCase();
   if (!clean) return null;
 
-  const exact = users.find((u) => (u.email || '').toLowerCase() === clean);
+  const exact = users.find(
+    (u) => (u.email || '').toLowerCase() === clean || (u.dialerId || '').toLowerCase() === clean
+  );
   if (exact) return exact;
 
   // Support legacy shorthand aliases only on exact, unambiguous single-user match

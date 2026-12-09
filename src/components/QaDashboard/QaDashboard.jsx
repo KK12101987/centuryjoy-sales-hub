@@ -100,9 +100,12 @@ export default function QaDashboard() {
     return base;
   }, [contextScopedQa, qaAudits, currentUser, qaScope, selectedMonth]);
 
-  // 7 QC Tools is the primary executive dashboard of the Quality Assurance module
-  const [activeTab, setActiveTab] = useState('qctools'); // 'qctools' | 'scorecard' | 'dialer' | 'history'
-  const effectiveTab = isInsightsOnly ? 'qctools' : activeTab;
+  const isRmUser = currentUser?.role === ROLES.RM;
+  // 7 QC Tools is the primary executive dashboard of the Quality Assurance module (RMs only see History & Scorecard)
+  const [activeTab, setActiveTab] = useState(() => (currentUser?.role === ROLES.RM ? 'history' : 'qctools')); // 'qctools' | 'scorecard' | 'dialer' | 'history'
+  const effectiveTab = isInsightsOnly
+    ? 'qctools'
+    : (isRmUser && (activeTab === 'qctools' || activeTab === 'dialer') ? 'history' : activeTab);
   const [searchHistory, setSearchHistory] = useState('');
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
   const [auditToDelete, setAuditToDelete] = useState(null);
@@ -645,17 +648,20 @@ export default function QaDashboard() {
         <div className="min-w-0 shrink">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2 truncate">
             <BarChart3 className="w-5 h-5 text-amber-500 shrink-0" />
-            <span className="truncate">Quality Assurance Analytics Suite</span>
+            <span className="truncate">{isRmUser ? 'My Audited Call Scorecards' : 'Quality Assurance Analytics Suite'}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Quality Assurance Analytics Dashboard, 41-Parameter Evaluator &amp; Real-time Dialer Audio Queue.
+            {isRmUser
+              ? 'Review your audited call history, detailed scorecards, and call recordings.'
+              : 'Quality Assurance Analytics Dashboard, 41-Parameter Evaluator & Real-time Dialer Audio Queue.'}
           </p>
         </div>
 
         {/* Tab Controls & Upload Button */}
         <div className="flex items-center gap-2.5 shrink-0 flex-nowrap overflow-x-auto">
           <div className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
-            {/* Primary Tab: 7 QC Tools Dashboard */}
+            {/* Primary Tab: 7 QC Tools Dashboard (Hidden for RMs) */}
+            {!isRmUser && (
             <button
               onClick={() => setActiveTab('qctools')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
@@ -665,6 +671,7 @@ export default function QaDashboard() {
               <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>QA Analytics</span>
             </button>
+            )}
 
             {/* Audit Scorecard */}
             {!isInsightsOnly && canAudit && (
@@ -680,7 +687,7 @@ export default function QaDashboard() {
             )}
 
             {/* Pending Dialer Calls */}
-            {!isInsightsOnly && (
+            {!isInsightsOnly && !isRmUser && (
             <button
               onClick={() => setActiveTab('dialer')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
@@ -1053,7 +1060,8 @@ export default function QaDashboard() {
       )}
 
       {/* TAB 3: SEVEN QUALITY CONTROL (7 QC) TOOLS DASHBOARD */}
-      {effectiveTab === 'qctools' && (
+      {/* TAB 0: 7 QC TOOLS ANALYTICS SUITE (Never rendered for RM role) */}
+      {!isRmUser && effectiveTab === 'qctools' && (
         <div className="space-y-6">
           
           {/* Executive QA & 7 QC KPI Cards Overview */}

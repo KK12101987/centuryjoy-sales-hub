@@ -719,6 +719,9 @@ export default function UserManagement() {
       name: '',
       email: '',
       role: ROLES.VIEWER,
+      rmName: '',
+      dialerId: '',
+      mobile: '',
       managerKey: 'all',
       captainKey: '',
       teamName: '',
@@ -749,6 +752,9 @@ export default function UserManagement() {
       name: user.name || '',
       email: user.email || '',
       role: user.role || ROLES.VIEWER,
+      rmName: user.rmName || (user.role === ROLES.RM ? user.name || '' : ''),
+      dialerId: user.dialerId || '',
+      mobile: user.mobile || '',
       managerKey: user.managerKey || 'all',
       captainKey: user.captainKey || '',
       teamName: user.teamName || '',
@@ -979,6 +985,7 @@ export default function UserManagement() {
                 <option value={ROLES.ADMIN}>Super Admin</option>
                 <option value={ROLES.MANAGER}>Senior Manager</option>
                 <option value={ROLES.CAPTAIN}>Pod Captain</option>
+                <option value={ROLES.RM}>Relationship Manager (RM)</option>
                 <option value={ROLES.AUDITOR}>QA Auditor</option>
                 <option value={ROLES.VIEWER}>Executive Viewer</option>
               </select>
@@ -1043,6 +1050,15 @@ export default function UserManagement() {
                               Pod: {user.teamName || user.captainKey}
                             </span>
                             <div className="text-[10px] text-slate-400 mt-0.5">Mgr: {user.managerKey}</div>
+                          </div>
+                        ) : user.role === ROLES.RM ? (
+                          <div>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-100 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/50">
+                              RM: {user.teamName || 'Digital Joy'} {user.dialerId ? `• ${user.dialerId}` : ''}
+                            </span>
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              Cap: {user.captainKey || '—'} • Mgr: {user.managerKey || '—'}
+                            </div>
                           </div>
                         ) : user.role === ROLES.AUDITOR ? (
                           <div>
@@ -2579,7 +2595,9 @@ export default function UserManagement() {
                       managerKey: newRole === ROLES.MANAGER ? (prev.name || managersList[0]) : prev.managerKey,
                       captainKey: newRole === ROLES.CAPTAIN ? (prev.name || '') : prev.captainKey,
                       teamName: newRole === ROLES.CAPTAIN ? (prev.teamName || teamsList[0] || 'Unity-II') : prev.teamName,
-                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN)
+                      rmName: newRole === ROLES.RM ? (prev.rmName || prev.name || '') : prev.rmName,
+                      designation: newRole === ROLES.RM && !prev.designation ? 'Relationship Manager' : prev.designation,
+                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN || newRole === ROLES.RM)
                         ? '123456'
                         : (prev.initialPassword === '123456' ? '' : prev.initialPassword),
                     }));
@@ -2587,6 +2605,7 @@ export default function UserManagement() {
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                 >
                   <option value={ROLES.VIEWER}>Executive Viewer</option>
+                  <option value={ROLES.RM}>Relationship Manager (RM)</option>
                   <option value={ROLES.AUDITOR}>Quality Auditor</option>
                   <option value={ROLES.CAPTAIN}>Pod Captain</option>
                   <option value={ROLES.MANAGER}>Senior Manager</option>
@@ -2782,6 +2801,80 @@ export default function UserManagement() {
                   </div>
                   <p className="text-[10px] text-emerald-700 dark:text-emerald-300 leading-tight">
                     • <strong>Supervisory Scope:</strong> Directly oversees assigned pod's telephony and call records in read-only review mode. QA scoring and uploads are disabled.
+                  </p>
+                </div>
+              )}
+
+              {formData.role === ROLES.RM && (
+                <div className="p-3 bg-cyan-50/60 dark:bg-cyan-950/20 border border-cyan-200/80 dark:border-cyan-900/50 rounded-xl space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-cyan-900 dark:text-cyan-300">
+                    <UserCheck className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                    <span>Relationship Manager (RM) Directory Binding</span>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      Quick-Bind from Active RM Directory (Optional)
+                    </label>
+                    <select
+                      value={formData.rmName || ''}
+                      onChange={(e) => {
+                        const chosen = (rmDirectory || []).find((r) => r.rm_name === e.target.value);
+                        if (chosen) {
+                          setFormData((prev) => ({
+                            ...prev,
+                            name: prev.name || chosen.rm_name,
+                            rmName: chosen.rm_name,
+                            dialerId: chosen.dialer_id || '',
+                            email: modalMode === 'create' && !prev.email && chosen.email ? chosen.email : prev.email,
+                            teamName: chosen.team_name || prev.teamName,
+                            captainKey: chosen.captain_name || prev.captainKey,
+                            managerKey: chosen.manager_name || prev.managerKey,
+                            mobile: chosen.mobile_number || prev.mobile,
+                            designation: `Relationship Manager (${chosen.team_name || 'Digital Joy'})`,
+                          }));
+                        } else {
+                          setFormData((prev) => ({ ...prev, rmName: e.target.value }));
+                        }
+                      }}
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-cyan-200 dark:border-cyan-800/80 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
+                    >
+                      <option value="">-- Select RM from Master Directory (or enter custom below) --</option>
+                      {(rmDirectory || [])
+                        .filter((r) => r.status !== 'inactive')
+                        .map((r) => (
+                          <option key={r.dialer_id || r.rm_name} value={r.rm_name}>
+                            {r.rm_name} ({r.dialer_id} • {r.team_name})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Dialer Agent ID</label>
+                      <input
+                        type="text"
+                        value={formData.dialerId || ''}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, dialerId: e.target.value }))}
+                        placeholder="e.g. Naga_CH"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-cyan-200 dark:border-cyan-800/80 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Assigned Team / Pod</label>
+                      <select
+                        value={formData.teamName || ''}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, teamName: e.target.value }))}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-cyan-200 dark:border-cyan-800/80 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
+                      >
+                        <option value="">-- Select Team --</option>
+                        {teamsList.map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-cyan-800 dark:text-cyan-300 leading-tight">
+                    • <strong>RM Access Scope:</strong> Sees only their own L2 Business Given, own RM Telephony Productivity, and own Audited Call Scorecards. QA Analytics Suite (7 QC Tools) is strictly hidden.
                   </p>
                 </div>
               )}

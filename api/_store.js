@@ -158,12 +158,11 @@ function createSeedUsers() {
     { name: 'Arijit Nath', email: 'arijit.nath@centuryply.com', role: 'manager', managerKey: 'Arijit Nath', designation: 'Senior Manager', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Amit Singal', email: 'amit.singal@centuryply.com', role: 'manager', managerKey: 'Amit Singal', designation: 'Senior Manager (Field Operations)', isPhysicalOnly: true, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Arshi Afreen Jamal', email: 'arshi.afreen@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Arshi Afreen Jamal', teamName: 'Unity-II', designation: 'Pod Captain (Unity-II / Vibrant)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
-    { name: 'Mousumi Chakraborty', email: 'mousumi.c@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Mousumi Chakraborty', teamName: 'Unity-I', designation: 'Pod Captain (Unity-I)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Nasima Banu', email: 'nasima.banu@centuryply.com', role: 'captain', managerKey: 'Surajit Laha', captainKey: 'Nasima Banu', teamName: 'Catlyst-II', designation: 'Pod Captain (Catlyst-II)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Pallabi Chura', email: 'pallabi.chura@centuryply.com', role: 'captain', managerKey: 'Surajit Laha', captainKey: 'Pallabi Chura', teamName: 'Catlyst-I', designation: 'Pod Captain (Catlyst-I)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Ranjana Mohajan', email: 'ranjana.m@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Ranjana Mohajan', teamName: 'SoarZone-II', designation: 'Pod Captain (Dynamic Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Shiuli Bhattacharjee', email: 'shiuli.b@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Shiuli Bhattacharjee', teamName: 'SoarZone-I', designation: 'Pod Captain (Apex Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
-    { name: 'Silpa Palchina', email: 'silpa.palchina@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Silpa Palchina', teamName: 'Zenith Pod', designation: 'Pod Captain (Zenith Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Silpa Palchina', email: 'silpa.palchina@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Silpa Palchina', teamName: 'Zenith Pod', designation: 'Pod Captain (Zenith Pod - Archived)', status: 'inactive', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Nabonita Roy', email: 'nabonita.roy@centuryply.com', role: 'admin', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend Team Lead', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, permittedModules: ['productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Sayan Banik', email: 'sayanbanik.centuryply@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
@@ -171,16 +170,48 @@ function createSeedUsers() {
     { name: 'Executive Leadership', email: 'admin@centuryply.com', role: 'admin', managerKey: 'all', designation: 'Executive Director (All Teams)', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' }
   ];
 
+  // Append active RM accounts from Digital Joy Team master directory
+  const rmDir = loadSeedJson('rmDirectory.json') || [];
+  const captainNames = new Set([
+    'arshi afreen jamal',
+    'nasima banu',
+    'pallabi chura',
+    'ranjana mohajan',
+    'shiuli bhattacharjee'
+  ]);
+  for (const r of rmDir) {
+    if (r.status === 'inactive' || !r.email) continue;
+    if (captainNames.has((r.rm_name || '').toLowerCase().trim())) continue;
+    profiles.push({
+      name: r.rm_name,
+      email: r.email.toLowerCase().trim(),
+      role: 'rm',
+      rmName: r.rm_name,
+      dialerId: r.dialer_id,
+      mobile: r.mobile_number || '',
+      managerKey: r.manager_name,
+      captainKey: r.captain_name,
+      teamName: r.team_name,
+      designation: `Relationship Manager (${r.team_name})`,
+      isPhysicalOnly: false,
+      canUploadQA: false,
+      canUploadL2: false,
+      permittedModules: ['l2', 'productivity', 'qa'],
+      isProtected: false,
+      createdAt: '2026-12-09T00:00:00.000Z'
+    });
+  }
+
   return profiles.map((p) => {
     const emailLower = p.email.toLowerCase();
-    const isMgrOrCap = p.role === 'manager' || p.role === 'captain';
+    const isMgrOrCapOrRm = p.role === 'manager' || p.role === 'captain' || p.role === 'rm';
     const precomputed = INITIAL_NON_DEFAULT_HASHES[emailLower];
     const cred = precomputed || hashPassword('123456');
     return {
       ...p,
-      status: 'active',
-      mustChangePassword: isMgrOrCap,
-      passwordChanged: !isMgrOrCap,
+      status: p.status || 'active',
+      mustChangePassword: isMgrOrCapOrRm,
+      passwordChanged: !isMgrOrCapOrRm,
       passwordSalt: cred.salt,
       passwordHash: cred.hash
     };
@@ -289,33 +320,8 @@ function createSeedGovernance() {
   const hierarchy = JSON.parse(JSON.stringify(loadSeedJson('hierarchy.json')));
   const rmDirectory = JSON.parse(JSON.stringify(loadSeedJson('rmDirectory.json')));
 
-  // Normalize initial Unity-I failover & Ronika/Ishani Unity-II placement once at seed
-  if (hierarchy?.tree?.['Arijit Nath']) {
-    const arshi = hierarchy.tree['Arijit Nath']['Arshi Afreen Jamal'] || [];
-    if (!arshi.some((n) => n.toLowerCase() === 'ronika banerjee')) arshi.push('Ronika Banerjee');
-    if (!arshi.some((n) => n.toLowerCase() === 'ishani dey')) arshi.push('Ishani Dey');
-    if (hierarchy.tree['Arijit Nath']['Silpa Palchina']) {
-      hierarchy.tree['Arijit Nath']['Silpa Palchina'] = hierarchy.tree['Arijit Nath']['Silpa Palchina'].filter(
-        (n) => n.toLowerCase() !== 'ronika banerjee'
-      );
-    }
-    hierarchy.tree['Arijit Nath']['Arshi Afreen Jamal'] = arshi;
-    if (hierarchy.tree['Arijit Nath']['Mousumi Chakraborty']) {
-      delete hierarchy.tree['Arijit Nath']['Mousumi Chakraborty'];
-    }
-    const hasUnityInterim = Object.keys(hierarchy.tree['Arijit Nath']).some((k) => k.includes('Unity-I'));
-    if (!hasUnityInterim) {
-      hierarchy.tree['Arijit Nath']['Unity-I (Interim: Arijit Nath)'] = [
-        'Aparna Biswas', 'Chandrima Bhattacharya', 'Naga Sindhuja', 'Rajrupa Dey',
-        'Sk Shamsher Ali', 'Somashree Saha', 'Srabani Chakraborti', 'SWASITKA KOLLA'
-      ];
-    }
-    if (!hierarchy.tree['Arijit Nath']['Silpa Palchina']) {
-      hierarchy.tree['Arijit Nath']['Silpa Palchina'] = ['Silpa Palchina'];
-    }
-  }
-
   return {
+    governanceSyncVersion: '2026-12-09-digital-joy-rm-sync',
     users: createSeedUsers(),
     hierarchy,
     rmDirectory,
@@ -402,12 +408,52 @@ export async function getManifest() {
   return data;
 }
 
+const GOVERNANCE_SYNC_VERSION = '2026-12-09-digital-joy-rm-sync';
+
+function applyDigitalJoyGovernanceSync(govData) {
+  const freshHierarchy = JSON.parse(JSON.stringify(loadSeedJson('hierarchy.json')));
+  const freshRmDir = JSON.parse(JSON.stringify(loadSeedJson('rmDirectory.json')));
+  const seedUsers = createSeedUsers();
+  const existingUsers = Array.isArray(govData.users) ? govData.users : [];
+
+  // Remove departed Mousumi Chakraborty & archive Silpa Palchina
+  const nextUsers = existingUsers
+    .filter((u) => (u.email || '').toLowerCase() !== 'mousumi.c@centuryply.com')
+    .map((u) =>
+      (u.email || '').toLowerCase() === 'silpa.palchina@centuryply.com'
+        ? { ...u, status: 'inactive', designation: 'Pod Captain (Zenith Pod - Archived)' }
+        : u
+    );
+
+  const existingEmails = new Set(nextUsers.map((u) => (u.email || '').toLowerCase()));
+  for (const su of seedUsers) {
+    if (!existingEmails.has((su.email || '').toLowerCase())) {
+      nextUsers.push(su);
+      existingEmails.add((su.email || '').toLowerCase());
+    }
+  }
+
+  return {
+    ...govData,
+    governanceSyncVersion: GOVERNANCE_SYNC_VERSION,
+    rmDirectory: freshRmDir,
+    hierarchy: freshHierarchy,
+    users: nextUsers
+  };
+}
+
 export async function readDomain(domainKey) {
   const pathname = BLOB_PATHS[domainKey];
   if (!pathname) throw new Error(`Invalid domain key: ${domainKey}`);
 
   const existing = await readRawObject(pathname);
   if (existing) {
+    if (domainKey === 'governance' && existing.data?.governanceSyncVersion !== GOVERNANCE_SYNC_VERSION) {
+      const synced = applyDigitalJoyGovernanceSync(existing.data);
+      const { etag } = await writeRawObject(pathname, synced);
+      await bumpManifestVersion('governance');
+      return { data: synced, etag };
+    }
     return existing;
   }
 
@@ -477,12 +523,23 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
   const role = sessionUser?.role || 'viewer';
   const effectiveMgr = sessionUser?.managerKey || (role === 'manager' ? sessionUser?.name : null);
   const effectiveCap = sessionUser?.captainKey || (role === 'captain' ? (sessionUser?.teamName || sessionUser?.name) : null);
+  const rmMatchSet = (() => {
+    if (role !== 'rm') return null;
+    const rawName = (sessionUser?.rmName || sessionUser?.name || '').toLowerCase().trim();
+    const dialer = (sessionUser?.dialerId || '').toLowerCase().trim();
+    const set = new Set([rawName, dialer].filter(Boolean));
+    if (rawName === 'swastika kolla') set.add('swasitka kolla');
+    return set;
+  })();
 
   const filterByRole = {
     tickets: (list) => {
       if (!Array.isArray(list)) return [];
       if (role === 'admin' || role === 'viewer') return list;
       if (role === 'auditor') return []; // QA auditors do not access L2 financial tickets
+      if (role === 'rm' && rmMatchSet) {
+        return list.filter((t) => rmMatchSet.has((t.relationshipManager || '').toLowerCase().trim()));
+      }
       if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
         return list.filter((t) => t.manager === effectiveMgr);
       }
@@ -503,6 +560,9 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
     telephony: (list) => {
       if (!Array.isArray(list)) return [];
       if (role === 'admin' || sessionUser?.managerKey === 'all') return list;
+      if (role === 'rm' && rmMatchSet) {
+        return list.filter((r) => rmMatchSet.has((r.r || '').toLowerCase().trim()));
+      }
       if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
         return list.filter((r) => r.m === effectiveMgr);
       }
@@ -532,6 +592,9 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
       }
       if (role === 'admin' || sessionUser?.managerKey === 'all') {
         return list;
+      }
+      if (role === 'rm' && rmMatchSet) {
+        return list.filter((a) => rmMatchSet.has((a.rm_name || '').toLowerCase().trim()));
       }
       if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
         return list.filter((a) => a.manager_name === effectiveMgr);

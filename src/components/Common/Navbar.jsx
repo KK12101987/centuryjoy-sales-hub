@@ -553,7 +553,7 @@ export default function Navbar() {
               }`}
             >
               <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <span>QA Analytics</span>
+              <span>{currentUser?.role === ROLES.RM ? 'Audited Scorecards' : 'QA Analytics'}</span>
               <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'qa' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
