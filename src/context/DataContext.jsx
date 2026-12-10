@@ -1478,7 +1478,7 @@ export function DataProvider({ children }) {
     setIsUploadModalOpen(false);
   };
 
-  // Safe 60-second idle hard reload (only when logged in, visible, no audio playing, no modal/input focused, and Scorecard closed)
+  // Safe 4-hour idle hard reload (only when logged in, visible, no audio playing, no modal/input focused, and Scorecard closed)
   useEffect(() => {
     if (!currentUser || typeof window === 'undefined') return undefined;
     let lastActivityAt = Date.now();
@@ -1488,8 +1488,9 @@ export function DataProvider({ children }) {
     const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
     events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
 
+    const IDLE_HARD_RESET_MS = 4 * 60 * 60 * 1000; // 4 hours
     const timer = window.setInterval(() => {
-      if (Date.now() - lastActivityAt < 60000) return;
+      if (Date.now() - lastActivityAt < IDLE_HARD_RESET_MS) return;
       if (document.visibilityState !== 'visible') return;
       if (isUploadModalOpen) return;
       if (document.querySelector('[data-qa-scorecard="open"]')) return;

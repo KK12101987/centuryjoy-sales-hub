@@ -22,32 +22,35 @@ export default function CenturyJoyLogo({
   onClick,
 }) {
   const sizeMap = {
-    xs: { h: 'h-8', imgH: 'h-6' },
-    sm: { h: 'h-10', imgH: 'h-8 sm:h-8.5' },
-    md: { h: 'h-11 sm:h-12', imgH: 'h-9 sm:h-9.5' },
-    hero: { h: 'h-11 sm:h-12', imgH: 'h-9 sm:h-9.5' },
-    lg: { h: 'h-16 sm:h-18', imgH: 'h-13 sm:h-15' },
-    xl: { h: 'h-24 sm:h-28', imgH: 'h-20 sm:h-24' },
+    xs: { h: 'h-8', text: 'text-base', px: 'px-2.5' },
+    sm: { h: 'h-10', text: 'text-xl', px: 'px-3' },
+    md: { h: 'h-12', text: 'text-2xl', px: 'px-3.5' },
+    hero: { h: 'h-12 sm:h-14', text: 'text-2xl sm:text-[1.85rem]', px: 'px-3.5 sm:px-4' },
+    lg: { h: 'h-16 sm:h-18', text: 'text-3xl sm:text-4xl', px: 'px-4' },
+    xl: { h: 'h-20 sm:h-24', text: 'text-4xl sm:text-5xl', px: 'px-5' },
   };
 
   const currentSize = sizeMap[size] || sizeMap.hero;
 
   const content = (
-    <div className={`relative flex items-center justify-center ${currentSize.imgH} shrink-0`}>
-      {/* Light Mode Logo (Red Emblem, Red CENTURY, Black Joy) */}
-      <img
-        src="/century-joy-logo-light.png"
-        alt="Century Joy"
-        className={`h-full w-auto object-contain dark:hidden select-none drop-shadow-2xs ${className}`}
-        loading="eager"
-      />
-      {/* Dark Mode Logo (Red Emblem, Red CENTURY, Crisp White Joy) */}
-      <img
-        src="/century-joy-logo-dark.png"
-        alt="Century Joy"
-        className={`h-full w-auto object-contain hidden dark:block select-none drop-shadow-2xs ${className}`}
-        loading="eager"
-      />
+    <div
+      className={`relative inline-flex items-baseline leading-none select-none shrink-0 ${currentSize.text} ${className}`}
+      aria-label="Century Joy"
+    >
+      <span
+        className="font-black tracking-[-0.02em] text-[#e31e24] inline-block"
+        style={{
+          fontFamily: "'Impact', 'Arial Narrow', 'Oswald', 'Plus Jakarta Sans', sans-serif",
+          transform: 'scaleX(0.88)',
+          transformOrigin: 'left center',
+          marginRight: '-0.06em',
+        }}
+      >
+        CENTURY
+      </span>
+      <span className="font-bold tracking-[-0.03em] text-slate-950 dark:text-white">
+        Joy
+      </span>
     </div>
   );
 
@@ -61,11 +64,11 @@ export default function CenturyJoyLogo({
   return (
     <div
       onClick={onClick}
-      className={`inline-flex items-center justify-center px-2.5 sm:px-3 py-1 rounded-xl transition-all duration-200 shrink-0 ${
+      className={`inline-flex items-center justify-center ${currentSize.px} py-1.5 rounded-xl transition-all duration-200 shrink-0 ${
         currentSize.h
       } ${
-        interactive ? 'cursor-pointer hover:shadow-sm hover:border-red-400/50 dark:hover:border-red-500/50 hover:scale-[1.02]' : ''
-      } bg-white/90 hover:bg-white dark:bg-slate-900/90 dark:hover:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs ${badgeClassName}`}
+        interactive ? 'cursor-pointer hover:shadow-md hover:border-red-400/50 dark:hover:border-red-500/50 hover:scale-[1.02]' : ''
+      } bg-white/95 hover:bg-white dark:bg-slate-900/95 dark:hover:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs ${badgeClassName}`}
       title="Century Joy Enterprise System"
     >
       {content}

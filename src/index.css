@@ -59,6 +59,16 @@
   100% { width: 12%; }
 }
 
+@keyframes cjLogoFillLtr {
+  0% { width: 0%; }
+  80% { width: 100%; }
+  100% { width: 100%; }
+}
+
+.cj-logo-fill-ltr {
+  animation: cjLogoFillLtr 2.2s ease-in-out infinite;
+}
+
 .cp-spin-slow {
   animation: cpSpinSlow 3.2s linear infinite;
 }
