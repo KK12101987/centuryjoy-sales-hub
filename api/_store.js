@@ -411,45 +411,22 @@ export async function getManifest() {
 }
 
 const GOVERNANCE_SYNC_VERSION = '2026-12-10-arpan-ghosh-sync';
-const QA_OPS_SYNC_VERSION = '2026-12-09-unity1-manager-fallback-v2';
+const QA_OPS_SYNC_VERSION = '2026-12-10-clean-mail-chains-v3';
 
 function applyQaOpsMailChainSync(qaOpsData) {
-  const chains = { ...(qaOpsData.teamEmailChains || {}) };
-  const captainEmailUpdates = {
-    'arshi.afreen@centuryply.com': 'arshi.jamal@centuryply.com',
-    'ranjana.m@centuryply.com': 'ranjana.mohajan@centuryply.com',
-    'shiuli.b@centuryply.com': 'shiuli.bhattacharjee@centuryply.com'
+  const cleanChains = {
+    'Unity-II': { to: ['arshi.jamal@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+    'Unity-I': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+    'Catlyst-II': { to: ['nasima.banu@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+    'Catlyst-I': { to: ['pallabi.chura@centuryply.com'], cc: ['surajit.laha@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+    'SoarZone-II': { to: ['ranjana.mohajan@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+    'SoarZone-I': { to: ['shiuli.bhattacharjee@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
+    'Zenith Pod': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
   };
-  for (const [team, ch] of Object.entries(chains)) {
-    if (ch && Array.isArray(ch.to)) {
-      chains[team] = {
-        ...ch,
-        to: ch.to.map((e) => captainEmailUpdates[e.toLowerCase()] || e)
-      };
-    }
-  }
-  const unity1 = chains['Unity-I'] || {};
-  const unity1To = Array.isArray(unity1.to) ? unity1.to : [];
-  if (unity1To.length === 0 || unity1To.some((e) => e.toLowerCase().includes('mousumi'))) {
-    chains['Unity-I'] = {
-      to: ['arijit.nath@centuryply.com'],
-      cc: (Array.isArray(unity1.cc) ? unity1.cc : ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'])
-        .filter((e) => !e.toLowerCase().includes('mousumi') && e.toLowerCase() !== 'arijit.nath@centuryply.com')
-    };
-  }
-  const zenith = chains['Zenith Pod'] || {};
-  const zenithTo = Array.isArray(zenith.to) ? zenith.to : [];
-  if (zenithTo.some((e) => e.toLowerCase().includes('silpa'))) {
-    chains['Zenith Pod'] = {
-      to: ['arijit.nath@centuryply.com'],
-      cc: (Array.isArray(zenith.cc) ? zenith.cc : ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'])
-        .filter((e) => !e.toLowerCase().includes('silpa') && e.toLowerCase() !== 'arijit.nath@centuryply.com')
-    };
-  }
   return {
     ...qaOpsData,
     qaOpsSyncVersion: QA_OPS_SYNC_VERSION,
-    teamEmailChains: chains
+    teamEmailChains: { ...(qaOpsData.teamEmailChains || {}), ...cleanChains }
   };
 }
 

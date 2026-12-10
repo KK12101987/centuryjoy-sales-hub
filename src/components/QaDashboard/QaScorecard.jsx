@@ -954,13 +954,6 @@ Confidential • Century Joy Quality Assurance Division`;
     try {
       await addQaAudit(pendingPayload, {
         isUpdate: Boolean(auditTarget?.isHistorical),
-        emailChainUpdate: {
-          teamName: teamKey,
-          to: effectiveTo,
-          cc: autoAttachedRmEmail
-            ? effectiveCc.filter((e) => e.toLowerCase() !== autoAttachedRmEmail.toLowerCase())
-            : effectiveCc
-        },
         fatalEmailRecord: {
           auditId: pendingPayload.id,
           rmName: pendingPayload.rm_name,
@@ -1141,28 +1134,41 @@ Confidential • Century Joy Quality Assurance Division`;
         capClean === 'mousumi chakraborty' ||
         capClean === 'silpa palchina';
 
+      // Always resolve live Captain email from rmDirectory first (stays synced on any email update)
+      const captainRec = !isCaptainless
+        ? (rmDirectory || []).find(
+            (r) => r.status !== 'inactive' && (r.rm_name || '').toLowerCase().trim() === capClean && r.email
+          )
+        : null;
+      const liveCaptainEmail = captainRec?.email?.trim().toLowerCase() || '';
+
+      const primaryTo = isCaptainless
+        ? [mgrEmail]
+        : [liveCaptainEmail || `${capClean.replace(/\s+/g, '.')}@centuryply.com`];
+
+      const staleOrAuditorEmails = new Set([
+        'arindam.centuryply@gmail.com',
+        'sayanbanik.centuryply@gmail.com',
+        'arnabcenturyply2024@gmail.com',
+        'arshi.afreen@centuryply.com',
+        'ranjana.m@centuryply.com',
+        'shiuli.b@centuryply.com',
+      ]);
+
       const existingChain = teamEmailChains?.[teamKey];
-      const existingTo = Array.isArray(existingChain?.to) ? existingChain.to : [];
-      const hasDepartedTo = existingTo.some((e) => e.toLowerCase().includes('mousumi') || e.toLowerCase().includes('silpa'));
+      const existingCc = Array.isArray(existingChain?.cc) ? existingChain.cc : [];
 
-      let baseTo;
-      let baseCc;
-      if (isCaptainless || hasDepartedTo || !existingChain) {
-        baseTo = isCaptainless || hasDepartedTo
-          ? [mgrEmail]
-          : [activeCaptain ? `${activeCaptain.toLowerCase().replace(/\s+/g, '.')}@centuryply.com` : mgrEmail];
-        const rawCc = Array.isArray(existingChain?.cc)
-          ? existingChain.cc
-          : [mgrEmail, 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'];
-        baseCc = rawCc.filter(
-          (e) => !e.toLowerCase().includes('mousumi') && !e.toLowerCase().includes('silpa') && !baseTo.includes(e.toLowerCase())
-        );
-      } else {
-        baseTo = [...existingTo];
-        baseCc = [...(Array.isArray(existingChain.cc) ? existingChain.cc : [])];
-      }
+      const baseCcSet = new Set([
+        ...(isCaptainless ? [] : [mgrEmail]),
+        'nabonita.roy@centuryply.com',
+        'kushal.centuryply@gmail.com',
+        ...existingCc
+          .map((e) => String(e || '').trim().toLowerCase())
+          .filter((e) => e && !staleOrAuditorEmails.has(e) && !e.includes('mousumi') && !e.includes('silpa'))
+      ]);
+      for (const tEmail of primaryTo) baseCcSet.delete(tEmail);
 
-      // Attach audited RM's email ID into CC for this Fatal Alert Dispatch
+      // Attach audited RM's live email ID into CC for this Fatal Alert Dispatch
       const rmNorm = (payload.rm_name || '').toLowerCase().trim();
       const rmRec = (rmDirectory || []).find(
         (r) =>
@@ -1171,15 +1177,16 @@ Confidential • Century Joy Quality Assurance Division`;
           (rmNorm === 'swasitka kolla' && (r.rm_name || '').toLowerCase().trim() === 'swastika kolla')
       );
       const rmEmail = (rmRec?.email || '').trim().toLowerCase();
-      if (rmEmail && !baseTo.some((e) => e.toLowerCase() === rmEmail) && !baseCc.some((e) => e.toLowerCase() === rmEmail)) {
-        baseCc = [rmEmail, ...baseCc];
+      let finalCc = Array.from(baseCcSet);
+      if (rmEmail && !primaryTo.includes(rmEmail)) {
+        finalCc = [rmEmail, ...finalCc.filter((e) => e !== rmEmail)];
         setAutoAttachedRmEmail(rmEmail);
       } else {
         setAutoAttachedRmEmail("");
       }
 
-      setModalTo(baseTo);
-      setModalCc(baseCc);
+      setModalTo(primaryTo);
+      setModalCc(finalCc);
       setIsFatalModalOpen(true);
       return;
     }
