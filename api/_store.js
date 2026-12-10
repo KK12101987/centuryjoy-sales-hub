@@ -163,7 +163,8 @@ function createSeedUsers() {
     { name: 'Ranjana Mohajan', email: 'ranjana.mohajan@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Ranjana Mohajan', teamName: 'SoarZone-II', designation: 'Pod Captain (Dynamic Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Shiuli Bhattacharjee', email: 'shiuli.bhattacharjee@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Shiuli Bhattacharjee', teamName: 'SoarZone-I', designation: 'Pod Captain (Apex Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Silpa Palchina', email: 'silpa.palchina@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Silpa Palchina', teamName: 'Zenith Pod', designation: 'Pod Captain (Zenith Pod - Archived)', status: 'inactive', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
-    { name: 'Nabonita Roy', email: 'nabonita.roy@centuryply.com', role: 'admin', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend Team Lead', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Nabonita Roy', email: 'nabonita.roy@centuryply.com', role: 'admin', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Captain', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Arpan Ghosh', email: 'arpan.ghosh@centuryply.com', role: 'manager', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Manager', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: false, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
     { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, permittedModules: ['productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Sayan Banik', email: 'sayanbanik.centuryply@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arnab Chakladaar', email: 'arnabcenturyply2024@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
@@ -409,7 +410,7 @@ export async function getManifest() {
   return data;
 }
 
-const GOVERNANCE_SYNC_VERSION = '2026-12-09-digital-joy-rm-sync-v2';
+const GOVERNANCE_SYNC_VERSION = '2026-12-10-arpan-ghosh-sync';
 const QA_OPS_SYNC_VERSION = '2026-12-09-unity1-manager-fallback-v2';
 
 function applyQaOpsMailChainSync(qaOpsData) {

@@ -277,7 +277,7 @@ export const SEED_USERS = [
     qaScope: 'all',
     managerKey: 'all',
     reportsTo: 'Executive Leadership',
-    designation: 'Backend Team Lead',
+    designation: 'Backend & Quality Captain',
     isPhysicalOnly: false,
     canUploadQA: true,
     canUploadL2: true,
@@ -288,6 +288,25 @@ export const SEED_USERS = [
     status: 'active',
     isProtected: false,
     createdAt: '2026-11-23T00:00:00.000Z',
+  },
+  {
+    name: 'Arpan Ghosh',
+    email: 'arpan.ghosh@centuryply.com',
+    role: ROLES.MANAGER,
+    qaScope: 'all',
+    managerKey: 'all',
+    reportsTo: 'Executive Leadership',
+    designation: 'Backend & Quality Manager',
+    isPhysicalOnly: false,
+    canUploadQA: true,
+    canUploadL2: true,
+    canConductAudits: false,
+    permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'],
+    mustChangePassword: true,
+    passwordChanged: false,
+    status: 'active',
+    isProtected: false,
+    createdAt: '2026-12-10T00:00:00.000Z',
   },
   {
     name: 'Arindam Mitra',
@@ -730,6 +749,28 @@ export function isDeveloperUser(user) {
     email.includes('kushal') ||
     desig.includes('developer') ||
     (role === ROLES.ADMIN && desig.includes('super admin'))
+  );
+}
+
+/**
+ * Full Quality Assurance Analytics Suite access is restricted exclusively to:
+ * - Quality Auditors (Sayan, Arnab, Arindam)
+ * - Backend & Quality Captain (Nabonita Roy)
+ * - Backend & Quality Manager (Arpan Ghosh)
+ * - Developer (Kushal Kar)
+ * All other roles (Senior Managers, Pod Captains, etc.) receive the Call Defect Overview & Pareto Chart.
+ */
+export function hasFullQaAnalyticsAccess(user) {
+  if (!user) return false;
+  if (isDeveloperUser(user)) return true;
+  if (user.role === ROLES.AUDITOR) return true;
+  const email = (user.email || '').toLowerCase().trim();
+  const name = (user.name || '').toLowerCase().trim();
+  return (
+    email === 'nabonita.roy@centuryply.com' ||
+    email === 'arpan.ghosh@centuryply.com' ||
+    name.includes('nabonita') ||
+    name.includes('arpan ghosh')
   );
 }
 

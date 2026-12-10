@@ -45,7 +45,8 @@ export default function QcToolsSuite({
   canAudit = false,
   canUploadQA = false,
   onRestoreDefault,
-  isDev
+  isDev,
+  hasFullQaSuite = true
 }) {
   const [subgroupSize, setSubgroupSize] = useState('one');
   const isAll = selectedMonth === 'all';
@@ -696,6 +697,177 @@ export default function QcToolsSuite({
               </button>
             </div>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  // Restricted Executive / Manager View: Option 2 Side-by-Side Defect Count & Pareto Chart (No 7 QC Tools Suite)
+  if (!hasFullQaSuite) {
+    const defectRows = (p.checkSheet?.rows || []).filter((r) => r.total > 0);
+    const totalDef = p.totalDefects || 0;
+    const avgDefPerCall = p.auditsCount > 0 ? (totalDef / p.auditsCount).toFixed(2) : '0.00';
+    const topDefect = p.pareto?.items?.[0];
+    const vitalFewCount = Math.min(3, (p.pareto?.items || []).length);
+    const vitalFewCum = vitalFewCount > 0 ? p.pareto.items[vitalFewCount - 1].cum : '0%';
+    let runningSum = 0;
+
+    return (
+      <div className="space-y-6">
+        {/* 4-Card Defect Overview KPI Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Calls Audited</div>
+            <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">{p.auditsCount}</div>
+            <div className="text-xs text-slate-500 mt-0.5">{p.monthLabel}</div>
+          </div>
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Defects Found</div>
+            <div className="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">{totalDef}</div>
+            <div className="text-xs text-slate-500 mt-0.5">{avgDefPerCall} avg defects / call</div>
+          </div>
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Defect Driver</div>
+            <div className="text-base font-extrabold text-amber-600 dark:text-amber-400 mt-1 truncate">
+              {topDefect ? `${topDefect.name1} ${topDefect.name2}`.trim() : 'None'}
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5">
+              {topDefect ? `${topDefect.count} defects (${topDefect.pct})` : '0 defects recorded'}
+            </div>
+          </div>
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Vital Few (80% Impact)</div>
+            <div className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">
+              {vitalFewCount > 0 ? `Top ${vitalFewCount}` : '0'}
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5">{vitalFewCum} of all defects</div>
+          </div>
+        </div>
+
+        {/* Option 2: Side-by-Side Split View (Defect Count Summary Left + Pareto Chart Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left: Defect Count Summary Table */}
+          <div className="lg:col-span-5 bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col">
+            <div className="mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Defect Count Summary</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Count of each missed call quality checkpoint found across {p.auditsCount} audited calls.
+              </p>
+            </div>
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-400">
+                    <th className="py-2 pr-2">Defect Found</th>
+                    <th className="py-2 px-2 text-right">Count</th>
+                    <th className="py-2 px-2 text-right">Share</th>
+                    <th className="py-2 pl-2 text-right">Cum %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {defectRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-slate-400">No defects recorded in this period.</td>
+                    </tr>
+                  ) : (
+                    defectRows.map((row, idx) => {
+                      runningSum += row.total;
+                      const share = totalDef > 0 ? ((row.total / totalDef) * 100).toFixed(1) : '0.0';
+                      const cum = totalDef > 0 ? ((runningSum / totalDef) * 100).toFixed(1) : '0.0';
+                      return (
+                        <tr key={row.name || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                          <td className="py-2.5 pr-2 font-medium text-slate-800 dark:text-slate-200">{row.name}</td>
+                          <td className="py-2.5 px-2 text-right font-mono font-bold text-rose-600 dark:text-rose-400">{row.total}</td>
+                          <td className="py-2.5 px-2 text-right font-mono text-slate-600 dark:text-slate-300">{share}%</td>
+                          <td className="py-2.5 pl-2 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">{cum}%</td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Right: Pareto Chart */}
+          <div className="lg:col-span-7 bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <h3 className="text-base font-bold text-[#e65100]">Pareto Chart: Call Defects (80/20 Focus)</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Isolating the vital few defect drivers causing 80% of all call quality penalties ({p.monthLabel}).
+                  </p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  80/20 Prioritization
+                </span>
+              </div>
+
+              <div className="w-full overflow-x-auto">
+                <svg viewBox="0 0 540 240" className="w-full h-auto min-w-[440px]">
+                  <defs>
+                    <linearGradient id="mgrParetoBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#f97316" />
+                      <stop offset="100%" stopColor="#ea580c" />
+                    </linearGradient>
+                  </defs>
+                  <line x1="48" y1="20" x2="48" y2="180" stroke="#94a3b8" strokeWidth="1.2" />
+                  <line x1="48" y1="180" x2="495" y2="180" stroke="#94a3b8" strokeWidth="1.2" />
+                  <line x1="495" y1="20" x2="495" y2="180" stroke="#94a3b8" strokeWidth="1.2" />
+                  {/* 80% dashed line */}
+                  <line x1="48" y1="73" x2="495" y2="73" stroke="#f59e0b" strokeWidth="1.3" strokeDasharray="4 3" />
+                  <text x="490" y="69" fontSize="9" fontWeight="bold" fill="#d97706" textAnchor="end">80% Cutoff</text>
+
+                  {(p.pareto?.yLeft || []).map((val, idx) => {
+                    const y = 20 + idx * 32;
+                    return (
+                      <g key={idx}>
+                        <line x1="48" y1={y} x2="495" y2={y} stroke="#e2e8f0" strokeDasharray="2 2" strokeWidth="0.8" />
+                        <text x="42" y={y + 3} fontSize="9" fill="#64748b" textAnchor="end">{val}</text>
+                      </g>
+                    );
+                  })}
+
+                  {['100%', '80%', '60%', '40%', '20%', '0%'].map((lbl, idx) => (
+                    <text key={lbl} x="502" y={23 + idx * 32} fontSize="9" fill="#ec4899" fontWeight="bold">{lbl}</text>
+                  ))}
+
+                  {(p.pareto?.items || []).map((it, idx) => {
+                    const x = 62 + idx * 70;
+                    const y = 180 - it.barH;
+                    return (
+                      <g key={idx}>
+                        <rect x={x} y={y} width="36" height={it.barH} rx="4" fill="url(#mgrParetoBarGrad)">
+                          <title>{it.name1} {it.name2}: {it.count} defects ({it.pct})</title>
+                        </rect>
+                        <text x={x + 18} y={y - 5} fontSize="10" fontWeight="bold" fill="#c2410c" textAnchor="middle">{it.count}</text>
+                        <text x={x + 18} y="196" fontSize="9" fontWeight="600" fill="#475569" textAnchor="middle">{it.name1}</text>
+                        <text x={x + 18} y="207" fontSize="9" fontWeight="600" fill="#475569" textAnchor="middle">{it.name2}</text>
+                      </g>
+                    );
+                  })}
+
+                  <polyline fill="none" stroke="#ec4899" strokeWidth="2.5" points={p.pareto?.cumPoints || ''} />
+                  {(p.pareto?.items || []).map((it, idx) => {
+                    const coords = (p.pareto?.cumPoints || '').split(' ')[idx];
+                    if (!coords) return null;
+                    const [cx, cy] = coords.split(',');
+                    return (
+                      <g key={idx}>
+                        <circle cx={cx} cy={cy} r="3.5" fill="#ec4899" stroke="#fff" strokeWidth="1.2" />
+                        <text x={cx} y={Number(cy) - 7} fontSize="8.5" fontWeight="bold" fill="#db2777" textAnchor="middle">{it.cum}</text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            </div>
+
+            <div className="mt-3 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200">
+              {p.pareto?.observation || ''}
+            </div>
+          </div>
         </div>
       </div>
     );

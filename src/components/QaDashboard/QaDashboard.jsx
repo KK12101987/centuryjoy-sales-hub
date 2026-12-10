@@ -5,6 +5,7 @@ import {
   getAuditorScope, 
   ROLES, 
   isDeveloperUser,
+  hasFullQaAnalyticsAccess,
   canConductCallAudits,
   getAllowedUploadTabs,
   getQaPublicAccess
@@ -68,6 +69,7 @@ export default function QaDashboard() {
   const canUploadQA = !isInsightsOnly && (allowedUploadTabs.includes('qa') || allowedUploadTabs.includes('dialer'));
   const qaScope = getAuditorScope(currentUser);
   const isDev = Boolean(currentUser && isDeveloperUser(currentUser));
+  const hasFullQaSuite = hasFullQaAnalyticsAccess(currentUser);
   const [showAllDialer, setShowAllDialer] = useState(false);
 
   // Scoped Audits: Scoped strictly based on supervisory hierarchy, auditor assignments AND selected month
@@ -651,12 +653,18 @@ export default function QaDashboard() {
         <div className="min-w-0 shrink">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2 truncate">
             <BarChart3 className="w-5 h-5 text-amber-500 shrink-0" />
-            <span className="truncate">{isRmUser ? 'My Audited Call Scorecards' : 'Quality Assurance Analytics Suite'}</span>
+            <span className="truncate">
+              {isRmUser
+                ? 'My Audited Call Scorecards'
+                : (hasFullQaSuite ? 'Quality Assurance Analytics Suite' : 'Call Defect Insights & Pareto Overview')}
+            </span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {isRmUser
               ? 'Review your audited call history, detailed scorecards, and call recordings.'
-              : 'Quality Assurance Analytics Dashboard, 41-Parameter Evaluator & Real-time Dialer Audio Queue.'}
+              : (hasFullQaSuite
+                ? 'Quality Assurance Analytics Dashboard, 41-Parameter Evaluator & Real-time Dialer Audio Queue.'
+                : 'Division overview of call quality defects found and 80/20 Pareto prioritization.')}
           </p>
         </div>
 
@@ -672,7 +680,7 @@ export default function QaDashboard() {
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>QA Analytics</span>
+              <span>{hasFullQaSuite ? 'QA Analytics' : 'Defect Overview'}</span>
             </button>
             )}
 
@@ -1085,7 +1093,8 @@ export default function QaDashboard() {
       {!isRmUser && effectiveTab === 'qctools' && (
         <div className="space-y-6">
           
-          {/* Executive QA & 7 QC KPI Cards Overview */}
+          {/* Executive QA & 7 QC KPI Cards Overview (Only for Full QA Suite Users) */}
+          {hasFullQaSuite && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             
             {/* KPI 1: Overall QA Score */}
@@ -1187,8 +1196,10 @@ export default function QaDashboard() {
             </div>
 
           </div>
+          )}
 
-          {/* Quick Actions & Navigation Bar */}
+          {/* Quick Actions & Navigation Bar (Only for Full QA Suite Users) */}
+          {hasFullQaSuite && (
           <div className="bg-gradient-to-r from-amber-500/10 via-slate-100 to-indigo-500/10 dark:from-amber-950/30 dark:via-[#0e1320] dark:to-indigo-950/30 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-2">
               <span className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
@@ -1238,8 +1249,10 @@ export default function QaDashboard() {
               </button>
             </div>
           </div>
+          )}
 
-          {/* Segmented QC Tool Selector Filter Bar */}
+          {/* Segmented QC Tool Selector Filter Bar (Only for Full QA Suite Users) */}
+          {hasFullQaSuite && (
           <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center space-x-2">
               <span className="p-2 rounded-xl bg-amber-500/10 text-amber-500 font-bold">
@@ -1286,6 +1299,7 @@ export default function QaDashboard() {
               })}
             </div>
           </div>
+          )}
 
           {/* Active Filter Pill Alert (if any drilldown is engaged) */}
           {(fishboneFilter || scatterFilterId || stratFilterTeam) && (
@@ -1352,6 +1366,7 @@ export default function QaDashboard() {
               setTimeout(() => setPurgeNotification(''), 4000);
             }}
             isDev={isDev}
+            hasFullQaSuite={hasFullQaSuite}
           />
 
           {/* Drill-Down Call Audits Table (Appears when any QC tool filter is active or deep diving and audits exist) */}
