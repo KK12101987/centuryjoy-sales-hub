@@ -25,7 +25,7 @@ import {
 
 const require = createRequire(import.meta.url);
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'rm', 'auditor', 'viewer'];
+const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'rm', 'hr_trainer', 'auditor', 'viewer'];
 const AUTHORIZED_AUDITOR_EMAILS = [
   'nabonita.roy@centuryply.com',
   'arindam.centuryply@gmail.com',
@@ -952,6 +952,220 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, ticket: updatedTicket, versions: manifest.versions });
     }
 
+    if (action === 'training_batch_save') {
+      if (!['admin', 'hr_trainer'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can save training attendance batches.');
+      }
+      const b = body.batch || {};
+      const topic = String(b.topic || 'Induction & Product Training').trim().slice(0, 200);
+      const startDate = String(b.startDate || new Date().toISOString().slice(0, 10)).trim();
+      const status = b.status === 'Completed' ? 'Completed' : 'Ongoing';
+      const days = Array.isArray(b.days) ? b.days.map((d) => String(d).trim()).filter(Boolean) : [startDate];
+      const records = Array.isArray(b.records) ? b.records : [];
+
+      let savedBatch = null;
+      const nowIso = new Date().toISOString();
+      const { data: qaOps, manifest } = await updateDomain('qaOps', (cur) => {
+        const list = Array.isArray(cur.trainingBatches) ? [...cur.trainingBatches] : [];
+        const existingIdx = b.id ? list.findIndex((x) => String(x.id) === String(b.id) || x.batchNo === b.batchNo) : -1;
+
+        let batchNo = String(b.batchNo || '').trim();
+        if (!batchNo) {
+          const ym = startDate.slice(0, 7).replace('-', '') || new Date().toISOString().slice(0, 7).replace('-', '');
+          const prefix = `CJ-TRG-${ym}-`;
+          const sameMonthNums = list
+            .map((x) => String(x.batchNo || ''))
+            .filter((n) => n.startsWith(prefix))
+            .map((n) => parseInt(n.slice(prefix.length), 10))
+            .filter((n) => !isNaN(n));
+          const nextSeq = sameMonthNums.length > 0 ? Math.max(...sameMonthNums) + 1 : 1;
+          batchNo = `${prefix}${String(nextSeq).padStart(2, '0')}`;
+        }
+
+        if (existingIdx !== -1) {
+          savedBatch = {
+            ...list[existingIdx],
+            batchNo,
+            topic,
+            startDate,
+            status,
+            days,
+            records,
+            updatedBy: actor.name,
+            updatedAt: nowIso
+          };
+          list[existingIdx] = savedBatch;
+        } else {
+          savedBatch = {
+            id: Date.now(),
+            batchNo,
+            topic,
+            startDate,
+            status,
+            days,
+            records,
+            trainerName: actor.name,
+            createdBy: actor.name,
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+          list.unshift(savedBatch);
+        }
+        return { ...cur, trainingBatches: list };
+      });
+
+      return res.status(200).json({
+        success: true,
+        batch: savedBatch,
+        trainingBatches: qaOps.trainingBatches || [],
+        versions: manifest.versions
+      });
+    }
+
+    if (action === 'hr_induct_rm') {
+      if (!['admin', 'hr_trainer'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can induct new RMs.');
+      }
+      const rm = body.rm || {};
+      const rmName = String(rm.rm_name || '').trim();
+      const email = String(rm.email || '').trim().toLowerCase();
+      const mobile = String(rm.mobile_number || '').trim();
+      const employeeId = String(rm.employee_id || '').trim();
+      const dialerId = String(rm.dialer_id || '').trim(); // Optional! Can be updated later
+      const teamName = String(rm.team_name || 'Unity-I').trim();
+      const captainName = String(rm.captain_name || '').trim();
+      const managerName = String(rm.manager_name || 'Arijit Nath').trim();
+      const joiningDate = String(rm.joining_date || new Date().toISOString().slice(0, 10)).trim();
+
+      if (!rmName || !EMAIL_REGEX.test(email)) {
+        return sendSanitizedError(res, 400, 'RM Full Name and valid Email ID are required.');
+      }
+
+      const cred = hashPassword('123456');
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+        if (dir.some((r) => (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase())) {
+          throw new Error(`RM "${rmName}" already exists in the directory.`);
+        }
+        const nextId = dir.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 300) + 1;
+        dir.unshift({
+          id: nextId,
+          rm_name: rmName,
+          employee_id: employeeId,
+          team_name: teamName,
+          captain_name: captainName || teamName,
+          mobile_number: mobile,
+          dialer_id: dialerId,
+          manager_name: managerName,
+          email,
+          joining_date: joiningDate,
+          leaving_date: '',
+          emp_status: 'ACTIVE',
+          status: 'active'
+        });
+
+        const hierarchy = cur.hierarchy ? JSON.parse(JSON.stringify(cur.hierarchy)) : { tree: {}, lookup: {}, aliases: {} };
+        hierarchy.tree = hierarchy.tree || {};
+        hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
+        const capKey = captainName || teamName;
+        hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
+        if (!hierarchy.tree[managerName][capKey].includes(rmName)) {
+          hierarchy.tree[managerName][capKey].push(rmName);
+        }
+        hierarchy.lookup = hierarchy.lookup || {};
+        hierarchy.lookup[rmName.toLowerCase()] = { manager: managerName, captain: capKey, member: rmName, team: teamName };
+
+        const users = Array.isArray(cur.users) ? [...cur.users] : [];
+        if (!users.some((u) => (u.email || '').toLowerCase() === email)) {
+          users.push({
+            name: escapeHtml(rmName.slice(0, 100)),
+            email,
+            role: 'rm',
+            rmName,
+            employeeId,
+            dialerId: dialerId || null,
+            mobile,
+            managerKey: managerName,
+            captainKey: capKey,
+            teamName,
+            designation: `Relationship Manager (${teamName})`,
+            permittedModules: ['l2', 'productivity', 'qa'],
+            mustChangePassword: true,
+            passwordChanged: false,
+            passwordSalt: cred.salt,
+            passwordHash: cred.hash,
+            status: 'active',
+            isProtected: false,
+            createdAt: new Date().toISOString()
+          });
+        }
+
+        return { ...cur, rmDirectory: dir, hierarchy, users };
+      });
+
+      return res.status(200).json({
+        success: true,
+        rmDirectory: gov.rmDirectory,
+        hierarchy: gov.hierarchy,
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: manifest.versions
+      });
+    }
+
+    if (action === 'hr_update_employee') {
+      if (!['admin', 'hr_trainer'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can update employee lifecycle details.');
+      }
+      const rmName = String(body.rm_name || '').trim();
+      if (!rmName) return sendSanitizedError(res, 400, 'Employee name is required.');
+
+      const employeeId = body.employee_id !== undefined ? String(body.employee_id || '').trim() : undefined;
+      const dialerId = body.dialer_id !== undefined ? String(body.dialer_id || '').trim() : undefined;
+      const joiningDate = body.joining_date !== undefined ? String(body.joining_date || '').trim() : undefined;
+      const leavingDate = body.leaving_date !== undefined ? String(body.leaving_date || '').trim() : undefined;
+
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+        const idx = dir.findIndex((r) => (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase());
+        if (idx === -1) throw new Error(`Employee "${rmName}" not found.`);
+
+        const nextRec = { ...dir[idx] };
+        if (employeeId !== undefined) nextRec.employee_id = employeeId;
+        if (dialerId !== undefined) nextRec.dialer_id = dialerId;
+        if (joiningDate !== undefined) nextRec.joining_date = joiningDate;
+        if (leavingDate !== undefined) {
+          nextRec.leaving_date = leavingDate;
+          if (leavingDate) {
+            nextRec.status = 'inactive';
+            nextRec.emp_status = 'SEPARATED';
+          } else {
+            nextRec.status = 'active';
+            nextRec.emp_status = 'ACTIVE';
+          }
+        }
+        dir[idx] = nextRec;
+
+        const users = (cur.users || []).map((u) => {
+          const match = (u.rmName || '').toLowerCase().trim() === rmName.toLowerCase() || (u.name || '').toLowerCase().trim() === rmName.toLowerCase();
+          if (!match) return u;
+          const nextU = { ...u };
+          if (employeeId !== undefined) nextU.employeeId = employeeId;
+          if (dialerId !== undefined) nextU.dialerId = dialerId || null;
+          if (leavingDate !== undefined) nextU.status = leavingDate ? 'inactive' : 'active';
+          return nextU;
+        });
+
+        return { ...cur, rmDirectory: dir, users };
+      });
+
+      return res.status(200).json({
+        success: true,
+        rmDirectory: gov.rmDirectory,
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: manifest.versions
+      });
+    }
+
     // ------------------------------------------------------------------------
     // 5. GOVERNANCE: PUBLIC MODULE GATES, USERS CRUD, HIERARCHY & RM DIRECTORY
     // ------------------------------------------------------------------------
@@ -966,7 +1180,8 @@ export default async function handler(req, res) {
         l2: Boolean(cfg.l2),
         productivity: Boolean(cfg.productivity),
         qa: Boolean(cfg.qa),
-        qc_insights: Boolean(cfg.qc_insights)
+        qc_insights: Boolean(cfg.qc_insights),
+        training: cfg.training !== false
       };
       const { manifest } = await updateDomain('governance', (cur) => ({
         ...cur,

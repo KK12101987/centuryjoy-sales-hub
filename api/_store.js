@@ -165,6 +165,7 @@ function createSeedUsers() {
     { name: 'Silpa Palchina', email: 'silpa.palchina@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Silpa Palchina', teamName: 'Zenith Pod', designation: 'Pod Captain (Zenith Pod - Archived)', status: 'inactive', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Nabonita Roy', email: 'nabonita.roy@centuryply.com', role: 'admin', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Captain', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arpan Ghosh', email: 'arpan.ghosh@centuryply.com', role: 'manager', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Manager', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: false, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
+    { name: 'Pradip Chakraborty', email: 'pradip.centuryply@gmail.com', role: 'hr_trainer', managerKey: 'all', designation: 'HR & Training Lead', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, permittedModules: ['training'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
     { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, permittedModules: ['productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Sayan Banik', email: 'sayanbanik.centuryply@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arnab Chakladaar', email: 'arnabcenturyply2024@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
@@ -205,7 +206,7 @@ function createSeedUsers() {
 
   return profiles.map((p) => {
     const emailLower = p.email.toLowerCase();
-    const isMgrOrCapOrRm = p.role === 'manager' || p.role === 'captain' || p.role === 'rm';
+    const isMgrOrCapOrRm = p.role === 'manager' || p.role === 'captain' || p.role === 'rm' || p.role === 'hr_trainer';
     const precomputed = INITIAL_NON_DEFAULT_HASHES[emailLower];
     const cred = precomputed || hashPassword('123456');
     return {
@@ -313,7 +314,8 @@ function createSeedQaOps() {
       'Zenith Pod': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
     },
     mailChainHistory: [],
-    coachingLogs: []
+    coachingLogs: [],
+    trainingBatches: []
   };
 }
 
@@ -336,7 +338,8 @@ function createSeedGovernance() {
       l2: true,
       productivity: false,
       qa: false,
-      qc_insights: false
+      qc_insights: false,
+      training: true
     }
   };
 }
@@ -410,7 +413,7 @@ export async function getManifest() {
   return data;
 }
 
-const GOVERNANCE_SYNC_VERSION = '2026-12-10-arpan-ghosh-sync';
+const GOVERNANCE_SYNC_VERSION = '2026-12-10-pradip-hr-sync';
 const QA_OPS_SYNC_VERSION = '2026-12-10-clean-mail-chains-v3';
 
 function applyQaOpsMailChainSync(qaOpsData) {
@@ -721,7 +724,25 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
           return rmMatchSet.has((c.rmName || '').toLowerCase().trim());
         }
         return false;
-      })
+      }),
+      trainingBatches: (domainBlobs.qaOps.trainingBatches || []).map((batch) => {
+        if (role === 'admin' || role === 'hr_trainer' || sessionUser?.managerKey === 'all') return batch;
+        const recs = (batch.records || []).filter((r) => {
+          if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+            return (r.managerName || '').toLowerCase() === effectiveMgr.toLowerCase();
+          }
+          if (role === 'captain') {
+            const capMatch = effectiveCap && (r.captainName || '').toLowerCase() === effectiveCap.toLowerCase();
+            const teamMatch = sessionUser?.teamName && (r.teamName || '').toLowerCase() === sessionUser.teamName.toLowerCase();
+            return capMatch || teamMatch;
+          }
+          if (role === 'rm' && rmMatchSet) {
+            return rmMatchSet.has((r.rmName || '').toLowerCase().trim());
+          }
+          return false;
+        });
+        return { ...batch, records: recs };
+      }).filter((b) => role === 'admin' || role === 'hr_trainer' || sessionUser?.managerKey === 'all' || (b.records && b.records.length > 0))
     };
   }
   if (domainBlobs.governance !== undefined) {

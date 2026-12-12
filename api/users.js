@@ -14,7 +14,7 @@ import {
 } from './_security.js';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'rm', 'auditor', 'viewer'];
+const ALLOWED_ROLES = ['admin', 'manager', 'captain', 'rm', 'hr_trainer', 'auditor', 'viewer'];
 
 export default async function handler(req, res) {
   // 1. Strict CORS & Security Headers

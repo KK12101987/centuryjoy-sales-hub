@@ -10,6 +10,7 @@ export const ROLES = {
   MANAGER: 'manager',
   CAPTAIN: 'captain',
   RM: 'rm',
+  HR_TRAINER: 'hr_trainer',
   AUDITOR: 'auditor',
   VIEWER: 'viewer',
 };
@@ -52,6 +53,16 @@ export const ROLE_DEFINITIONS = {
     canManageUsers: false,
     canAssignScope: false,
     canUploadData: false,
+    canViewAllFinancials: false,
+    canConductAudits: false,
+  },
+  [ROLES.HR_TRAINER]: {
+    label: 'HR / Trainer',
+    description: 'Manages ongoing & historical training attendance batches, newly inducted RM onboarding, and employee joining/leaving dates',
+    badgeColor: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+    canManageUsers: false,
+    canAssignScope: false,
+    canUploadData: true,
     canViewAllFinancials: false,
     canConductAudits: false,
   },
@@ -309,6 +320,23 @@ export const SEED_USERS = [
     createdAt: '2026-12-10T00:00:00.000Z',
   },
   {
+    name: 'Pradip Chakraborty',
+    email: 'pradip.centuryply@gmail.com',
+    role: ROLES.HR_TRAINER,
+    managerKey: 'all',
+    designation: 'HR & Training Lead',
+    isPhysicalOnly: false,
+    canUploadQA: false,
+    canUploadL2: false,
+    canConductAudits: false,
+    permittedModules: ['training'],
+    mustChangePassword: true,
+    passwordChanged: false,
+    status: 'active',
+    isProtected: false,
+    createdAt: '2026-12-10T00:00:00.000Z',
+  },
+  {
     name: 'Arindam Mitra',
     email: 'arindam.centuryply@gmail.com',
     role: ROLES.AUDITOR,
@@ -474,7 +502,8 @@ export const DEFAULT_PUBLIC_MODULES = {
   l2: true,           // L2 Approvals is ON by default
   productivity: false,
   qa: false,
-  qc_insights: false
+  qc_insights: false,
+  training: true
 };
 
 export const PUBLIC_MODULES_STORAGE_KEY = 'century_public_modules_config_v2';
@@ -582,7 +611,7 @@ export function getRoleStandardModules(user) {
   }
   const email = (user.email || '').toLowerCase().trim();
   if (email === 'kushal.centuryply@gmail.com' || isDeveloperUser(user)) {
-    return ['consolidated', 'divisions', 'l2', 'productivity', 'qa', 'users'];
+    return ['consolidated', 'divisions', 'l2', 'productivity', 'qa', 'training', 'users'];
   }
   if (email.includes('tanmoy')) {
     return ['l2', 'consolidated', 'divisions'];
@@ -595,6 +624,9 @@ export function getRoleStandardModules(user) {
   }
   if (email === 'arindam.centuryply@gmail.com' || email.includes('arindam')) {
     return ['productivity', 'qa'];
+  }
+  if (user.role === ROLES.HR_TRAINER) {
+    return ['training'];
   }
   if (user.role === ROLES.AUDITOR) {
     return ['qa'];
