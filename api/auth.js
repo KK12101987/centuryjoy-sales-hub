@@ -183,7 +183,7 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 401, 'Invalid credentials. Please verify your email and password.');
       }
 
-      const isManagerOrCaptain = user.role === 'manager' || user.role === 'captain' || user.role === 'rm';
+      const isManagerOrCaptain = user.role === 'manager' || user.role === 'captain' || user.role === 'rm' || user.role === 'hr_trainer';
       const requiresPasswordChange =
         Boolean(user.mustChangePassword) ||
         password === '123456' ||

@@ -626,7 +626,7 @@ export function getRoleStandardModules(user) {
     return ['productivity', 'qa'];
   }
   if (user.role === ROLES.HR_TRAINER) {
-    return ['training'];
+    return ['training', 'users'];
   }
   if (user.role === ROLES.AUDITOR) {
     return ['qa'];
@@ -645,7 +645,7 @@ export function getRoleStandardModules(user) {
 
 /**
  * Resolves the array of module keys permitted for the authenticated user.
- * Available modules: 'consolidated', 'divisions', 'l2', 'productivity', 'qa', 'users'
+ * Available modules: 'consolidated', 'divisions', 'l2', 'productivity', 'qa', 'training', 'users'
  *
  * Staging Lock Policy:
  * On Public / Outside Devices (or when Developer toggles "Public Preview"):

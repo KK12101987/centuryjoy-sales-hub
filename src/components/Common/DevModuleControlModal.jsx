@@ -1,23 +1,24 @@
 import React, { useState } from 'react';
 import { useData } from '../../context/DataContext';
-import { 
-  Sliders, 
-  X, 
-  Check, 
-  Copy, 
-  Eye, 
-  EyeOff, 
-  LayoutDashboard, 
-  Layers, 
-  CreditCard, 
-  PhoneCall, 
-  CheckCircle2, 
-  Laptop, 
-  Lock, 
-  Unlock, 
+import {
+  Sliders,
+  X,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  LayoutDashboard,
+  Layers,
+  CreditCard,
+  PhoneCall,
+  CheckCircle2,
+  Laptop,
+  Lock,
+  Unlock,
   RotateCcw,
   Sparkles,
-  BarChart3
+  BarChart3,
+  GraduationCap
 } from 'lucide-react';
 
 export default function DevModuleControlModal({ isOpen, onClose }) {
@@ -103,6 +104,17 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
       borderLight: 'border-orange-200 dark:border-orange-800',
       badge: `${(qaAudits || []).length.toLocaleString()} Audits • Read-Only 7 QC Suite`,
       description: 'Standalone public gate for Data Insights (7 QC Tools Suite & ACPT Root Cause Engine) without exposing Audit Scorecard or Pending Calls.'
+    },
+    {
+      key: 'training',
+      name: 'Training Management & RM Onboarding',
+      shortName: 'Training',
+      icon: GraduationCap,
+      iconColor: 'text-orange-500',
+      bgLight: 'bg-orange-50 dark:bg-orange-950/40',
+      borderLight: 'border-orange-200 dark:border-orange-800',
+      badge: 'Batch Management • RM Induction',
+      description: 'Training batch scheduling, RM onboarding automation, and employee lifecycle tracking.'
     }
   ];
 
@@ -116,7 +128,8 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
         l2: true,
         productivity: false,
         qa: false,
-        qc_insights: false
+        qc_insights: false,
+        training: false
       });
     } catch (err) {
       alert(err?.message || 'Failed to update public module gates.');
@@ -131,7 +144,8 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
         l2: true,
         productivity: true,
         qa: true,
-        qc_insights: true
+        qc_insights: true,
+        training: true
       });
     } catch (err) {
       alert(err?.message || 'Failed to update public module gates.');
@@ -146,7 +160,8 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
         l2: false,
         productivity: false,
         qa: false,
-        qc_insights: false
+        qc_insights: false,
+        training: false
       });
     } catch (err) {
       alert(err?.message || 'Failed to update public module gates.');

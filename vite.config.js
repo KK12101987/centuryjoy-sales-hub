@@ -16,9 +16,16 @@ function localApiPlugin() {
               req.on('data', chunk => { chunks.push(chunk); });
               await new Promise(resolve => req.on('end', resolve));
               const bodyStr = Buffer.concat(chunks).toString('utf8');
-              try {
-                req.body = bodyStr ? JSON.parse(bodyStr) : {};
-              } catch {
+              const contentType = req.headers['content-type'] || '';
+              if (contentType.includes('application/json')) {
+                try {
+                  req.body = bodyStr ? JSON.parse(bodyStr) : {};
+                } catch {
+                  req.body = {};
+                }
+              } else if (contentType.includes('application/x-www-form-urlencoded')) {
+                req.body = Object.fromEntries(new URLSearchParams(bodyStr).entries());
+              } else {
                 req.body = {};
               }
             }

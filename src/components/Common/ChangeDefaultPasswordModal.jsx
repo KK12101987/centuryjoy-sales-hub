@@ -11,9 +11,9 @@ export default function ChangeDefaultPasswordModal() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Determine if this user is a Captain, Manager, or RM requiring mandatory password update
-  const isManagerOrCaptain = 
-    currentUser && (currentUser.role === ROLES.MANAGER || currentUser.role === ROLES.CAPTAIN || currentUser.role === ROLES.RM);
+  // Determine if this user is a Captain, Manager, RM, or HR Trainer requiring mandatory password update
+  const isManagerOrCaptain =
+    currentUser && (currentUser.role === ROLES.MANAGER || currentUser.role === ROLES.CAPTAIN || currentUser.role === ROLES.RM || currentUser.role === ROLES.HR_TRAINER);
 
   const shouldPrompt =
     isManagerOrCaptain &&

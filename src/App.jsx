@@ -44,6 +44,7 @@ const RMProductivity = lazyWithRetry(() => import('./components/RMProductivity/R
 const QaDashboard = lazyWithRetry(() => import('./components/QaDashboard/QaDashboard'));
 const UserManagement = lazyWithRetry(() => import('./components/UserManagement/UserManagement'));
 const UploadCenterModal = lazyWithRetry(() => import('./components/Common/UploadCenterModal'));
+const TrainingDashboard = lazyWithRetry(() => import('./components/Training/TrainingDashboard'));
 
 function ModuleLoadingFallback() {
   return <CenturyPlyLoader />;
@@ -155,6 +156,7 @@ function AppContent() {
                   {effectiveModule === 'productivity' && <RMProductivity />}
                   {effectiveModule === 'qa' && <QaDashboard />}
                   {effectiveModule === 'users' && <UserManagement />}
+                  {effectiveModule === 'training' && <TrainingDashboard />}
                 </>
               )}
             </Suspense>

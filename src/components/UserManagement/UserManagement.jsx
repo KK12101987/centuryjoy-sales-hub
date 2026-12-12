@@ -7,20 +7,20 @@ import {
   getRoleStandardModules
 } from '../../utils/auth';
 import { exportToCsv } from '../../utils/exportCsv';
-import { 
-  Users, 
-  UserPlus, 
-  ShieldCheck, 
-  Search, 
-  Edit3, 
-  Trash2, 
-  User, 
-  ToggleLeft, 
-  ToggleRight, 
-  CheckCircle2, 
-  AlertCircle, 
-  Building2, 
-  ShieldAlert, 
+import {
+  Users,
+  UserPlus,
+  ShieldCheck,
+  Search,
+  Edit3,
+  Trash2,
+  User,
+  ToggleLeft,
+  ToggleRight,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
+  ShieldAlert,
   Sparkles,
   GitBranch,
   Save,
@@ -47,7 +47,8 @@ import {
   EyeOff,
   Download,
   Clock,
-  X
+  X,
+  GraduationCap
 } from 'lucide-react';
 
 const OPERATIONAL_MODULES = [
@@ -105,6 +106,17 @@ const OPERATIONAL_MODULES = [
     borderLight: 'border-amber-200 dark:border-amber-800',
     badge: '41 Parameters • 7 QC',
     description: '41-parameter evaluation scorecard and 7 QC statistical process control tools.'
+  },
+  {
+    key: 'training',
+    name: 'Training Management & RM Onboarding',
+    shortName: 'Training',
+    icon: GraduationCap,
+    iconColor: 'text-orange-500',
+    bgLight: 'bg-orange-50 dark:bg-orange-950/40',
+    borderLight: 'border-orange-200 dark:border-orange-800',
+    badge: 'Batch Management • RM Induction',
+    description: 'Training batch scheduling, RM onboarding automation, and employee lifecycle tracking.'
   }
 ];
 
@@ -2926,8 +2938,8 @@ export default function UserManagement() {
                   onChange={(e) => {
                     const newRole = e.target.value;
                     const standardMods = getRoleStandardModules({ role: newRole, email: formData.email });
-                    setFormData((prev) => ({ 
-                      ...prev, 
+                    setFormData((prev) => ({
+                      ...prev,
                       role: newRole,
                       permittedModules: standardMods,
                       managerKey: newRole === ROLES.MANAGER ? (prev.name || managersList[0]) : prev.managerKey,
@@ -2935,7 +2947,7 @@ export default function UserManagement() {
                       teamName: newRole === ROLES.CAPTAIN ? (prev.teamName || teamsList[0] || 'Unity-II') : prev.teamName,
                       rmName: newRole === ROLES.RM ? (prev.rmName || prev.name || '') : prev.rmName,
                       designation: newRole === ROLES.RM && !prev.designation ? 'Relationship Manager' : prev.designation,
-                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN || newRole === ROLES.RM)
+                      initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN || newRole === ROLES.RM || newRole === ROLES.HR_TRAINER)
                         ? '123456'
                         : (prev.initialPassword === '123456' ? '' : prev.initialPassword),
                     }));
@@ -2947,6 +2959,7 @@ export default function UserManagement() {
                   <option value={ROLES.AUDITOR}>Quality Auditor</option>
                   <option value={ROLES.CAPTAIN}>Pod Captain</option>
                   <option value={ROLES.MANAGER}>Senior Manager</option>
+                  <option value={ROLES.HR_TRAINER}>HR / Trainer</option>
                   <option value={ROLES.ADMIN}>Super Admin</option>
                 </select>
               </div>
