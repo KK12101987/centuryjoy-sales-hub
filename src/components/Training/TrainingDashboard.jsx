@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
-import { ROLES, isDeveloperUser, getAllowedUploadTabs } from '../../utils/auth';
+import { ROLES, isDeveloperUser, getAllowedUploadTabs, generateTemporaryPassword } from '../../utils/auth';
 import {
   Search,
   Plus,
@@ -69,7 +69,7 @@ export default function TrainingDashboard() {
   });
 
   // RM Induction form state
-  const [inductForm, setInductForm] = useState({
+  const [inductForm, setInductForm] = useState(() => ({
     rmName: '',
     dialerId: '',
     email: '',
@@ -79,8 +79,8 @@ export default function TrainingDashboard() {
     managerName: 'Arijit Nath',
     designation: 'Relationship Manager',
     joiningDate: new Date().toISOString().split('T')[0],
-    initialPassword: '123456'
-  });
+    initialPassword: generateTemporaryPassword()
+  }));
 
   // Employee Update form state
   const [updateForm, setUpdateForm] = useState({
@@ -284,7 +284,7 @@ export default function TrainingDashboard() {
       managerName: 'Arijit Nath',
       designation: 'Relationship Manager',
       joiningDate: new Date().toISOString().split('T')[0],
-      initialPassword: '123456'
+      initialPassword: generateTemporaryPassword()
     });
   };
 

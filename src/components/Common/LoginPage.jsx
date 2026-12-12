@@ -158,7 +158,7 @@ export default function LoginPage() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="•••••••••••• (Default 123456 for Captains & Managers)"
+                    placeholder="•••••••••••• (Auto-generated for Captains & Managers)"
                     required
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-900 dark:text-white transition-colors"
                   />
@@ -191,13 +191,13 @@ export default function LoginPage() {
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
-                <span>Default Password Detected (123456)</span>
+                <span>Initial Password Detected</span>
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                 Set Your Secure Password
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Welcome <strong>{targetUser?.name}</strong> ({targetRoleLabel}). As an enterprise security standard for Captains &amp; Managers, please set a personal password to enter the portal.
+                Welcome <strong>{targetUser?.name}</strong> ({targetRoleLabel}). You've been assigned a temporary password that must be changed for security. Please set a personal password to enter the portal.
               </p>
             </div>
 

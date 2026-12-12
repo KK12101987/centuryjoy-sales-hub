@@ -9,7 +9,7 @@ User opens portal
   │     │                     └──► GET /api/state?vt=...&vtel=...&vqa=...&vgov=... (delta only)
   │     └── Unauthenticated ──► Show LoginPage
   │                             ├── POST /api/auth { action: 'login', email, password }
-  │                             │     ├── Manager/Captain still on '123456' ──► Password Reset Challenge
+  │                             │     ├── Manager/Captain on auto-generated password ──► Password Reset Challenge
   │                             │     │     └──► POST /api/auth { action: 'complete_password_change' }
   │                             │     └── Valid credentials ──► Sets HttpOnly 'cj_session' cookie
   │                             └──► Hydrate scoped datasets via GET /api/state

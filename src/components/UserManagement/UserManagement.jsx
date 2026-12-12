@@ -4,7 +4,8 @@ import {
   ROLE_DEFINITIONS,
   ROLES,
   getAllowedUploadTabs,
-  getRoleStandardModules
+  getRoleStandardModules,
+  generateTemporaryPassword
 } from '../../utils/auth';
 import { exportToCsv } from '../../utils/exportCsv';
 import {
@@ -2948,8 +2949,8 @@ export default function UserManagement() {
                       rmName: newRole === ROLES.RM ? (prev.rmName || prev.name || '') : prev.rmName,
                       designation: newRole === ROLES.RM && !prev.designation ? 'Relationship Manager' : prev.designation,
                       initialPassword: (newRole === ROLES.MANAGER || newRole === ROLES.CAPTAIN || newRole === ROLES.RM || newRole === ROLES.HR_TRAINER)
-                        ? '123456'
-                        : (prev.initialPassword === '123456' ? '' : prev.initialPassword),
+                        ? generateTemporaryPassword()
+                        : prev.initialPassword,
                     }));
                   }}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -3313,7 +3314,7 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  {modalMode === 'edit' ? 'Reset Password (leave blank to keep current password)' : `Initial Password ${formData.role === ROLES.MANAGER || formData.role === ROLES.CAPTAIN ? '(Default: 123456 • Mandatory Prompt on Login)' : ''}`}
+                  {modalMode === 'edit' ? 'Reset Password (leave blank to keep current password)' : 'Initial Password (Auto-generated • Mandatory Prompt on Login)'}
                 </label>
                 <input
                   type="text"

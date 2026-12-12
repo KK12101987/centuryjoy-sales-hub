@@ -34,7 +34,7 @@ flowchart TD
     end
 
     subgraph Serverless["Vercel Serverless Layer (/api/*)"]
-        AuthAPI["/api/auth (Scrypt Login, 123456 Reset, HttpOnly Session)"]
+        AuthAPI["/api/auth (Scrypt Login, Auto-Generated Password Reset, HttpOnly Session)"]
         StateAPI["/api/state (Manifest Delta Sync + Server RBAC Filtering)"]
         MutateAPI["/api/mutate (Atomic Writes + Gzip Decompression)"]
         EmailAPI["/api/send-fatal-alert & /api/send-otp (Nodemailer)"]
@@ -66,5 +66,5 @@ flowchart TD
 
 ## 4. Security, RBAC & Watermark Anti-Tamper Protocol (Rules 22 & 23)
 * **Watermark Element:** `id="antigravity-watermark-kushalkar"` with exact text `"Crafted with ❤️ and Antigravity by KUSHAL KAR"`, hover-only visibility (`opacity: 0` -> `opacity: 1` on hover), continuous MutationObserver + 1,200ms integrity check + checksum poison pill in `DataContext.jsx`.
-* **Authentication & Session:** Passwords hashed server-side with random 16-byte salt + `crypto.scryptSync`. Authenticated users receive HMAC-SHA256 signed `HttpOnly`, `SameSite=Lax`, `Secure` cookie (`cj_session`). Managers/Captains with default `'123456'` must set a personal password via signed `challengeToken`.
+* **Authentication & Session:** Passwords hashed server-side with random 16-byte salt + `crypto.scryptSync`. Authenticated users receive HMAC-SHA256 signed `HttpOnly`, `SameSite=Lax`, `Secure` cookie (`cj_session`). Users with initial auto-generated passwords must set a personal password via signed `challengeToken`.
 * **Server-Side RBAC Scoping (`scopeBootstrapForUser`):** Non-admin users only receive tickets, telephony, QA audits, and dialer calls within their authorized division/pod/auditor scope, and never receive the user credential registry. QA Auditors receive zero L2 financial tickets.

@@ -14,6 +14,7 @@ import {
   verifySessionCookie,
   verifyAdminAuthorization,
   hashPassword,
+  generateTemporaryPassword,
   escapeHtml
 } from './_security.js';
 import {
@@ -1041,7 +1042,8 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 400, 'RM Full Name and valid Email ID are required.');
       }
 
-      const cred = hashPassword('123456');
+      const rawTempPwd = generateTemporaryPassword();
+      const cred = hashPassword(rawTempPwd);
       const { data: gov, manifest } = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
         if (dir.some((r) => (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase())) {
@@ -1108,6 +1110,7 @@ export default async function handler(req, res) {
         rmDirectory: gov.rmDirectory,
         hierarchy: gov.hierarchy,
         users: (gov.users || []).map(sanitizeUserForClient),
+        temporaryPassword: rawTempPwd,
         versions: manifest.versions
       });
     }
@@ -1202,12 +1205,11 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 400, 'Invalid role selected.');
       }
 
-      const isManagerOrCaptain = targetRole === 'manager' || targetRole === 'captain' || targetRole === 'rm';
       const suppliedPwd = String(u.initialPassword || '').trim();
       if (suppliedPwd && suppliedPwd.length < 6) {
         return sendSanitizedError(res, 400, 'Password must be at least 6 characters.');
       }
-      const rawPwd = suppliedPwd || (isManagerOrCaptain ? '123456' : 'Century@2026');
+      const rawPwd = suppliedPwd || generateTemporaryPassword();
       const cred = hashPassword(rawPwd);
 
       let created = null;
@@ -1235,13 +1237,14 @@ export default async function handler(req, res) {
             : (targetRole === 'rm' ? ['l2', 'productivity', 'qa'] : null),
           designation: String(u.designation || '').trim() || (targetRole === 'rm' ? `Relationship Manager (${u.teamName || 'Digital Joy'})` : 'Staff Member'),
           isPhysicalOnly: Boolean(u.isPhysicalOnly),
-          mustChangePassword: rawPwd === '123456' ? true : Boolean(u.mustChangePassword),
-          passwordChanged: rawPwd !== '123456',
+          mustChangePassword: true,
+          passwordChanged: false,
           passwordSalt: cred.salt,
           passwordHash: cred.hash,
           status: 'active',
           isProtected: false,
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          temporaryPassword: rawPwd
         };
         return { ...cur, users: [...list, created] };
       });
@@ -1250,6 +1253,7 @@ export default async function handler(req, res) {
         success: true,
         user: sanitizeUserForClient(created),
         users: (gov.users || []).map(sanitizeUserForClient),
+        temporaryPassword: created.temporaryPassword,
         versions: manifest.versions
       });
     }
@@ -1288,8 +1292,8 @@ export default async function handler(req, res) {
           nextCreds = {
             passwordSalt: cred.salt,
             passwordHash: cred.hash,
-            mustChangePassword: pwdTrim === '123456',
-            passwordChanged: pwdTrim !== '123456',
+            mustChangePassword: true,
+            passwordChanged: false,
             passwordUpdatedAt: new Date().toISOString()
           };
         }
@@ -1415,7 +1419,8 @@ export default async function handler(req, res) {
           nextUsers = [...list];
           nextUsers[idx] = { ...list[idx], ...nextProfile };
         } else {
-          const cred = hashPassword('123456');
+          const rawPwd = generateTemporaryPassword();
+          const cred = hashPassword(rawPwd);
           nextUsers = [
             ...list,
             {
@@ -1428,7 +1433,8 @@ export default async function handler(req, res) {
               passwordSalt: cred.salt,
               passwordHash: cred.hash,
               isProtected: false,
-              createdAt: new Date().toISOString()
+              createdAt: new Date().toISOString(),
+              temporaryPassword: rawPwd
             }
           ];
         }
