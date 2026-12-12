@@ -8,7 +8,7 @@ import path from 'path';
 import zlib from 'zlib';
 import { createRequire } from 'module';
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
-import { hashPassword } from './_security.js';
+import { hashPassword, generateTemporaryPassword } from './_security.js';
 
 const require = createRequire(import.meta.url);
 
@@ -208,8 +208,9 @@ function createSeedUsers() {
     const emailLower = p.email.toLowerCase();
     const isMgrOrCapOrRm = p.role === 'manager' || p.role === 'captain' || p.role === 'rm' || p.role === 'hr_trainer';
     const precomputed = INITIAL_NON_DEFAULT_HASHES[emailLower];
-    const cred = precomputed || hashPassword('123456');
-    return {
+    const rawPwd = precomputed ? undefined : generateTemporaryPassword();
+    const cred = precomputed || hashPassword(rawPwd);
+    const result = {
       ...p,
       status: p.status || 'active',
       mustChangePassword: isMgrOrCapOrRm,
@@ -217,6 +218,10 @@ function createSeedUsers() {
       passwordSalt: cred.salt,
       passwordHash: cred.hash
     };
+    if (rawPwd) {
+      result.temporaryPassword = rawPwd;
+    }
+    return result;
   });
 }
 

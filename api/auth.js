@@ -186,7 +186,6 @@ export default async function handler(req, res) {
       const isManagerOrCaptain = user.role === 'manager' || user.role === 'captain' || user.role === 'rm' || user.role === 'hr_trainer';
       const requiresPasswordChange =
         Boolean(user.mustChangePassword) ||
-        password === '123456' ||
         (isManagerOrCaptain && !user.passwordChanged);
 
       const safeUser = sanitizeUserForClient(user);

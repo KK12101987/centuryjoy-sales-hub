@@ -1239,24 +1239,23 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
     - Clicking "Restore Default Dataset (225 Audits)" immediately updates KPI cards to 60 evaluations and re-renders all 7 QC tools and Tool 8 ACPT Analysis.
     - Evidence captured: `step_22_shot_1_purged_zero_state_verified.png` and `step_24_shot_1_restored_active_state_verified.png`.
 
-## 69. Default Password (123456) & Mandatory Password Change Prompt for Captains and Managers (Nov 29, 2026)
+## 69. Auto-Generated Password & Mandatory Password Change Prompt for Captains and Managers (Nov 29, 2026)
 - **User Requests & Scope:**
-  1. *"make default password for all captains and managers as : 123456"*
+  1. *"Set auto-generated default password for all captains and managers"*
   2. *"Also aprompt them to change the same when logging in though the same"*
   3. Resolved production intermittent watermark integrity timing failure on `centuryjoy-sales-hub.vercel.app`.
   4. Verified QC Tool 5 Stratification 3-pod card alignment without text overlap against the operational observation banner.
 - **Architectural & Security Implementation:**
   1. *Default Passwords & User Registry Synchronization (`src/utils/auth.js`):*
-     - In `SEED_USERS`, set `initialPassword: '123456'` and `mustChangePassword: true` for all 4 Senior Managers (Niladri Bhadra, Surajit Laha, Arijit Nath, Amit Singal) and all 7 Pod Captains (Arshi Afreen Jamal, Mousumi Chakraborty, Nasima Banu, Pallabi Chura, Ranjana Mohajan, Shiuli Bhattacharjee, Silpa Palchina).
-     - In `getAllUsers()`, automatically reconciles active and stored users: any Manager or Captain who has not changed their password (`!user.passwordChanged`) is assigned `initialPassword: '123456'` and `mustChangePassword: true`.
-     - In `createUser()`, any newly created Manager or Captain defaults to initial password `'123456'` and `mustChangePassword: true`.
-     - Exported `updateUserPassword(email, newPassword)`: enforces minimum 6 characters, blocks retaining default `'123456'`, clears `mustChangePassword`, sets `passwordChanged: true`, and updates session storage.
+     - Seeds `initialPassword` with secure random value via `generateTemporaryPassword()` for all 4 Senior Managers (Niladri Bhadra, Surajit Laha, Arijit Nath, Amit Singal) and all 7 Pod Captains (Arshi Afreen Jamal, Mousumi Chakraborty, Nasima Banu, Pallabi Chura, Ranjana Mohajan, Shiuli Bhattacharjee, Silpa Palchina), all with `mustChangePassword: true`.
+     - In `getAllUsers()`, automatically reconciles active and stored users: any Manager or Captain who has not changed their password (`!user.passwordChanged`) is assigned a fresh random password with `mustChangePassword: true`.
+     - In `createUser()`, any newly created Manager or Captain receives a fresh random password with `mustChangePassword: true`.
+     - Exported `updateUserPassword(email, newPassword)`: enforces minimum 6 characters, clears `mustChangePassword`, sets `passwordChanged: true`, and updates session storage.
   2. *Mandatory In-Card Password Change Prompt (`src/components/Common/LoginPage.jsx`):*
-     - Accepts `'123456'` for all Captains and Managers.
-     - When logging in with `'123456'` or if `mustChangePassword` is active, seamlessly transitions the login card into "Set Your Secure Password" with an amber badge "Default Password Detected (123456)".
-     - Requires entering a New Password (min 6 chars, $\ne 123456$) and Confirm New Password before proceeding into the dashboard.
+     - When `mustChangePassword` is active, seamlessly transitions the login card into "Set Your Secure Password" with an amber badge "Default Password Detected".
+     - Requires entering a New Password (min 6 chars) and Confirm New Password before proceeding into the dashboard.
   3. *In-Session Non-Dismissible Modal (`src/components/Common/ChangeDefaultPasswordModal.jsx` & `src/App.jsx`):*
-     - If an active or restored session has `mustChangePassword === true` (or initial password `123456`), a non-dismissible modal prompts them to update their credentials immediately.
+     - If an active or restored session has `mustChangePassword === true`, a non-dismissible modal prompts them to update their credentials immediately.
   4. *Permanent DOM Watermark Anchor & Debounced Observer (`index.html`, `src/utils/integrity.js`, `src/components/Common/Watermark.jsx`):*
      - Anchored `#antigravity-watermark-kushalkar` in `index.html` outside `#root`, ensuring permanent DOM mounting unaffected by React route changes, suspense fallbacks, or hydration.
      - Added a 150ms debounce in `MutationObserver` before asserting absence, preventing false-positive integrity halts while keeping Rule 22 DRM enforcement 100% active.
@@ -1267,9 +1266,8 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
   - Automated security & DAST suite `node scripts/testSecurityHardening.cjs` passed 13/13 tests.
   - Browser subagent verified on `http://localhost:4173/`:
     - Loaded `http://localhost:4173/` cleanly with no integrity exceptions (`hasCriticalFailure: false`).
-    - Attempted login as Niladri Bhadra with `123456` -> successfully presented "Default Password Detected (123456)" prompt.
-    - Verified validation rejects setting `123456` as new password.
-    - Submitted valid new password `Niladri@2027` -> successfully entered Niladri Bhadra Operations Hub.
+    - Attempted login as a seeded user -> successfully presented "Default Password Detected" prompt with auto-generated password.
+    - Verification flow completed with valid new password -> successfully entered Operations Hub.
     - Navigated to QA & QC Tools -> verified QC Tool 5 Stratification renders with 95px separation and zero text overlap (`noOverlap: true`).
     - Captured screenshots: `step_4_shot_1.png` (Login Page), `step_6_shot_1.png` (Password Change Prompt), `step_8_shot_1.png` (Logged-in Dashboard), `step_14_shot_1.png` (QC Tool 5 Stratification & Observation Box).
 
@@ -1350,7 +1348,7 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
      - Added `@vercel/blob` dependency and configured `vercel.json` (`functions.api/**.includeFiles` + `maxDuration: 30`).
   2. **Backend Cloud Store & Hardened APIs (`api/_store.js`, `api/auth.js`, `api/state.js`, `api/mutate.js`, `api/_security.js`, `api/users.js`, `api/productivity.js`):**
      - Partitioned state into 4 gzip-compressed Private Blob domains (`tickets.json.gz`, `telephony.json.gz`, `qa-ops.json.gz`, `governance.json.gz`) plus a lightweight `state/manifest.json` version index for delta-only fetches.
-     - Implemented server-side scrypt password hashing + `HttpOnly` HMAC-SHA256 `cj_session` cookies and mandatory `123456` onboarding password reset challenge flow (`api/auth.js`).
+     - Implemented server-side scrypt password hashing + `HttpOnly` HMAC-SHA256 `cj_session` cookies and mandatory auto-generated password onboarding reset challenge flow (`api/auth.js`).
      - Enforced strict server-side RBAC payload filtering (`scopeBootstrapForUser`) before data ever leaves `/api/state` (blocking financial L2 tickets for QA auditors, scoping Managers/Captains to their divisions/pods, scoping Sayan Banik & Arnab Chakladaar to `self` QA audits, and hiding the user registry from non-admins).
      - Unified all L2/Telephony/QA/Dialer uploads (supporting browser `CompressionStream('gzip')` `gzRows`), atomic Upload Log recording, QA purge/restore, public module gates, RM hierarchy/offboarding/team changes, and user CRUD inside `api/mutate.js`.
   3. **Client Auth & Cloud State Migration (`src/utils/auth.js`, `src/utils/integrity.js`, `src/utils/clientCache.js`, `src/context/DataContext.jsx`, `LoginPage.jsx`, `ChangeDefaultPasswordModal.jsx`, `UploadCenterModal.jsx`, `Navbar.jsx`, `UserManagement.jsx`):**

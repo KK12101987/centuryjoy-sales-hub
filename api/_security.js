@@ -182,17 +182,8 @@ export function verifyAdminAuthorization(req) {
   const authHeader = req.headers.authorization || '';
 
   const configuredAdminKey = process.env.ADMIN_KEY;
-  
-  // Fail-closed in production if ADMIN_KEY secret is unconfigured
+
   if (!configuredAdminKey) {
-    if (process.env.NODE_ENV !== 'production') {
-      const devKey = 'kushal-superadmin-dev-test-only';
-      if (adminKey && constantTimeCompare(adminKey, devKey)) return true;
-      if (authHeader.startsWith('Bearer ')) {
-        const token = authHeader.slice(7).trim();
-        if (constantTimeCompare(token, devKey)) return true;
-      }
-    }
     return false;
   }
 
@@ -386,6 +377,16 @@ export function clearSessionCookie(res) {
   ];
   if (isProd) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function generateTemporaryPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%^&*';
+  let pwd = '';
+  const bytes = crypto.randomBytes(16);
+  for (let i = 0; i < 16; i++) {
+    pwd += chars[bytes[i] % chars.length];
+  }
+  return pwd.slice(0, 12);
 }
 
 export function hashPassword(password, existingSalt = null) {

@@ -880,4 +880,24 @@ export function canEditUploadLog(user, isDevDevice = false) {
   );
 }
 
+const TEMP_PASSWORD_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+
+export function generateTemporaryPassword(length = 16) {
+  let password = '';
+  const cryptoObj = typeof window !== 'undefined' && window.crypto ? window.crypto : (typeof require === 'function' ? require('crypto') : null);
+
+  if (cryptoObj && cryptoObj.getRandomValues) {
+    const array = new Uint32Array(length);
+    cryptoObj.getRandomValues(array);
+    for (let i = 0; i < length; i++) {
+      password += TEMP_PASSWORD_CHARS[array[i] % TEMP_PASSWORD_CHARS.length];
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      password += TEMP_PASSWORD_CHARS[Math.floor(Math.random() * TEMP_PASSWORD_CHARS.length)];
+    }
+  }
+  return password;
+}
+
 

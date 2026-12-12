@@ -34,7 +34,7 @@ export default function ChangeDefaultPasswordModal() {
     }
 
     if (p1 === '123456') {
-      setError('New password cannot remain the default password (123456). Please choose a secure personal password.');
+      setError('New password cannot be the default password (123456). Please choose a secure personal password.');
       return;
     }
 
@@ -73,8 +73,8 @@ export default function ChangeDefaultPasswordModal() {
           </h2>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Welcome <strong>{currentUser?.name}</strong> ({roleLabel}). Default password (<code className="font-mono text-amber-600 dark:text-amber-400 font-bold">123456</code>) detected. 
-            For enterprise governance, please set a personal password to access your dashboard.
+            Welcome <strong>{currentUser?.name}</strong> ({roleLabel}).
+            Please set a personal password to access your dashboard.
           </p>
         </div>
 
@@ -90,7 +90,7 @@ export default function ChangeDefaultPasswordModal() {
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 6 characters (not 123456)"
+                placeholder="Minimum 6 characters"
                 required
                 minLength={6}
                 className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white transition-colors"
