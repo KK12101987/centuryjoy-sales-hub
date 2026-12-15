@@ -91,6 +91,7 @@ export function DataProvider({ children }) {
   const [teamEmailChains, setTeamEmailChains] = useState({});
   const [mailChainHistory, setMailChainHistory] = useState([]);
   const [coachingLogs, setCoachingLogs] = useState([]);
+  const [trainingBatches, setTrainingBatches] = useState([]);
   const [customTeams, setCustomTeams] = useState([]);
   const [removedTeams, setRemovedTeams] = useState([]);
   const [lastOffboardAction, setLastOffboardAction] = useState(null);
@@ -264,6 +265,7 @@ export function DataProvider({ children }) {
       setTeamEmailChains(q.teamEmailChains || {});
       setMailChainHistory(Array.isArray(q.mailChainHistory) ? q.mailChainHistory : []);
       setCoachingLogs(Array.isArray(q.coachingLogs) ? q.coachingLogs : []);
+      setTrainingBatches(Array.isArray(q.trainingBatches) ? q.trainingBatches : []);
     }
     if (domainData.governance !== undefined) {
       const g = domainData.governance || {};
@@ -973,8 +975,9 @@ export function DataProvider({ children }) {
 
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
     const existingAudits = curQaOps.qaAudits || qaAudits || [];
-    const nextAudits = meta.isUpdate && existingAudits.some((a) => String(a.id) === String(newAudit.id))
-      ? existingAudits.map((a) => (String(a.id) === String(newAudit.id) ? { ...a, ...newAudit } : a))
+    const targetId = res?.deduplicatedAuditId ?? (meta.isUpdate ? newAudit.id : null);
+    const nextAudits = targetId !== null && existingAudits.some((a) => String(a.id) === String(targetId))
+      ? existingAudits.map((a) => (String(a.id) === String(targetId) ? { ...a, ...newAudit, id: a.id } : a))
       : [newAudit, ...existingAudits];
 
     let nextDialer = curQaOps.dialerCalls || dialerCalls || [];
@@ -1025,7 +1028,19 @@ export function DataProvider({ children }) {
       ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
     });
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
-    const updatedAudits = mode === 'replace' ? newAudits : [...newAudits, ...(curQaOps.qaAudits || qaAudits || [])];
+    const combinedAudits = mode === 'replace' ? newAudits : [...newAudits, ...(curQaOps.qaAudits || qaAudits || [])];
+    const seenAuditKeys = new Set();
+    const updatedAudits = [];
+    for (const item of combinedAudits) {
+      const p = String(item?.mobile_number || '').replace(/\D/g, '').slice(-10);
+      const d = String(item?.audit_date || '').trim().slice(0, 10);
+      const k = p && d ? `${p}|${d}` : '';
+      if (k) {
+        if (seenAuditKeys.has(k)) continue;
+        seenAuditKeys.add(k);
+      }
+      updatedAudits.push(item);
+    }
     const nextHistory = res.uploadEntry
       ? [res.uploadEntry, ...(curQaOps.uploadHistory || uploadHistory || [])]
       : (curQaOps.uploadHistory || uploadHistory || []);
@@ -1407,6 +1422,64 @@ export function DataProvider({ children }) {
       return { ticket: res.ticket };
     }
     return { ticket: null };
+  };
+
+  const saveTrainingBatch = async (batch) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'training_batch_save', batch });
+    if (Array.isArray(res.trainingBatches)) {
+      setTrainingBatches(res.trainingBatches);
+      cacheSnapshotRef.current.qaOps = {
+        ...(cacheSnapshotRef.current.qaOps || {}),
+        trainingBatches: res.trainingBatches,
+      };
+      persistCacheSnapshot();
+    }
+    return res.batch;
+  };
+
+  const deleteTrainingBatch = async (batchId) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'training_batch_delete', batchId });
+    if (Array.isArray(res.trainingBatches)) {
+      setTrainingBatches(res.trainingBatches);
+      cacheSnapshotRef.current.qaOps = {
+        ...(cacheSnapshotRef.current.qaOps || {}),
+        trainingBatches: res.trainingBatches,
+      };
+      persistCacheSnapshot();
+    }
+    return true;
+  };
+
+  const inductNewRm = async (rmPayload) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'hr_induct_rm', rm: rmPayload });
+    if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
+    if (res.hierarchy) setHierarchy(res.hierarchy);
+    if (Array.isArray(res.users)) setUsers(res.users);
+    cacheSnapshotRef.current.governance = {
+      ...(cacheSnapshotRef.current.governance || {}),
+      ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
+      ...(res.hierarchy ? { hierarchy: res.hierarchy } : {}),
+      ...(Array.isArray(res.users) ? { users: res.users } : {}),
+    };
+    persistCacheSnapshot();
+    return res;
+  };
+
+  const updateEmployeeLifecycle = async (payload) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'hr_update_employee', ...payload });
+    if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
+    if (Array.isArray(res.users)) setUsers(res.users);
+    cacheSnapshotRef.current.governance = {
+      ...(cacheSnapshotRef.current.governance || {}),
+      ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
+      ...(Array.isArray(res.users) ? { users: res.users } : {}),
+    };
+    persistCacheSnapshot();
+    return res;
   };
 
   const recordUploadEvent = async (recordData) => {
@@ -2424,6 +2497,11 @@ export function DataProvider({ children }) {
     acceptCoachingTicket,
     signOffCoachingTicket,
     closeCoachingTicket,
+    trainingBatches,
+    saveTrainingBatch,
+    deleteTrainingBatch,
+    inductNewRm,
+    updateEmployeeLifecycle,
     displayScale,
     setDisplayScale: updateDisplayScale,
     effectiveZoom,

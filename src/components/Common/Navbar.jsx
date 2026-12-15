@@ -26,7 +26,8 @@ import {
   KeyRound,
   Lock,
   X,
-  AlertCircle
+  AlertCircle,
+  GraduationCap
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -575,6 +576,20 @@ export default function Navbar() {
               <span>Users & Scope</span>
             </button>
           )}
+
+          {permittedModules.includes('training') && (
+            <button
+              onClick={() => switchModule('training')}
+              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+                activeModule === 'training'
+                  ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-lg shadow-orange-600/30 ring-1 ring-orange-400/50'
+                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-orange-400/50 shadow-2xs'
+              }`}
+            >
+              <GraduationCap className="w-5 h-5 shrink-0" />
+              <span>HR &amp; Training</span>
+            </button>
+          )}
         </nav>
 
         {/* Mobile Navigation Bar */}
@@ -637,6 +652,16 @@ export default function Navbar() {
               }`}
             >
               Users
+            </button>
+          )}
+          {permittedModules.includes('training') && (
+            <button
+              onClick={() => switchModule('training')}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
+                activeModule === 'training' ? 'bg-orange-50 text-orange-700 dark:bg-slate-800 dark:text-orange-300' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              HR &amp; Training
             </button>
           )}
         </div>

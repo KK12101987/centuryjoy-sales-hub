@@ -1,34 +1,53 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
+import * as XLSX from 'xlsx';
 import { useData } from '../../context/DataContext';
-import { ROLES, isDeveloperUser, getAllowedUploadTabs, generateTemporaryPassword } from '../../utils/auth';
+import { ROLES, isDeveloperUser } from '../../utils/auth';
+import {
+  KNOWN_TRAINERS,
+  normalizeBatch,
+  calcRecordAttendance,
+  calcBatchAttendanceSummary,
+  parseHistoricalAttendanceFile,
+  mergeRecordsIntoBatch,
+} from '../../utils/trainingHelpers';
 import {
   Search,
   Plus,
-  Calendar,
   Users,
   ClipboardList,
   UserPlus,
-  Eye,
   Edit3,
   Trash2,
+  Upload,
   Download,
-  Filter,
   X,
-  ChevronDown,
-  ChevronRight,
   Save,
-  RotateCcw,
-  AlertTriangle,
   GraduationCap,
-  Building2,
-  Clock,
   CheckCircle2,
   AlertCircle,
   ArrowRight,
-  LayoutDashboard
+  CalendarDays,
 } from 'lucide-react';
 
-const nf = new Intl.NumberFormat('en-IN');
+const STATUS_BADGE = {
+  scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+  ongoing: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  Ongoing: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  completed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  Completed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  cancelled: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+};
+
+const STATUS_ORDER = { ongoing: 0, Ongoing: 0, scheduled: 1, completed: 2, Completed: 2, cancelled: 3 };
+
+const ATT_PILL = {
+  P: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
+  HD: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40',
+  A: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40',
+  '': 'bg-slate-100 dark:bg-slate-800/70 text-slate-400 border-slate-300 dark:border-slate-700',
+};
+
+const NEXT_ATT_CODE = { '': 'P', P: 'HD', HD: 'A', A: '' };
 
 export default function TrainingDashboard() {
   const {
@@ -36,161 +55,250 @@ export default function TrainingDashboard() {
     trainingBatches,
     saveTrainingBatch,
     deleteTrainingBatch,
+    inductNewRm,
+    updateEmployeeLifecycle,
     rmDirectory,
     hierarchy,
-    users,
-    createUser,
-    updateUser,
-    updateHierarchy,
-    openUploadModal,
-    publicModulesConfig
   } = useData();
 
-  const [activeTab, setActiveTab] = useState('batches'); // 'batches' | 'rm-induction' | 'employee-lifecycle'
+  const [activeTab, setActiveTab] = useState('batches');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
-  const [filterMonth, setFilterMonth] = useState('');
-  const [showCreateBatch, setShowCreateBatch] = useState(false);
-  const [showInductRM, setShowInductRM] = useState(false);
-  const [showUpdateEmployee, setShowUpdateEmployee] = useState(false);
-  const [editingBatch, setEditingBatch] = useState(null);
+  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [editingBatchId, setEditingBatchId] = useState(null);
+  const [registerBatch, setRegisterBatch] = useState(null);
+  const [newDayDate, setNewDayDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [traineeToAdd, setTraineeToAdd] = useState('');
+  const [savingRegister, setSavingRegister] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [empSearch, setEmpSearch] = useState('');
+  const fileInputRef = useRef(null);
 
-  // Batch form state
+  // Historical upload preview state
+  const [importPreview, setImportPreview] = useState(null); // { buffer, fileName, groupBy, mode: 'new'|'merge', mergeBatchId, defaultTrainers }
+  const [importing, setImporting] = useState(false);
+
+  // Derive live Teams, Captains, Managers from rmDirectory & hierarchy
+  const { teamsList, captainsList, managersList, teamMetaMap } = useMemo(() => {
+    const teams = new Set();
+    const captains = new Set();
+    const managers = new Set();
+    const meta = new Map();
+
+    (rmDirectory || []).forEach((r) => {
+      const t = String(r.team_name || '').trim();
+      const c = String(r.captain_name || '').trim();
+      const m = String(r.manager_name || '').trim();
+      if (t) teams.add(t);
+      if (c) captains.add(c);
+      if (m) managers.add(m);
+      if (t && !meta.has(t)) {
+        meta.set(t, { captain: c, manager: m });
+      }
+    });
+
+    const tree = hierarchy?.tree || {};
+    Object.entries(tree).forEach(([mgr, caps]) => {
+      if (mgr) managers.add(mgr);
+      if (caps && typeof caps === 'object') {
+        Object.keys(caps).forEach((cap) => {
+          if (cap) captains.add(cap);
+        });
+      }
+    });
+
+    return {
+      teamsList: [...teams].sort(),
+      captainsList: [...captains].sort(),
+      managersList: [...managers].sort(),
+      teamMetaMap: meta,
+    };
+  }, [rmDirectory, hierarchy]);
+
   const [batchForm, setBatchForm] = useState({
+    batchNo: '',
     batchName: '',
-    startDate: '',
-    endDate: '',
-    trainerName: '',
-    location: '',
-    capacity: '',
-    topics: '',
-    status: 'scheduled',
-    attendees: []
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: new Date().toISOString().slice(0, 10),
+    trainers: [currentUser?.name || 'Pradip Chakraborty'],
+    location: 'CenturyPly HQ - Training Hub',
+    capacity: 25,
+    topics: 'Product Knowledge, Pitching, CRM',
+    status: 'ongoing',
   });
 
-  // RM Induction form state
   const [inductForm, setInductForm] = useState(() => ({
     rmName: '',
+    employeeId: '',
     dialerId: '',
     email: '',
     mobile: '',
-    teamName: 'Unity-II',
+    teamName: '',
     captainName: '',
-    managerName: 'Arijit Nath',
-    designation: 'Relationship Manager',
-    joiningDate: new Date().toISOString().split('T')[0],
-    initialPassword: generateTemporaryPassword()
+    managerName: '',
+    joiningDate: new Date().toISOString().slice(0, 10),
   }));
 
-  // Employee Update form state
-  const [updateForm, setUpdateForm] = useState({
-    targetEmail: '',
-    action: 'update_dates', // 'update_dates' | 'status_change' | 'transfer'
+  const [lifecycleForm, setLifecycleForm] = useState({
+    rmName: '',
+    employeeId: '',
+    dialerId: '',
     joiningDate: '',
     leavingDate: '',
-    newStatus: 'active',
-    newTeam: '',
-    newCaptain: '',
-    newManager: ''
   });
 
-  const months = [
-    { value: '', label: 'All Months' },
-    { value: '2026-01', label: 'January 2026' },
-    { value: '2026-02', label: 'February 2026' },
-    { value: '2026-03', label: 'March 2026' },
-    { value: '2026-04', label: 'April 2026' },
-    { value: '2026-05', label: 'May 2026' },
-    { value: '2026-06', label: 'June 2026' },
-    { value: '2026-07', label: 'July 2026' },
-    { value: '2026-08', label: 'August 2026' },
-    { value: '2026-09', label: 'September 2026' },
-    { value: '2026-10', label: 'October 2026' },
-    { value: '2026-11', label: 'November 2026' },
-    { value: '2026-12', label: 'December 2026' }
-  ];
+  const normalizedBatches = useMemo(
+    () => (trainingBatches || []).map(normalizeBatch),
+    [trainingBatches]
+  );
 
-  const teamsList = ['Unity-II', 'Unity-I', 'Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota'];
-  const captainsList = ['Arindam Das', 'Sayan Ghosh', 'Arnab Roy', 'Tanmoy Sen', 'Kushal Das', 'Niladri Manna', 'Surajit Dey', 'Arijit Nath', 'Amit Singal', 'Arshi Sharma', 'Nasima Begum', 'Pallabi Das', 'Ranjana Ghosh', 'Shiuli Mondal', 'Silpa Das', 'Mousumi Das'];
-  const managersList = ['Niladri Manna', 'Surajit Dey', 'Arijit Nath', 'Amit Singal'];
+  const previewBatchNo = useMemo(() => {
+    const ym = (batchForm.startDate || new Date().toISOString().slice(0, 10)).slice(0, 7).replace('-', '');
+    const prefix = `CJ-TRG-${ym}-`;
+    const seqs = normalizedBatches
+      .map((b) => String(b.batchNo || ''))
+      .filter((n) => n.startsWith(prefix))
+      .map((n) => parseInt(n.slice(prefix.length), 10))
+      .filter((n) => !isNaN(n));
+    const next = seqs.length > 0 ? Math.max(...seqs) + 1 : 1;
+    return `${prefix}${String(next).padStart(2, '0')}`;
+  }, [normalizedBatches, batchForm.startDate]);
 
-  // Generate next batch number
-  const nextBatchNumber = useMemo(() => {
-    if (!trainingBatches || trainingBatches.length === 0) return 'TRN-001';
-    const nums = trainingBatches.map(b => {
-      const match = b.batchNumber?.match(/TRN-(\d+)/);
-      return match ? parseInt(match[1], 10) : 0;
-    });
-    return `TRN-${String(Math.max(...nums) + 1).padStart(3, '0')}`;
-  }, [trainingBatches]);
-
-  // Filtered batches
   const filteredBatches = useMemo(() => {
-    let result = trainingBatches || [];
+    return normalizedBatches
+      .filter((b) => {
+        if (filterStatus !== 'all' && b.status.toLowerCase() !== filterStatus.toLowerCase()) {
+          return false;
+        }
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          return (
+            b.batchName.toLowerCase().includes(q) ||
+            b.batchNo.toLowerCase().includes(q) ||
+            b.trainerName.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const orderDiff = (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9);
+        if (orderDiff !== 0) return orderDiff;
+        return new Date(b.createdAt || b.startDate) - new Date(a.createdAt || a.startDate);
+      });
+  }, [normalizedBatches, filterStatus, searchQuery]);
 
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(b =>
-        b.batchName?.toLowerCase().includes(q) ||
-        b.batchNumber?.toLowerCase().includes(q) ||
-        b.trainerName?.toLowerCase().includes(q) ||
-        b.location?.toLowerCase().includes(q)
+  const filteredEmployees = useMemo(() => {
+    const q = empSearch.toLowerCase().trim();
+    return (rmDirectory || []).filter((r) => {
+      if (!q) return true;
+      return (
+        String(r.rm_name || '').toLowerCase().includes(q) ||
+        String(r.employee_id || '').toLowerCase().includes(q) ||
+        String(r.dialer_id || '').toLowerCase().includes(q) ||
+        String(r.team_name || '').toLowerCase().includes(q) ||
+        String(r.email || '').toLowerCase().includes(q)
       );
-    }
+    });
+  }, [rmDirectory, empSearch]);
 
-    if (filterStatus !== 'all') {
-      result = result.filter(b => b.status === filterStatus);
-    }
+  const emailLower = (currentUser?.email || '').toLowerCase().trim();
+  const isHRTrainer = currentUser?.role === ROLES.HR_TRAINER;
+  const isTrainer = currentUser?.role === ROLES.TRAINER || Boolean(currentUser?.canConductTraining) || emailLower === 'arindam.centuryply@gmail.com';
+  const isAdmin = currentUser?.role === ROLES.ADMIN || isDeveloperUser(currentUser);
+  const canTrain = isHRTrainer || isTrainer || isAdmin;
+  const canManageHr = isHRTrainer || isAdmin;
 
-    if (filterMonth) {
-      result = result.filter(b => b.startDate?.startsWith(filterMonth));
-    }
+  if (!canTrain) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8">
+        <div className="text-center space-y-4 max-w-md">
+          <GraduationCap className="w-16 h-16 text-slate-300 dark:text-slate-600 mx-auto" />
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Access Restricted</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            The HR &amp; Training module is only accessible to authorized Trainers, HR / Trainer, and Super Admins.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-    return result.sort((a, b) => new Date(b.createdAt || b.startDate) - new Date(a.createdAt || a.startDate));
-  }, [trainingBatches, searchQuery, filterStatus, filterMonth]);
-
-  const statusStyles = {
-    scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-    ongoing: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-    completed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-    cancelled: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+  const toggleTrainerInForm = (trainer) => {
+    setBatchForm((prev) => {
+      const exists = prev.trainers.includes(trainer);
+      const next = exists ? prev.trainers.filter((t) => t !== trainer) : [...prev.trainers, trainer];
+      return { ...prev, trainers: next.length > 0 ? next : [trainer] };
+    });
   };
 
-  const statusLabels = {
-    scheduled: 'Scheduled',
-    ongoing: 'In Progress',
-    completed: 'Completed',
-    cancelled: 'Cancelled'
+  const openNewBatchModal = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    setEditingBatchId(null);
+    setBatchForm({
+      batchNo: '',
+      batchName: '',
+      startDate: today,
+      endDate: today,
+      trainers: [currentUser?.name || 'Pradip Chakraborty'],
+      location: 'CenturyPly HQ - Training Hub',
+      capacity: 25,
+      topics: 'Product Knowledge, Pitching, CRM',
+      status: 'ongoing',
+    });
+    setShowBatchModal(true);
   };
 
-  const handleSaveBatch = async () => {
-    if (!batchForm.batchName || !batchForm.startDate || !batchForm.endDate) {
-      alert('Please fill in all required fields: Batch Name, Start Date, End Date');
+  const openEditBatchModal = (batch) => {
+    setEditingBatchId(batch.id);
+    setBatchForm({
+      batchNo: batch.batchNo,
+      batchName: batch.batchName,
+      startDate: batch.startDate,
+      endDate: batch.endDate || batch.startDate,
+      trainers: batch.trainers?.length ? batch.trainers : [currentUser?.name || 'Pradip Chakraborty'],
+      location: batch.location || '',
+      capacity: batch.capacity || 25,
+      topics: batch.topics || '',
+      status: batch.status || 'ongoing',
+    });
+    setShowBatchModal(true);
+  };
+
+  const handleSaveBatchMeta = async () => {
+    if (!batchForm.batchName.trim() || !batchForm.startDate) {
+      setFeedback({ type: 'error', text: 'Batch Name and Start Date are required.' });
       return;
     }
-
-    const batchData = {
-      batchNumber: batchForm.batchNumber || nextBatchNumber,
-      batchName: batchForm.batchName,
+    const existing = normalizedBatches.find((b) => b.id === editingBatchId);
+    const defaultDayTrainer = batchForm.trainers[0] || currentUser?.name || 'Pradip Chakraborty';
+    const dayTrainers = existing?.dayTrainers ? { ...existing.dayTrainers } : { [batchForm.startDate]: defaultDayTrainer };
+    const payload = {
+      ...(existing || {}),
+      id: editingBatchId || undefined,
+      batchNo: editingBatchId ? batchForm.batchNo : '',
+      batchName: batchForm.batchName.trim(),
+      topic: batchForm.batchName.trim(),
       startDate: batchForm.startDate,
-      endDate: batchForm.endDate,
-      trainerName: batchForm.trainerName || currentUser?.name,
+      endDate: batchForm.endDate || batchForm.startDate,
+      trainers: batchForm.trainers,
+      trainerName: batchForm.trainers.join(', '),
+      dayTrainers,
       location: batchForm.location,
-      capacity: parseInt(batchForm.capacity) || 0,
+      capacity: Number(batchForm.capacity) || 0,
       topics: batchForm.topics,
       status: batchForm.status,
-      attendees: batchForm.attendees,
-      createdAt: new Date().toISOString(),
-      createdBy: currentUser?.email
+      days: existing?.days?.length ? existing.days : [batchForm.startDate],
+      records: existing?.records || [],
     };
-
     try {
-      await saveTrainingBatch(batchData);
-      setShowCreateBatch(false);
-      setEditingBatch(null);
-      resetBatchForm();
+      const saved = await saveTrainingBatch(payload);
+      setShowBatchModal(false);
+      setEditingBatchId(null);
+      setFeedback({ type: 'success', text: `Saved batch ${saved?.batchNo || ''} successfully.` });
+      if (!existing && saved) {
+        setRegisterBatch(normalizeBatch(saved));
+      }
     } catch (err) {
-      alert(err?.message || 'Failed to save training batch');
+      setFeedback({ type: 'error', text: err?.message || 'Failed to save training batch.' });
     }
   };
 
@@ -198,193 +306,368 @@ export default function TrainingDashboard() {
     if (!confirm('Are you sure you want to delete this training batch?')) return;
     try {
       await deleteTrainingBatch(batchId);
+      if (registerBatch?.id === batchId) setRegisterBatch(null);
+      setFeedback({ type: 'success', text: 'Training batch deleted.' });
     } catch (err) {
-      alert(err?.message || 'Failed to delete training batch');
+      setFeedback({ type: 'error', text: err?.message || 'Failed to delete batch.' });
     }
+  };
+
+  const handleAddTrainingDay = () => {
+    if (!registerBatch || !newDayDate) return;
+    if (registerBatch.days.includes(newDayDate)) return;
+    const myName = currentUser?.name || registerBatch.trainers?.[0] || 'Pradip Chakraborty';
+    setRegisterBatch((prev) => ({
+      ...prev,
+      days: [...prev.days, newDayDate].sort(),
+      trainers: prev.trainers.includes(myName) ? prev.trainers : [...prev.trainers, myName],
+      dayTrainers: { ...prev.dayTrainers, [newDayDate]: myName },
+    }));
+  };
+
+  const handleDayTrainerChange = (date, trainerName) => {
+    setRegisterBatch((prev) => {
+      if (!prev) return prev;
+      const nextTrainers = trainerName && !prev.trainers.includes(trainerName)
+        ? [...prev.trainers, trainerName]
+        : prev.trainers;
+      return {
+        ...prev,
+        trainers: nextTrainers,
+        dayTrainers: { ...prev.dayTrainers, [date]: trainerName },
+      };
+    });
+  };
+
+  const handleAddTraineeToRegister = () => {
+    if (!registerBatch || !traineeToAdd) return;
+    const rm = (rmDirectory || []).find((r) => r.rm_name === traineeToAdd);
+    if (!rm) return;
+    if (registerBatch.records.some((r) => r.rmName.toLowerCase() === rm.rm_name.toLowerCase())) {
+      return;
+    }
+    setRegisterBatch((prev) => ({
+      ...prev,
+      records: [
+        ...prev.records,
+        {
+          rmName: rm.rm_name,
+          employeeId: rm.employee_id || '',
+          team: rm.team_name || '',
+          captain: rm.captain_name || '',
+          manager: rm.manager_name || '',
+          attendanceByDate: {},
+        },
+      ],
+    }));
+    setTraineeToAdd('');
+  };
+
+  const handleToggleCell = (rmName, date) => {
+    const myName = currentUser?.name || '';
+    setRegisterBatch((prev) => {
+      if (!prev) return prev;
+      const nextDayTrainers = { ...prev.dayTrainers };
+      if (!nextDayTrainers[date] && myName) {
+        nextDayTrainers[date] = myName;
+      }
+      const nextTrainers = myName && !prev.trainers.includes(myName)
+        ? [...prev.trainers, myName]
+        : prev.trainers;
+      return {
+        ...prev,
+        trainers: nextTrainers,
+        dayTrainers: nextDayTrainers,
+        records: prev.records.map((rec) => {
+          if (rec.rmName !== rmName) return rec;
+          const current = rec.attendanceByDate?.[date] || '';
+          const next = NEXT_ATT_CODE[current] ?? 'P';
+          return {
+            ...rec,
+            attendanceByDate: { ...rec.attendanceByDate, [date]: next },
+          };
+        }),
+      };
+    });
+  };
+
+  const handleMarkAllForDay = (date, code) => {
+    setRegisterBatch((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        records: prev.records.map((rec) => ({
+          ...rec,
+          attendanceByDate: { ...rec.attendanceByDate, [date]: code },
+        })),
+      };
+    });
+  };
+
+  const handleSaveRegister = async () => {
+    if (!registerBatch) return;
+    setSavingRegister(true);
+    try {
+      const saved = await saveTrainingBatch({
+        ...registerBatch,
+        trainerName: registerBatch.trainers.join(', '),
+        endDate: registerBatch.days[registerBatch.days.length - 1] || registerBatch.startDate,
+      });
+      setRegisterBatch(normalizeBatch(saved));
+      setFeedback({ type: 'success', text: `Per-day attendance saved for ${saved.batchNo}.` });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.message || 'Failed to save attendance.' });
+    } finally {
+      setSavingRegister(false);
+    }
+  };
+
+  const handleHistoricalFilePick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const buffer = await file.arrayBuffer();
+      const parsed = parseHistoricalAttendanceFile(buffer, rmDirectory, 'topic');
+      setImportPreview({
+        buffer,
+        fileName: file.name,
+        groupBy: 'topic',
+        mode: 'new',
+        mergeBatchId: normalizedBatches[0]?.id || '',
+        defaultTrainers: [currentUser?.name || 'Pradip Chakraborty'],
+        parsed,
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.message || 'Failed to parse attendance file.' });
+    }
+  };
+
+  const handlePreviewGroupByChange = (groupBy) => {
+    if (!importPreview) return;
+    try {
+      const parsed = parseHistoricalAttendanceFile(importPreview.buffer, rmDirectory, groupBy);
+      setImportPreview((prev) => ({ ...prev, groupBy, parsed }));
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.message || 'Failed to regroup file.' });
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview?.parsed) return;
+    setImporting(true);
+    try {
+      const { parsed, mode, mergeBatchId, defaultTrainers } = importPreview;
+      if (mode === 'merge' && mergeBatchId) {
+        const target = normalizedBatches.find((b) => String(b.id) === String(mergeBatchId));
+        if (!target) throw new Error('Selected target batch not found.');
+        const combined = parsed.batches.reduce(
+          (acc, grp) => mergeRecordsIntoBatch(acc, grp, defaultTrainers[0] || currentUser?.name),
+          target
+        );
+        const saved = await saveTrainingBatch({
+          ...combined,
+          trainerName: combined.trainers.join(', '),
+        });
+        setRegisterBatch(normalizeBatch(saved));
+        setFeedback({ type: 'success', text: `Merged ${parsed.batches.length} sheet group(s) into ${saved.batchNo}.` });
+      } else {
+        let lastSaved = null;
+        for (const grp of parsed.batches) {
+          const trainers = grp.trainers?.length ? grp.trainers : defaultTrainers;
+          lastSaved = await saveTrainingBatch({
+            batchName: grp.batchName,
+            topic: grp.batchName,
+            startDate: grp.startDate,
+            endDate: grp.endDate,
+            trainers,
+            trainerName: trainers.join(', '),
+            dayTrainers: grp.dayTrainers,
+            status: 'completed',
+            isHistorical: true,
+            days: grp.days,
+            records: grp.records,
+          });
+        }
+        if (lastSaved) setRegisterBatch(normalizeBatch(lastSaved));
+        setFeedback({
+          type: 'success',
+          text: `Imported ${parsed.batches.length} historical batch(es) with auto-assigned batch numbers.`,
+        });
+      }
+      setImportPreview(null);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.message || 'Failed to import training attendance.' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleDownloadTemplate = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const sample = [
+      {
+        'Batch Name': 'Dec Induction Batch',
+        'Trainer': currentUser?.name || 'Pradip Chakraborty',
+        'Employee ID': 'EMP-1001',
+        'RM Name': rmDirectory?.[0]?.rm_name || 'Sample RM',
+        'Team': rmDirectory?.[0]?.team_name || 'Unity-I',
+        [today]: 'P',
+      },
+    ];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'TrainingAttendance');
+    XLSX.writeFile(wb, 'Training_Attendance_Template.xlsx');
+  };
+
+  const handleTeamChangeInInduct = (team) => {
+    const meta = teamMetaMap.get(team);
+    setInductForm((prev) => ({
+      ...prev,
+      teamName: team,
+      captainName: meta?.captain || prev.captainName,
+      managerName: meta?.manager || prev.managerName,
+    }));
   };
 
   const handleInductRM = async () => {
-    const required = ['rmName', 'dialerId', 'email', 'mobile', 'teamName', 'captainName', 'managerName'];
-    const missing = required.filter(f => !inductForm[f]);
-    if (missing.length > 0) {
-      alert(`Please fill in all required fields: ${missing.join(', ')}`);
+    if (!inductForm.rmName.trim() || !inductForm.email.trim() || !inductForm.mobile.trim() || !inductForm.teamName || !inductForm.managerName) {
+      setFeedback({ type: 'error', text: 'RM Name, Official Email, Mobile, Team, and Senior Manager are required. (Dialer ID is optional)' });
       return;
     }
-
-    const payload = {
-      rmName: inductForm.rmName,
-      dialerId: inductForm.dialerId,
-      email: inductForm.email,
-      mobile: inductForm.mobile,
-      teamName: inductForm.teamName,
-      captainName: inductForm.captainName,
-      managerName: inductForm.managerName,
-      designation: inductForm.designation,
-      joiningDate: inductForm.joiningDate,
-      initialPassword: inductForm.initialPassword
-    };
-
     try {
-      await fetch('/api/mutate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Request-Source': 'webapp' },
-        body: JSON.stringify({ action: 'hr_induct_rm', payload })
+      const res = await inductNewRm({
+        rm_name: inductForm.rmName.trim(),
+        employee_id: inductForm.employeeId.trim(),
+        dialer_id: inductForm.dialerId.trim(),
+        email: inductForm.email.trim(),
+        mobile_number: inductForm.mobile.trim(),
+        team_name: inductForm.teamName,
+        captain_name: inductForm.captainName || inductForm.teamName,
+        manager_name: inductForm.managerName,
+        joining_date: inductForm.joiningDate,
       });
-      setShowInductRM(false);
-      resetInductForm();
-      alert('RM onboarded successfully!');
+      setFeedback({
+        type: 'success',
+        text: `Inducted ${inductForm.rmName.trim()} successfully! Temporary login password: ${res?.temporaryPassword || 'generated'}`,
+      });
+      setInductForm({
+        rmName: '',
+        employeeId: '',
+        dialerId: '',
+        email: '',
+        mobile: '',
+        teamName: '',
+        captainName: '',
+        managerName: '',
+        joiningDate: new Date().toISOString().slice(0, 10),
+      });
     } catch (err) {
-      alert(err?.message || 'Failed to onboard RM');
+      setFeedback({ type: 'error', text: err?.message || 'Failed to induct RM.' });
     }
   };
 
-  const handleUpdateEmployee = async () => {
-    if (!updateForm.targetEmail) {
-      alert('Please enter the employee email');
+  const selectEmployeeForLifecycle = (rmName) => {
+    const emp = (rmDirectory || []).find((r) => r.rm_name === rmName);
+    if (!emp) {
+      setLifecycleForm({ rmName: '', employeeId: '', dialerId: '', joiningDate: '', leavingDate: '' });
       return;
     }
+    setLifecycleForm({
+      rmName: emp.rm_name,
+      employeeId: emp.employee_id || '',
+      dialerId: emp.dialer_id || '',
+      joiningDate: emp.joining_date || '',
+      leavingDate: emp.leaving_date || '',
+    });
+  };
 
+  const handleUpdateLifecycle = async () => {
+    if (!lifecycleForm.rmName) {
+      setFeedback({ type: 'error', text: 'Please select an employee first.' });
+      return;
+    }
     try {
-      await fetch('/api/mutate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Request-Source': 'webapp' },
-        body: JSON.stringify({ action: 'hr_update_employee', payload: updateForm })
+      await updateEmployeeLifecycle({
+        rm_name: lifecycleForm.rmName,
+        employee_id: lifecycleForm.employeeId.trim(),
+        dialer_id: lifecycleForm.dialerId.trim(),
+        joining_date: lifecycleForm.joiningDate,
+        leaving_date: lifecycleForm.leavingDate,
       });
-      setShowUpdateEmployee(false);
-      resetUpdateForm();
-      alert('Employee updated successfully!');
+      setFeedback({ type: 'success', text: `Updated lifecycle details for ${lifecycleForm.rmName}.` });
     } catch (err) {
-      alert(err?.message || 'Failed to update employee');
+      setFeedback({ type: 'error', text: err?.message || 'Failed to update employee lifecycle.' });
     }
   };
 
-  const resetBatchForm = () => {
-    setBatchForm({
-      batchNumber: nextBatchNumber,
-      batchName: '',
-      startDate: '',
-      endDate: '',
-      trainerName: currentUser?.name || '',
-      location: '',
-      capacity: '',
-      topics: '',
-      status: 'scheduled',
-      attendees: []
-    });
-  };
+  const visibleTabs = [
+    { key: 'batches', label: 'Training Attendance & Batches', icon: ClipboardList },
+    ...(canManageHr
+      ? [
+          { key: 'rm-induction', label: 'Induct New RM', icon: UserPlus },
+          { key: 'employee-lifecycle', label: 'Employee Lifecycle', icon: Users },
+        ]
+      : []),
+  ];
 
-  const resetInductForm = () => {
-    setInductForm({
-      rmName: '',
-      dialerId: '',
-      email: '',
-      mobile: '',
-      teamName: 'Unity-II',
-      captainName: '',
-      managerName: 'Arijit Nath',
-      designation: 'Relationship Manager',
-      joiningDate: new Date().toISOString().split('T')[0],
-      initialPassword: generateTemporaryPassword()
-    });
-  };
-
-  const resetUpdateForm = () => {
-    setUpdateForm({
-      targetEmail: '',
-      action: 'update_dates',
-      joiningDate: '',
-      leavingDate: '',
-      newStatus: 'active',
-      newTeam: '',
-      newCaptain: '',
-      newManager: ''
-    });
-  };
-
-  const startEditBatch = (batch) => {
-    setBatchForm({
-      batchNumber: batch.batchNumber,
-      batchName: batch.batchName,
-      startDate: batch.startDate,
-      endDate: batch.endDate,
-      trainerName: batch.trainerName,
-      location: batch.location || '',
-      capacity: batch.capacity || '',
-      topics: batch.topics || '',
-      status: batch.status,
-      attendees: batch.attendees || []
-    });
-    setEditingBatch(batch.id);
-    setShowCreateBatch(true);
-  };
-
-  useEffect(() => {
-    resetBatchForm();
-  }, [nextBatchNumber]);
-
-  const isHRTrainer = currentUser?.role === ROLES.HR_TRAINER;
-  const isAdmin = currentUser?.role === ROLES.ADMIN;
-  const canManage = isHRTrainer || isAdmin || isDeveloperUser(currentUser);
-
-  if (!canManage) {
-    return (
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="text-center space-y-4 max-w-md">
-          <GraduationCap className="w-16 h-16 text-slate-300 dark:text-slate-600 mx-auto" />
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Access Restricted</h3>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            The Training Management module is only accessible to HR / Trainer roles and Super Admins.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const effectiveTab = visibleTabs.some((t) => t.key === activeTab) ? activeTab : 'batches';
 
   return (
     <div className="flex-1 w-full space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <span className="p-3 rounded-2xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
-              <GraduationCap className="w-5 h-5" />
-            </span>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">Training Management</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Batch scheduling, RM onboarding automation, and employee lifecycle tracking
-              </p>
-            </div>
+        <div className="flex items-center gap-3">
+          <span className="p-3 rounded-2xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
+            <GraduationCap className="w-5 h-5" />
+          </span>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">HR &amp; Training Hub</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Ongoing, scheduled &amp; historical training attendance (multi-trainer){canManageHr ? ', RM induction & lifecycle tracker' : ''}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={() => { setActiveTab('batches'); setShowCreateBatch(true); }} className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer">
-            <Plus className="w-4 h-4" />
+          <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleHistoricalFilePick} className="hidden" />
+          <button onClick={handleDownloadTemplate} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-xs flex items-center gap-1.5 cursor-pointer">
+            <Download className="w-3.5 h-3.5" />
+            <span>Template</span>
+          </button>
+          <button onClick={() => fileInputRef.current?.click()} className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            <span>Upload Attendance (.xlsx/.csv)</span>
+          </button>
+          <button onClick={openNewBatchModal} className="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer">
+            <Plus className="w-3.5 h-3.5" />
             <span>New Batch</span>
-          </button>
-          <button onClick={() => { setActiveTab('rm-induction'); setShowInductRM(true); }} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer">
-            <UserPlus className="w-4 h-4" />
-            <span>Induct RM</span>
-          </button>
-          <button onClick={() => { setActiveTab('employee-lifecycle'); setShowUpdateEmployee(true); }} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer">
-            <ArrowRight className="w-4 h-4" />
-            <span>Update Employee</span>
           </button>
         </div>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700">
-        {[
-          { key: 'batches', label: 'Training Batches', icon: ClipboardList },
-          { key: 'rm-induction', label: 'RM Induction', icon: UserPlus },
-          { key: 'employee-lifecycle', label: 'Employee Lifecycle', icon: Users }
-        ].map(tab => (
+      {feedback && (
+        <div className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-sm ${
+          feedback.type === 'success'
+            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+            : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+        }`}>
+          <div className="flex items-center gap-2">
+            {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+            <span>{feedback.text}</span>
+          </div>
+          <button onClick={() => setFeedback(null)} className="p-1 hover:opacity-75"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 w-fit">
+        {visibleTabs.map((tab) => (
           <button
             key={tab.key}
-            onClick={() => { setActiveTab(tab.key); setShowCreateBatch(false); setShowInductRM(false); setShowUpdateEmployee(false); }}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === tab.key
+            onClick={() => setActiveTab(tab.key)}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+              effectiveTab === tab.key
                 ? 'bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
@@ -395,46 +678,39 @@ export default function TrainingDashboard() {
         ))}
       </div>
 
-      {/* Tab Content */}
       <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
-        {/* Training Batches Tab */}
-        {activeTab === 'batches' && (
+        {/* TAB 1: TRAINING BATCHES & PER-DAY ATTENDANCE */}
+        {effectiveTab === 'batches' && (
           <div className="p-6 space-y-6">
-            {/* Filters */}
-            <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
+            <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search batches..."
+                  placeholder="Search by batch #, name, or trainer..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
-              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 min-w-[150px]">
+              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
                 <option value="all">All Statuses</option>
-                <option value="scheduled">Scheduled</option>
-                <option value="ongoing">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-              <select value={filterMonth} onChange={(e) => setFilterMonth(e.target.value)} className="px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 min-w-[150px]">
-                {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                <option value="ongoing">Ongoing (Current)</option>
+                <option value="scheduled">Scheduled (Future)</option>
+                <option value="completed">Completed / Historical</option>
               </select>
             </div>
 
-            {/* Batches Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
                     <th className="px-4 py-3">Batch #</th>
-                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Batch Name / Topic</th>
                     <th className="px-4 py-3">Dates</th>
-                    <th className="px-4 py-3">Trainer</th>
-                    <th className="px-4 py-3">Location</th>
-                    <th className="px-4 py-3">Capacity</th>
+                    <th className="px-4 py-3">Co-Trainers</th>
+                    <th className="px-4 py-3">Days / Trainees</th>
+                    <th className="px-4 py-3">Avg Attendance</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Actions</th>
                   </tr>
@@ -442,305 +718,520 @@ export default function TrainingDashboard() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredBatches.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-12 text-center text-slate-500 dark:text-slate-400">
-                        {trainingBatches && trainingBatches.length > 0 ? 'No batches match your filters.' : 'No training batches created yet. Click "New Batch" to get started.'}
+                      <td colSpan={8} className="px-4 py-10 text-center text-slate-500 dark:text-slate-400">
+                        No training batches yet. Click <strong>New Batch</strong> or <strong>Upload Attendance (.xlsx/.csv)</strong>.
                       </td>
                     </tr>
                   ) : (
-                    filteredBatches.map(batch => (
-                      <tr key={batch.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">{batch.batchNumber}</td>
-                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{batch.batchName}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>{new Date(batch.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} - {new Date(batch.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{batch.trainerName}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{batch.location || '—'}</td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{batch.capacity || '—'}</td>
-                        <td className="px-4 py-3">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusStyles[batch.status] || statusStyles.scheduled}`}>
-                            {statusLabels[batch.status] || batch.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5">
-                            <button onClick={() => startEditBatch(batch)} className="p-1.5 text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Edit">
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button onClick={() => handleDeleteBatch(batch.id)} className="p-1.5 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Delete">
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                    filteredBatches.map((batch) => {
+                      const summary = calcBatchAttendanceSummary(batch);
+                      const isSelected = registerBatch?.id === batch.id;
+                      return (
+                        <tr key={batch.id} className={`transition-colors ${isSelected ? 'bg-orange-50/60 dark:bg-orange-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
+                          <td className="px-4 py-3 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                            <div>{batch.batchNo}</div>
+                            {batch.isHistorical && (
+                              <span className="inline-block mt-0.5 px-1.5 py-0.2 text-[9px] rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-sans">
+                                Historical
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{batch.batchName}</td>
+                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            {batch.startDate} → {batch.endDate}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                            {batch.trainers?.length ? (
+                              <div className="flex flex-wrap gap-1">
+                                {batch.trainers.map((t) => (
+                                  <span key={t} className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium">
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {summary.dayCount} {summary.dayCount === 1 ? 'Day' : 'Days'} · {summary.traineeCount} RMs
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">{summary.avgPct}%</span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold capitalize ${STATUS_BADGE[batch.status] || STATUS_BADGE.ongoing}`}>
+                              {batch.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => setRegisterBatch(normalizeBatch(batch))}
+                                className="px-2.5 py-1 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 text-orange-700 dark:text-orange-300 text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              >
+                                <CalendarDays className="w-3.5 h-3.5" />
+                                <span>Per-Day Register</span>
+                              </button>
+                              <button onClick={() => openEditBatchModal(batch)} className="p-1.5 text-slate-500 hover:text-orange-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Edit Batch">
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => handleDeleteBatch(batch.id)} className="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Delete Batch">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
             </div>
 
-            {/* Summary Stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-              {[
-                { label: 'Total Batches', value: trainingBatches?.length || 0, color: 'indigo' },
-                { label: 'Scheduled', value: trainingBatches?.filter(b => b.status === 'scheduled').length || 0, color: 'blue' },
-                { label: 'In Progress', value: trainingBatches?.filter(b => b.status === 'ongoing').length || 0, color: 'amber' },
-                { label: 'Completed', value: trainingBatches?.filter(b => b.status === 'completed').length || 0, color: 'emerald' }
-              ].map((stat, i) => (
-                <div key={i} className={`p-4 rounded-2xl bg-${stat.color}-50 dark:bg-${stat.color}-950/40 border border-${stat.color}-200 dark:border-${stat.color}-800`}>
-                  <div className={`text-2xl font-bold text-${stat.color}-700 dark:text-${stat.color}-300`}>{stat.value}</div>
-                  <div className={`text-xs text-${stat.color}-600 dark:text-${stat.color}-400`}>{stat.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+            {/* PER-DAY ATTENDANCE REGISTER PANEL */}
+            {registerBatch && (
+              <div className="mt-6 border border-orange-200 dark:border-orange-900/50 rounded-2xl bg-slate-50/70 dark:bg-slate-900/60 p-5 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                        {registerBatch.batchNo}
+                      </span>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                        {registerBatch.batchName} — Per-Day Attendance Register
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Click any cell to cycle <strong>P</strong> → <strong>HD</strong> → <strong>A</strong> → <strong>—</strong>. Use the trainer dropdown under each day to tag who conducted that day&apos;s session.
+                    </p>
+                  </div>
 
-        {/* RM Induction Tab */}
-        {activeTab === 'rm-induction' && (
-          <div className="p-6 space-y-6 max-w-2xl mx-auto">
-            <div className="text-center mb-4">
-              <GraduationCap className="w-12 h-12 text-emerald-500 mx-auto mb-2" />
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">RM Onboarding Wizard</h3>
-              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">Create new RM user account, assign hierarchy, and set default credentials in one step</p>
-            </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1">
+                      <input type="date" value={newDayDate} onChange={(e) => setNewDayDate(e.target.value)} className="text-xs bg-transparent focus:outline-none" />
+                      <button onClick={handleAddTrainingDay} className="px-2 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer">
+                        + Add Day
+                      </button>
+                    </div>
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RM Full Name *</label>
-                  <input type="text" value={inductForm.rmName} onChange={(e) => setInductForm({...inductForm, rmName: e.target.value})} placeholder="e.g., Rahul Sharma" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer ID *</label>
-                  <input type="text" value={inductForm.dialerId} onChange={(e) => setInductForm({...inductForm, dialerId: e.target.value})} placeholder="e.g., RM001" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email *</label>
-                  <input type="email" value={inductForm.email} onChange={(e) => setInductForm({...inductForm, email: e.target.value})} placeholder="rahul.sharma@centuryply.com" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Number *</label>
-                  <input type="tel" value={inductForm.mobile} onChange={(e) => setInductForm({...inductForm, mobile: e.target.value})} placeholder="+91 98765 43210" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Team *</label>
-                  <select value={inductForm.teamName} onChange={(e) => setInductForm({...inductForm, teamName: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    {teamsList.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain *</label>
-                  <select value={inductForm.captainName} onChange={(e) => setInductForm({...inductForm, captainName: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    <option value="">Select Captain</option>
-                    {captainsList.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Senior Manager *</label>
-                  <select value={inductForm.managerName} onChange={(e) => setInductForm({...inductForm, managerName: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    {managersList.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Designation</label>
-                  <input type="text" value={inductForm.designation} onChange={(e) => setInductForm({...inductForm, designation: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date *</label>
-                  <input type="date" value={inductForm.joiningDate} onChange={(e) => setInductForm({...inductForm, joiningDate: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Initial Password</label>
-                  <input type="text" value={inductForm.initialPassword} onChange={(e) => setInductForm({...inductForm, initialPassword: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono" />
-                </div>
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button onClick={handleInductRM} className="flex-1 py-2.5 px-4 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                  <UserPlus className="w-4 h-4" />
-                  <span>Create RM Account & Assign Hierarchy</span>
-                </button>
-                <button onClick={() => { setShowInductRM(false); setActiveTab('batches'); }} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer">Cancel</button>
-              </div>
-            </div>
-          </div>
-        )}
+                    <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1">
+                      <select value={traineeToAdd} onChange={(e) => setTraineeToAdd(e.target.value)} className="text-xs bg-transparent focus:outline-none max-w-[180px]">
+                        <option value="">Select RM to add...</option>
+                        {(rmDirectory || [])
+                          .filter((r) => !registerBatch.records.some((rec) => rec.rmName.toLowerCase() === r.rm_name?.toLowerCase()))
+                          .map((r) => (
+                            <option key={r.rm_name} value={r.rm_name}>
+                              {r.rm_name} ({r.team_name})
+                            </option>
+                          ))}
+                      </select>
+                      <button onClick={handleAddTraineeToRegister} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+                        + Add RM
+                      </button>
+                    </div>
 
-        {/* Employee Lifecycle Tab */}
-        {activeTab === 'employee-lifecycle' && (
-          <div className="p-6 space-y-6 max-w-2xl mx-auto">
-            <div className="text-center mb-4">
-              <ArrowRight className="w-12 h-12 text-blue-500 mx-auto mb-2" />
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Employee Lifecycle Updates</h3>
-              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">Update joining/leaving dates, status transitions, and team transfers for existing employees</p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee Email *</label>
-                <input type="email" value={updateForm.targetEmail} onChange={(e) => setUpdateForm({...updateForm, targetEmail: e.target.value})} placeholder="employee@centuryply.com" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Action *</label>
-                <select value={updateForm.action} onChange={(e) => setUpdateForm({...updateForm, action: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="update_dates">Update Joining/Leaving Dates</option>
-                  <option value="status_change">Change Status (Active/Inactive/Suspended)</option>
-                  <option value="transfer">Transfer Team/Captain/Manager</option>
-                </select>
-              </div>
-
-              {updateForm.action === 'update_dates' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date</label>
-                    <input type="date" value={updateForm.joiningDate} onChange={(e) => setUpdateForm({...updateForm, joiningDate: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Leaving Date (Optional)</label>
-                    <input type="date" value={updateForm.leavingDate} onChange={(e) => setUpdateForm({...updateForm, leavingDate: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  </div>
-                </div>
-              )}
-
-              {updateForm.action === 'status_change' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">New Status *</label>
-                  <select value={updateForm.newStatus} onChange={(e) => setUpdateForm({...updateForm, newStatus: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="suspended">Suspended</option>
-                  </select>
-                </div>
-              )}
-
-              {updateForm.action === 'transfer' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">New Team</label>
-                    <select value={updateForm.newTeam} onChange={(e) => setUpdateForm({...updateForm, newTeam: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="">Select Team</option>
-                      {teamsList.map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">New Captain</label>
-                    <select value={updateForm.newCaptain} onChange={(e) => setUpdateForm({...updateForm, newCaptain: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="">Select Captain</option>
-                      {captainsList.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">New Senior Manager</label>
-                    <select value={updateForm.newManager} onChange={(e) => setUpdateForm({...updateForm, newManager: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="">Select Manager</option>
-                      {managersList.map(m => <option key={m} value={m}>{m}</option>)}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-2">
-                <button onClick={handleUpdateEmployee} className="flex-1 py-2.5 px-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                  <Save className="w-4 h-4" />
-                  <span>Update Employee Record</span>
-                </button>
-                <button onClick={() => { setShowUpdateEmployee(false); setActiveTab('batches'); }} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer">Cancel</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Create/Edit Batch Modal */}
-        {(showCreateBatch || editingBatch) && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-              <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="p-2.5 rounded-2xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
-                    <ClipboardList className="w-5 h-5" />
-                  </span>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{editingBatch ? 'Edit Training Batch' : 'Create New Training Batch'}</h3>
-                </div>
-                <button onClick={() => { setShowCreateBatch(false); setEditingBatch(null); resetBatchForm(); }} className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="p-6 overflow-y-auto space-y-4 flex-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Batch Number</label>
-                    <input type="text" value={batchForm.batchNumber} onChange={(e) => setBatchForm({...batchForm, batchNumber: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono" readOnly />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
-                    <select value={batchForm.status} onChange={(e) => setBatchForm({...batchForm, status: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
-                      <option value="scheduled">Scheduled</option>
-                      <option value="ongoing">In Progress</option>
-                      <option value="completed">Completed</option>
-                      <option value="cancelled">Cancelled</option>
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Batch Name *</label>
-                  <input type="text" value={batchForm.batchName} onChange={(e) => setBatchForm({...batchForm, batchName: e.target.value})} placeholder="e.g., Q1 2026 New Hire Orientation" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Start Date *</label>
-                    <input type="date" value={batchForm.startDate} onChange={(e) => setBatchForm({...batchForm, startDate: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">End Date *</label>
-                    <input type="date" value={batchForm.endDate} onChange={(e) => setBatchForm({...batchForm, endDate: e.target.value})} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Trainer Name</label>
-                    <input type="text" value={batchForm.trainerName} onChange={(e) => setBatchForm({...batchForm, trainerName: e.target.value})} placeholder="e.g., Pradip Chakraborty" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Location</label>
-                    <input type="text" value={batchForm.location} onChange={(e) => setBatchForm({...batchForm, location: e.target.value})} placeholder="e.g., CenturyPly HQ - Training Room A" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Capacity</label>
-                    <input type="number" value={batchForm.capacity} onChange={(e) => setBatchForm({...batchForm, capacity: e.target.value})} placeholder="e.g., 30" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Topics (comma separated)</label>
-                    <input type="text" value={batchForm.topics} onChange={(e) => setBatchForm({...batchForm, topics: e.target.value})} placeholder="e.g., Product Knowledge, Sales Process, CRM Training" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
-                  </div>
-                </div>
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-                  <div className="flex gap-3 justify-end">
-                    <button onClick={() => { setShowCreateBatch(false); setEditingBatch(null); resetBatchForm(); }} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer">Cancel</button>
-                    <button onClick={handleSaveBatch} className="px-4 py-2.5 rounded-xl font-bold text-sm bg-orange-600 hover:bg-orange-700 text-white shadow-lg shadow-orange-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                      <Save className="w-4 h-4" />
-                      <span>{editingBatch ? 'Update Batch' : 'Save Batch'}</span>
+                    <button
+                      onClick={handleSaveRegister}
+                      disabled={savingRegister}
+                      className="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{savingRegister ? 'Saving...' : 'Save Attendance'}</span>
+                    </button>
+                    <button onClick={() => setRegisterBatch(null)} className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1320]">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                        <th className="px-3 py-2.5 text-left font-bold sticky left-0 bg-slate-100 dark:bg-slate-900">RM Name</th>
+                        <th className="px-3 py-2.5 text-left font-semibold">Emp ID</th>
+                        <th className="px-3 py-2.5 text-left font-semibold">Team</th>
+                        {registerBatch.days.map((d, idx) => (
+                          <th key={d} className="px-2.5 py-2 text-center font-semibold whitespace-nowrap min-w-[125px]">
+                            <div>Day {idx + 1}</div>
+                            <div className="text-[10px] font-mono text-slate-400">{d}</div>
+                            <select
+                              value={registerBatch.dayTrainers?.[d] || ''}
+                              onChange={(e) => handleDayTrainerChange(d, e.target.value)}
+                              className="mt-1 w-full px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium"
+                            >
+                              <option value="">Trainer...</option>
+                              {[...new Set([...KNOWN_TRAINERS, ...(registerBatch.trainers || [])])].map((t) => (
+                                <option key={t} value={t}>{t.split(' ')[0]}</option>
+                              ))}
+                            </select>
+                            <button
+                              onClick={() => handleMarkAllForDay(d, 'P')}
+                              className="mt-1 text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                            >
+                              All P
+                            </button>
+                          </th>
+                        ))}
+                        <th className="px-3 py-2.5 text-center font-bold">Days Attended</th>
+                        <th className="px-3 py-2.5 text-center font-bold">Attendance %</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {registerBatch.records.length === 0 ? (
+                        <tr>
+                          <td colSpan={5 + registerBatch.days.length} className="px-4 py-8 text-center text-slate-500">
+                            No trainees added yet. Use <strong>+ Add RM</strong> above to add trainees to this batch.
+                          </td>
+                        </tr>
+                      ) : (
+                        registerBatch.records.map((rec) => {
+                          const stats = calcRecordAttendance(rec, registerBatch.days);
+                          return (
+                            <tr key={rec.rmName} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                              <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-white sticky left-0 bg-white dark:bg-[#0e1320]">
+                                {rec.rmName}
+                              </td>
+                              <td className="px-3 py-2.5 font-mono text-slate-500">{rec.employeeId || '—'}</td>
+                              <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{rec.team || '—'}</td>
+                              {registerBatch.days.map((d) => {
+                                const code = rec.attendanceByDate?.[d] || '';
+                                return (
+                                  <td key={d} className="px-2 py-2 text-center">
+                                    <button
+                                      onClick={() => handleToggleCell(rec.rmName, d)}
+                                      className={`w-9 h-7 rounded-lg border font-bold text-[11px] transition-all cursor-pointer ${ATT_PILL[code] || ATT_PILL['']}`}
+                                    >
+                                      {code || '—'}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                              <td className="px-3 py-2.5 text-center font-bold text-slate-800 dark:text-slate-200">
+                                {stats.attendedDays} / {stats.totalDays}
+                              </td>
+                              <td className="px-3 py-2.5 text-center">
+                                <span className={`px-2 py-0.5 rounded-full font-bold ${
+                                  stats.pct >= 80
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : stats.pct >= 50
+                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                }`}>
+                                  {stats.pct}%
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: INDUCT NEW RM (PRADIP & SUPER ADMIN ONLY) */}
+        {effectiveTab === 'rm-induction' && canManageHr && (
+          <div className="p-6 space-y-6 max-w-2xl mx-auto">
+            <div className="text-center">
+              <UserPlus className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Induct Newly Joined RM</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Creates RM user account, updates hierarchy &amp; directory. Dialer ID is optional and can be added later.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RM Full Name *</label>
+                <input type="text" value={inductForm.rmName} onChange={(e) => setInductForm({ ...inductForm, rmName: e.target.value })} placeholder="e.g., Rahul Sharma" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee ID</label>
+                <input type="text" value={inductForm.employeeId} onChange={(e) => setInductForm({ ...inductForm, employeeId: e.target.value })} placeholder="e.g., EMP-2045" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
+                <input type="text" value={inductForm.dialerId} onChange={(e) => setInductForm({ ...inductForm, dialerId: e.target.value })} placeholder="Can be updated later" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date *</label>
+                <input type="date" value={inductForm.joiningDate} onChange={(e) => setInductForm({ ...inductForm, joiningDate: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email *</label>
+                <input type="email" value={inductForm.email} onChange={(e) => setInductForm({ ...inductForm, email: e.target.value })} placeholder="rahul.sharma@centuryply.com" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Number *</label>
+                <input type="tel" value={inductForm.mobile} onChange={(e) => setInductForm({ ...inductForm, mobile: e.target.value })} placeholder="9876543210" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Team *</label>
+                <select value={inductForm.teamName} onChange={(e) => handleTeamChangeInInduct(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                  <option value="">Select Team</option>
+                  {teamsList.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain</label>
+                <select value={inductForm.captainName} onChange={(e) => setInductForm({ ...inductForm, captainName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                  <option value="">Select Captain</option>
+                  {captainsList.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Senior Manager *</label>
+                <select value={inductForm.managerName} onChange={(e) => setInductForm({ ...inductForm, managerName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                  <option value="">Select Senior Manager</option>
+                  {managersList.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <button onClick={handleInductRM} className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer">
+              <UserPlus className="w-4 h-4" />
+              <span>Induct RM &amp; Provision Account</span>
+            </button>
+          </div>
+        )}
+
+        {/* TAB 3: EMPLOYEE LIFECYCLE (PRADIP & SUPER ADMIN ONLY) */}
+        {effectiveTab === 'employee-lifecycle' && canManageHr && (
+          <div className="p-6 space-y-6">
+            <div className="max-w-3xl mx-auto space-y-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+              <div className="flex items-center gap-2">
+                <ArrowRight className="w-5 h-5 text-blue-500" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Update Employee ID, Dialer ID &amp; Joining / Leaving Dates</h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Employee *</label>
+                  <select value={lifecycleForm.rmName} onChange={(e) => selectEmployeeForLifecycle(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                    <option value="">Choose Employee...</option>
+                    {(rmDirectory || []).map((r) => (
+                      <option key={r.rm_name} value={r.rm_name}>{r.rm_name} ({r.team_name})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee ID</label>
+                  <input type="text" value={lifecycleForm.employeeId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, employeeId: e.target.value })} placeholder="EMP-XXXX" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID</label>
+                  <input type="text" value={lifecycleForm.dialerId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerId: e.target.value })} placeholder="Dialer ID" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date</label>
+                  <input type="date" value={lifecycleForm.joiningDate} onChange={(e) => setLifecycleForm({ ...lifecycleForm, joiningDate: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Leaving Date (Optional)</label>
+                  <input type="date" value={lifecycleForm.leavingDate} onChange={(e) => setLifecycleForm({ ...lifecycleForm, leavingDate: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+                </div>
+                <div className="flex items-end">
+                  <button onClick={handleUpdateLifecycle} className="w-full py-2 px-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 cursor-pointer">
+                    <Save className="w-4 h-4" />
+                    <span>Save Lifecycle</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="relative max-w-sm">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input type="text" value={empSearch} onChange={(e) => setEmpSearch(e.target.value)} placeholder="Search employee directory..." className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs" />
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-900 text-left text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                      <th className="px-3 py-2.5">RM Name</th>
+                      <th className="px-3 py-2.5">Employee ID</th>
+                      <th className="px-3 py-2.5">Dialer ID</th>
+                      <th className="px-3 py-2.5">Team</th>
+                      <th className="px-3 py-2.5">Joining Date</th>
+                      <th className="px-3 py-2.5">Leaving Date</th>
+                      <th className="px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredEmployees.map((emp) => (
+                      <tr key={emp.rm_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-white">{emp.rm_name}</td>
+                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.employee_id || '—'}</td>
+                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_id || 'Pending'}</td>
+                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{emp.team_name || '—'}</td>
+                        <td className="px-3 py-2.5 font-mono">{emp.joining_date || '—'}</td>
+                        <td className="px-3 py-2.5 font-mono">{emp.leaving_date || '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            emp.leaving_date || emp.emp_status === 'RESIGNED'
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                          }`}>
+                            {emp.leaving_date ? 'RESIGNED' : (emp.emp_status || 'ACTIVE')}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <button onClick={() => selectEmployeeForLifecycle(emp.rm_name)} className="text-blue-600 hover:underline font-semibold cursor-pointer">
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* Create / Edit Batch Modal (with Co-Trainers) */}
+      {showBatchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                {editingBatchId ? 'Edit Training Batch' : 'Create Training Batch'}
+              </h3>
+              <button onClick={() => setShowBatchModal(false)} className="p-1.5 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Batch Number (Auto)</label>
+                <input type="text" value={editingBatchId ? batchForm.batchNo : previewBatchNo} readOnly className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Status</label>
+                <select value={batchForm.status} onChange={(e) => setBatchForm({ ...batchForm, status: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                  <option value="ongoing">Ongoing (Current)</option>
+                  <option value="scheduled">Scheduled (Future)</option>
+                  <option value="completed">Completed / Historical</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1">Batch Name / Topic *</label>
+                <input type="text" value={batchForm.batchName} onChange={(e) => setBatchForm({ ...batchForm, batchName: e.target.value })} placeholder="e.g., Dec 2026 Induction Batch" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Start Date *</label>
+                <input type="date" value={batchForm.startDate} onChange={(e) => setBatchForm({ ...batchForm, startDate: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">End Date</label>
+                <input type="date" value={batchForm.endDate} onChange={(e) => setBatchForm({ ...batchForm, endDate: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold mb-1.5">Co-Trainers in This Batch</label>
+                <div className="flex flex-wrap gap-2">
+                  {KNOWN_TRAINERS.map((t) => {
+                    const active = batchForm.trainers.includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => toggleTrainerInForm(t)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-orange-600 text-white border-orange-600'
+                            : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button onClick={() => setShowBatchModal(false)} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+              <button onClick={handleSaveBatchMeta} className="px-4 py-2 rounded-xl text-sm font-bold bg-orange-600 hover:bg-orange-700 text-white cursor-pointer">
+                {editingBatchId ? 'Update Batch' : 'Create & Open Register'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Historical Attendance Import Preview Modal */}
+      {importPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Historical Attendance Import Preview</h3>
+                <p className="text-xs text-slate-500">{importPreview.fileName} — auto-assigns batch numbers when none exist</p>
+              </div>
+              <button onClick={() => setImportPreview(null)} className="p-1.5 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Grouping (for sheets without Batch #)</label>
+                <select value={importPreview.groupBy} onChange={(e) => handlePreviewGroupByChange(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs">
+                  <option value="topic">Group by Batch Name / Topic</option>
+                  <option value="month">Auto-Split by Month (YYYY-MM)</option>
+                  <option value="single">Combine into One Historical Batch</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Import Destination</label>
+                <select value={importPreview.mode} onChange={(e) => setImportPreview({ ...importPreview, mode: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs">
+                  <option value="new">Create New Historical Batch(es) (Auto Batch #)</option>
+                  {normalizedBatches.length > 0 && <option value="merge">Merge Days into Existing Batch</option>}
+                </select>
+              </div>
+              {importPreview.mode === 'merge' && (
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">Target Existing Batch</label>
+                  <select value={importPreview.mergeBatchId} onChange={(e) => setImportPreview({ ...importPreview, mergeBatchId: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs">
+                    {normalizedBatches.map((b) => (
+                      <option key={b.id} value={b.id}>{b.batchNo} — {b.batchName} ({b.status})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Detected {importPreview.parsed.batches.length} Batch Group(s):
+              </div>
+              {importPreview.parsed.batches.map((g, i) => (
+                <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900 dark:text-white">{g.batchName}</div>
+                    <div className="text-slate-500">{g.startDate} → {g.endDate} · {g.days.length} day(s) · {g.records.length} trainee(s)</div>
+                  </div>
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                    Auto CJ-TRG-{g.startDate.slice(0, 7).replace('-', '')}-XX
+                  </span>
+                </div>
+              ))}
+              {importPreview.parsed.unmatchedNames?.length > 0 && (
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200">
+                  Note: {importPreview.parsed.unmatchedNames.length} name(s) did not match active `rmDirectory` entries ({importPreview.parsed.unmatchedNames.slice(0, 5).join(', ')}). They will still be imported as historical records.
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button onClick={() => setImportPreview(null)} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+              <button onClick={handleConfirmImport} disabled={importing} className="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer disabled:opacity-60">
+                {importing ? 'Importing...' : 'Confirm & Import'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

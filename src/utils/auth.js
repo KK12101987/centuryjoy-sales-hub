@@ -11,6 +11,7 @@ export const ROLES = {
   CAPTAIN: 'captain',
   RM: 'rm',
   HR_TRAINER: 'hr_trainer',
+  TRAINER: 'trainer',
   AUDITOR: 'auditor',
   VIEWER: 'viewer',
 };
@@ -60,6 +61,16 @@ export const ROLE_DEFINITIONS = {
     label: 'HR / Trainer',
     description: 'Manages ongoing & historical training attendance batches, newly inducted RM onboarding, and employee joining/leaving dates',
     badgeColor: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+    canManageUsers: false,
+    canAssignScope: false,
+    canUploadData: true,
+    canViewAllFinancials: false,
+    canConductAudits: false,
+  },
+  [ROLES.TRAINER]: {
+    label: 'Trainer',
+    description: 'Marks per-day training attendance and uploads training batches (without HR onboarding/lifecycle access)',
+    badgeColor: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200 dark:border-orange-800',
     canManageUsers: false,
     canAssignScope: false,
     canUploadData: true,
@@ -335,6 +346,24 @@ export const SEED_USERS = [
     status: 'active',
     isProtected: false,
     createdAt: '2026-12-10T00:00:00.000Z',
+  },
+  {
+    name: 'Dhriti Sundar Bose',
+    email: 'dhriti.bose@centuryply.com',
+    role: ROLES.TRAINER,
+    managerKey: 'all',
+    designation: 'Trainer',
+    isPhysicalOnly: false,
+    canUploadQA: false,
+    canUploadL2: false,
+    canConductAudits: false,
+    canConductTraining: true,
+    permittedModules: ['training'],
+    mustChangePassword: true,
+    passwordChanged: false,
+    status: 'active',
+    isProtected: false,
+    createdAt: '2026-12-15T00:00:00.000Z',
   },
   {
     name: 'Arindam Mitra',
@@ -623,10 +652,13 @@ export function getRoleStandardModules(user) {
     return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
   }
   if (email === 'arindam.centuryply@gmail.com' || email.includes('arindam')) {
-    return ['productivity', 'qa'];
+    return ['productivity', 'qa', 'training'];
   }
   if (user.role === ROLES.HR_TRAINER) {
     return ['training', 'users'];
+  }
+  if (user.role === ROLES.TRAINER) {
+    return ['training'];
   }
   if (user.role === ROLES.AUDITOR) {
     return ['qa'];
@@ -638,7 +670,7 @@ export function getRoleStandardModules(user) {
     return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
   }
   if (user.role === ROLES.ADMIN) {
-    return ['consolidated', 'divisions', 'l2', 'productivity', 'qa', 'users'];
+    return ['consolidated', 'divisions', 'l2', 'productivity', 'qa', 'users', 'training'];
   }
   return ['consolidated'];
 }

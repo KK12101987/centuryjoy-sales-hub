@@ -360,25 +360,40 @@ export default async function handler(req, res) {
         return d.length >= 10 ? d.slice(-10) : d;
       };
       const normMobile = normalizePhone(auditToSave.mobile_number);
-      const normCallDate = String(auditToSave.call_date || '').trim();
+      const normAuditDate = String(auditToSave.audit_date || '').trim().slice(0, 10);
+      const normCallDate = String(auditToSave.call_date || '').trim().slice(0, 10);
 
       let forbiddenEdit = false;
       let duplicateAudit = null;
+      let deduplicatedAuditId = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const existingList = cur.qaAudits || [];
         let qaAudits = existingList;
-        if (!body.isUpdate && normMobile && normCallDate) {
-          const dup = existingList.find((a) =>
-            String(a.id) !== String(auditToSave.id) &&
-            normalizePhone(a.mobile_number) === normMobile &&
-            String(a.call_date || '').trim() === normCallDate
-          );
-          if (dup) {
-            duplicateAudit = dup;
-            return cur;
+        if (!body.isUpdate && normMobile && (normAuditDate || normCallDate)) {
+          const dupIdx = existingList.findIndex((a) => {
+            if (String(a.id) === String(auditToSave.id)) return false;
+            if (normalizePhone(a.mobile_number) !== normMobile) return false;
+            const sameAuditDate = normAuditDate && String(a.audit_date || '').trim().slice(0, 10) === normAuditDate;
+            const sameCallDate = normCallDate && String(a.call_date || '').trim().slice(0, 10) === normCallDate;
+            return Boolean(sameAuditDate || sameCallDate);
+          });
+          if (dupIdx >= 0) {
+            const dup = existingList[dupIdx];
+            if (actor.role === 'auditor' && actor.qaScope === 'self') {
+              const owner = String(dup.auditor_name || '').toLowerCase();
+              const uName = String(actor.name || '').toLowerCase();
+              const owns = owner === uName || (uName.includes('sayan') && owner.includes('sayan')) || (uName.includes('arnab') && owner.includes('arnab'));
+              if (!owns) {
+                duplicateAudit = dup;
+                return cur;
+              }
+            }
+            // Auto-correct in place so same-day phone duplicates are never created
+            deduplicatedAuditId = dup.id;
+            qaAudits = existingList.map((a, i) => (i === dupIdx ? { ...a, ...auditToSave, id: dup.id } : a));
           }
         }
-        if (body.isUpdate && auditToSave.id !== undefined) {
+        if (!deduplicatedAuditId && body.isUpdate && auditToSave.id !== undefined) {
           const idx = existingList.findIndex((a) => String(a.id) === String(auditToSave.id));
           if (idx >= 0) {
             if (actor.role === 'auditor' && actor.qaScope === 'self') {
@@ -394,7 +409,7 @@ export default async function handler(req, res) {
           } else {
             qaAudits = [auditToSave, ...existingList];
           }
-        } else {
+        } else if (!deduplicatedAuditId) {
           qaAudits = [auditToSave, ...existingList];
         }
         let dialerCalls = cur.dialerCalls || [];
@@ -426,13 +441,13 @@ export default async function handler(req, res) {
         return sendSanitizedError(
           res,
           409,
-          `Duplicate Audit Blocked: Audit #${duplicateAudit.id} already exists for mobile ${normMobile} on ${normCallDate}.`
+          `Duplicate Audit Blocked: Audit #${duplicateAudit.id} already exists for mobile ${normMobile} on ${normAuditDate || normCallDate}.`
         );
       }
       if (forbiddenEdit) {
         return sendSanitizedError(res, 403, 'You can only edit your own QA audits.');
       }
-      return res.status(200).json({ success: true, versions: manifest.versions });
+      return res.status(200).json({ success: true, deduplicatedAuditId, versions: manifest.versions });
     }
 
     if (action === 'import_qa') {
@@ -442,18 +457,46 @@ export default async function handler(req, res) {
       const newAudits = parseRowsInput(body);
       const mode = body.mode === 'replace' ? 'replace' : 'append';
 
+      const normPhone = (v) => {
+        const d = String(v || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : d;
+      };
+      const auditKey = (a) => {
+        const p = normPhone(a?.mobile_number);
+        const d = String(a?.audit_date || '').trim().slice(0, 10);
+        return p && d ? `${p}|${d}` : '';
+      };
+
       let logEntry = null;
+      let deduplicatedCount = 0;
       const { manifest } = await updateDomain('qaOps', (cur) => {
-        const qaAudits = mode === 'replace' ? newAudits : [...newAudits, ...(cur.qaAudits || [])];
+        const base = mode === 'replace' ? [] : (cur.qaAudits || []);
+        const combined = [...newAudits, ...base];
+        const seen = new Map();
+        const deduped = [];
+        for (const item of combined) {
+          const k = auditKey(item);
+          if (!k) {
+            deduped.push(item);
+            continue;
+          }
+          if (seen.has(k)) {
+            deduplicatedCount += 1;
+            continue;
+          }
+          seen.set(k, true);
+          deduped.push(item);
+        }
+
         let uploadHistory = cur.uploadHistory || [];
         if (body.uploadMeta) {
-          logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: newAudits.length, mode }, actor);
+          logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: deduped.length, mode }, actor);
           uploadHistory = [logEntry, ...uploadHistory];
         }
-        return { ...cur, qaAudits, uploadHistory };
+        return { ...cur, qaAudits: deduped, uploadHistory };
       });
 
-      return res.status(200).json({ success: true, versions: manifest.versions, uploadEntry: logEntry });
+      return res.status(200).json({ success: true, deduplicatedCount, versions: manifest.versions, uploadEntry: logEntry });
     }
 
     if (action === 'delete_qa_audit') {
@@ -954,15 +997,27 @@ export default async function handler(req, res) {
     }
 
     if (action === 'training_batch_save') {
-      if (!['admin', 'hr_trainer'].includes(actor.role)) {
-        return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can save training attendance batches.');
+      const canTrain = ['admin', 'hr_trainer', 'trainer'].includes(actor.role) || Boolean(actor.canConductTraining) || (actor.email || '').toLowerCase() === 'arindam.centuryply@gmail.com';
+      if (!canTrain) {
+        return sendSanitizedError(res, 403, 'Only authorized Trainers, HR / Trainer, or Super Admin can save training attendance batches.');
       }
       const b = body.batch || {};
-      const topic = String(b.topic || 'Induction & Product Training').trim().slice(0, 200);
+      const batchName = String(b.batchName || b.topic || 'Induction & Product Training').trim().slice(0, 200);
+      const topic = String(b.topic || b.batchName || 'Induction & Product Training').trim().slice(0, 200);
       const startDate = String(b.startDate || new Date().toISOString().slice(0, 10)).trim();
-      const status = b.status === 'Completed' ? 'Completed' : 'Ongoing';
+      const endDate = String(b.endDate || startDate).trim();
+      const location = String(b.location || '').trim().slice(0, 120);
+      const capacity = Number(b.capacity) || 0;
+      const topics = String(b.topics || '').trim().slice(0, 300);
+      const allowedStatuses = new Set(['scheduled', 'ongoing', 'completed', 'cancelled', 'Ongoing', 'Completed']);
+      const status = allowedStatuses.has(b.status) ? b.status : 'ongoing';
       const days = Array.isArray(b.days) ? b.days.map((d) => String(d).trim()).filter(Boolean) : [startDate];
       const records = Array.isArray(b.records) ? b.records : [];
+      const trainers = Array.isArray(b.trainers) && b.trainers.length > 0
+        ? b.trainers.map((t) => String(t).trim()).filter(Boolean)
+        : [String(b.trainerName || actor.name).trim()].filter(Boolean);
+      const dayTrainers = b.dayTrainers && typeof b.dayTrainers === 'object' ? b.dayTrainers : {};
+      const isHistorical = Boolean(b.isHistorical);
 
       let savedBatch = null;
       const nowIso = new Date().toISOString();
@@ -987,25 +1042,42 @@ export default async function handler(req, res) {
           savedBatch = {
             ...list[existingIdx],
             batchNo,
+            batchName,
             topic,
             startDate,
+            endDate,
+            location,
+            capacity,
+            topics,
             status,
             days,
             records,
+            trainers,
+            dayTrainers,
+            isHistorical,
+            trainerName: trainers.join(', ') || String(b.trainerName || list[existingIdx].trainerName || actor.name).trim(),
             updatedBy: actor.name,
             updatedAt: nowIso
           };
           list[existingIdx] = savedBatch;
         } else {
           savedBatch = {
-            id: Date.now(),
+            id: Date.now() + Math.floor(Math.random() * 1000),
             batchNo,
+            batchName,
             topic,
             startDate,
+            endDate,
+            location,
+            capacity,
+            topics,
             status,
             days,
             records,
-            trainerName: actor.name,
+            trainers,
+            dayTrainers,
+            isHistorical,
+            trainerName: trainers.join(', ') || String(b.trainerName || actor.name).trim(),
             createdBy: actor.name,
             createdAt: nowIso,
             updatedAt: nowIso
@@ -1018,6 +1090,23 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         batch: savedBatch,
+        trainingBatches: qaOps.trainingBatches || [],
+        versions: manifest.versions
+      });
+    }
+
+    if (action === 'training_batch_delete') {
+      const canTrain = ['admin', 'hr_trainer', 'trainer'].includes(actor.role) || Boolean(actor.canConductTraining) || (actor.email || '').toLowerCase() === 'arindam.centuryply@gmail.com';
+      if (!canTrain) {
+        return sendSanitizedError(res, 403, 'Only authorized Trainers, HR / Trainer, or Super Admin can delete training batches.');
+      }
+      const targetId = String(body.batchId || '').trim();
+      const { data: qaOps, manifest } = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        trainingBatches: (cur.trainingBatches || []).filter((x) => String(x.id) !== targetId && x.batchNo !== targetId)
+      }));
+      return res.status(200).json({
+        success: true,
         trainingBatches: qaOps.trainingBatches || [],
         versions: manifest.versions
       });

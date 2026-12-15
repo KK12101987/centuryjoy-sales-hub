@@ -5,6 +5,7 @@ import { verifyWatermarkIntegrity } from '../../utils/integrity';
 import { exportToCsv } from '../../utils/exportCsv';
 import CenturyJoyLogo from '../Common/CenturyJoyLogo';
 import CoachingTicketsPanel from '../Coaching/CoachingTicketsPanel';
+import TrainingAttendanceSummary from '../Training/TrainingAttendanceSummary';
 import { 
   CreditCard, 
   PhoneCall, 
@@ -1474,6 +1475,9 @@ export default function ManagerHub() {
 
       {/* Shared Coaching Tickets & Audit Log across Divisions & Pods */}
       <CoachingTicketsPanel title="Coaching Request Tickets & Audit Log" />
+
+      {/* Team-Scoped Per-Day Training Attendance Register */}
+      <TrainingAttendanceSummary scopedManager={activeManagerName} scopedPod={activePodConfig} />
 
       {/* ============================================================= */}
       {/* 3. LOG COUNSELING / COACHING SESSION MODAL                    */}
