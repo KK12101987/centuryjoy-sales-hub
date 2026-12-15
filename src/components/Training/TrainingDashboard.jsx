@@ -92,8 +92,13 @@ export default function TrainingDashboard() {
       if (t) teams.add(t);
       if (c) captains.add(c);
       if (m) managers.add(m);
-      if (t && !meta.has(t)) {
-        meta.set(t, { captain: c, manager: m });
+      if (t) {
+        const existing = meta.get(t) || { captain: '', manager: '' };
+        const isActive = r.status !== 'inactive';
+        meta.set(t, {
+          captain: (isActive && c) ? c : (existing.captain || c),
+          manager: (isActive && m) ? m : (existing.manager || m),
+        });
       }
     });
 
@@ -526,8 +531,8 @@ export default function TrainingDashboard() {
     setInductForm((prev) => ({
       ...prev,
       teamName: team,
-      captainName: meta?.captain || prev.captainName,
-      managerName: meta?.manager || prev.managerName,
+      captainName: meta?.captain || '',
+      managerName: meta?.manager || '',
     }));
   };
 
