@@ -480,35 +480,47 @@ export default async function handler(req, res) {
       };
 
       let logEntry = null;
-      let deduplicatedCount = 0;
+      let skippedDuplicatesCount = 0;
+      let appendedCount = 0;
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const base = mode === 'replace' ? [] : (cur.qaAudits || []);
-        const combined = [...newAudits, ...base];
-        const seen = new Map();
-        const deduped = [];
-        for (const item of combined) {
-          const k = auditKey(item);
-          if (!k) {
-            deduped.push(item);
-            continue;
-          }
-          if (seen.has(k)) {
-            deduplicatedCount += 1;
-            continue;
-          }
-          seen.set(k, true);
-          deduped.push(item);
+        const seen = new Set();
+        for (const existingItem of base) {
+          const k = auditKey(existingItem);
+          if (k) seen.add(k);
         }
+
+        const acceptedNew = [];
+        for (const item of newAudits) {
+          const k = auditKey(item);
+          if (k) {
+            if (seen.has(k)) {
+              skippedDuplicatesCount += 1;
+              continue;
+            }
+            seen.add(k);
+          }
+          acceptedNew.push(item);
+        }
+        appendedCount = acceptedNew.length;
+        const qaAudits = [...acceptedNew, ...base];
 
         let uploadHistory = cur.uploadHistory || [];
         if (body.uploadMeta) {
-          logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: deduped.length, mode }, actor);
+          logEntry = buildUploadLogEntry({ ...body.uploadMeta, domain: 'qa', recordsCount: appendedCount, mode }, actor);
           uploadHistory = [logEntry, ...uploadHistory];
         }
-        return { ...cur, qaAudits: deduped, uploadHistory };
+        return { ...cur, qaAudits, uploadHistory };
       });
 
-      return res.status(200).json({ success: true, deduplicatedCount, versions: manifest.versions, uploadEntry: logEntry });
+      return res.status(200).json({
+        success: true,
+        appendedCount,
+        skippedDuplicatesCount,
+        deduplicatedCount: skippedDuplicatesCount,
+        versions: manifest.versions,
+        uploadEntry: logEntry
+      });
     }
 
     if (action === 'delete_qa_audit') {

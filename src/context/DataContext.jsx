@@ -1027,10 +1027,15 @@ export function DataProvider({ children }) {
       ...(packed.compressed ? { gzRows: packed.gzBase64 } : { rows: packed.data }),
     });
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
-    const combinedAudits = mode === 'replace' ? newAudits : [...newAudits, ...(curQaOps.qaAudits || qaAudits || [])];
+    const baseAudits = mode === 'replace' ? [] : (curQaOps.qaAudits || qaAudits || []);
     const seenAuditKeys = new Set();
-    const updatedAudits = [];
-    for (const item of combinedAudits) {
+    for (const item of baseAudits) {
+      const p = String(item?.mobile_number || '').replace(/\D/g, '').slice(-10);
+      const d = String(item?.audit_date || '').trim().slice(0, 10);
+      if (p && d) seenAuditKeys.add(`${p}|${d}`);
+    }
+    const acceptedNew = [];
+    for (const item of newAudits) {
       const p = String(item?.mobile_number || '').replace(/\D/g, '').slice(-10);
       const d = String(item?.audit_date || '').trim().slice(0, 10);
       const k = p && d ? `${p}|${d}` : '';
@@ -1038,8 +1043,9 @@ export function DataProvider({ children }) {
         if (seenAuditKeys.has(k)) continue;
         seenAuditKeys.add(k);
       }
-      updatedAudits.push(item);
+      acceptedNew.push(item);
     }
+    const updatedAudits = [...acceptedNew, ...baseAudits];
     const nextHistory = res.uploadEntry
       ? [res.uploadEntry, ...(curQaOps.uploadHistory || uploadHistory || [])]
       : (curQaOps.uploadHistory || uploadHistory || []);

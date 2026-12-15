@@ -742,13 +742,20 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         ...rest,
         auditor_name: has_explicit_auditor ? rest.auditor_name : (qaAuditorName || currentUser?.name || 'QA Team')
       }));
-      await addQaAuditsBulk(finalQaRows, qaMode, {
+      const res = await addQaAuditsBulk(finalQaRows, qaMode, {
         fileName: file?.name || 'QA_Calibrated_Scorecards.xlsx',
         uploaderName: currentUser?.name || 'Authorized Uploader',
         uploaderRole: currentUser?.designation || currentUser?.role || 'Quality Assurance Auditor'
       });
       setIsProcessing(false);
-      setStatusMsg({ type: 'success', text: `Successfully imported ${qaRows.length.toLocaleString()} QA audit evaluations to cloud!` });
+      const appended = res?.appendedCount ?? qaRows.length;
+      const skipped = res?.skippedDuplicatesCount ?? 0;
+      setStatusMsg({
+        type: 'success',
+        text: skipped > 0
+          ? `Appended ${appended.toLocaleString()} QA audits (skipped ${skipped.toLocaleString()} same-day mobile duplicates).`
+          : `Successfully imported ${appended.toLocaleString()} QA audit evaluations to cloud!`
+      });
       setTimeout(() => {
         onClose();
       }, 1200);
