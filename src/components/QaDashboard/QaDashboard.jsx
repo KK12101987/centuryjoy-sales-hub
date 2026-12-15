@@ -150,6 +150,8 @@ export default function QaDashboard() {
   const [editingDuration, setEditingDuration] = useState({});
   const [dialerSearch, setDialerSearch] = useState('');
   const [dialerProcessFilter, setDialerProcessFilter] = useState('all');
+  const [pendingHeaderFilters, setPendingHeaderFilters] = useState({ phone: '', agent: '', status: '', date: '' });
+  const [historyHeaderFilters, setHistoryHeaderFilters] = useState({ dateId: '', agent: '', hierarchy: '', scoreBand: 'all', auditor: 'all', feedback: '' });
 
   const availableDialerProcesses = useMemo(() => {
     const base = scopedDialerCalls || dialerCalls || [];
@@ -188,47 +190,23 @@ export default function QaDashboard() {
 
   const isDisposedStatus = (status) => /^disposed\b/i.test(String(status || '').trim());
 
-  // Cross-reference all existing QA audits so any call already audited (even before re-upload) is treated as Disposed
+  // Strict disposal rule: only mark a call Disposed if its status is Disposed (e.g., via Submit & Save Audit or explicit Dispose)
+  // or if it has a matching live in-app audit (never auto-dispose ANSWERED calls from Excel audit-up-* rows).
   const auditedCallMatcher = useMemo(() => {
-    const norm10 = (v) => {
-      const d = String(v || '').replace(/\D/g, '');
-      return d.length >= 10 ? d.slice(-10) : d;
-    };
     const idSet = new Set();
-    const phoneDurSet = new Set();
-    const phoneCallDateSet = new Set();
-    const phoneOnlySet = new Set();
     (qaAudits || []).forEach((a) => {
-      if (a.dialer_call_id) idSet.add(String(a.dialer_call_id));
-      const dur = String(a.call_duration || '').trim();
-      const cDate = String(a.call_date || '').trim().slice(0, 10);
-      [a.mobile_number, a.phone_no, a.secondary_number, a.dialed_number].forEach((rawPh) => {
-        const ph = String(rawPh || '').trim();
-        const p10 = norm10(rawPh);
-        if (ph && !ph.startsWith('N/A')) {
-          if (dur) phoneDurSet.add(`${ph}__${dur}`);
-          else phoneOnlySet.add(ph);
-        }
-        if (p10 && cDate) {
-          phoneCallDateSet.add(`${p10}__${cDate}`);
-        }
-      });
+      const isExcelUpload = String(a?.id || '').startsWith('audit-up-');
+      if (!isExcelUpload && a?.dialer_call_id) {
+        idSet.add(String(a.dialer_call_id));
+      }
     });
-    return { idSet, phoneDurSet, phoneCallDateSet, phoneOnlySet, norm10 };
+    return { idSet };
   }, [qaAudits]);
 
   const isCallAuditedOrDisposed = (c) => {
     if (isDisposedStatus(c.status)) return true;
     if (c.id && auditedCallMatcher.idSet.has(String(c.id))) return true;
     if (Array.isArray(c.groupedIds) && c.groupedIds.some((gid) => auditedCallMatcher.idSet.has(String(gid)))) return true;
-    const ph = String(c.phone_no || '').trim();
-    if (!ph) return false;
-    const dur = String(c.duration || '').trim();
-    if (dur && auditedCallMatcher.phoneDurSet.has(`${ph}__${dur}`)) return true;
-    const p10 = auditedCallMatcher.norm10(ph);
-    const cDate = String(c.call_date || c.date || '').trim().slice(0, 10);
-    if (p10 && cDate && auditedCallMatcher.phoneCallDateSet.has(`${p10}__${cDate}`)) return true;
-    if (auditedCallMatcher.phoneOnlySet.has(ph)) return true;
     return false;
   };
 
@@ -376,10 +354,23 @@ export default function QaDashboard() {
 
   const [dialerDurationSort, setDialerDurationSort] = useState('none'); // 'none' | 'asc' | 'desc'
   const sortedDialerDisplay = useMemo(() => {
-    if (dialerDurationSort === 'none') return currentDialerDisplay;
+    const fPhone = pendingHeaderFilters.phone.trim().toLowerCase();
+    const fAgent = pendingHeaderFilters.agent.trim().toLowerCase();
+    const fStatus = pendingHeaderFilters.status.trim().toLowerCase();
+    const fDate = pendingHeaderFilters.date.trim().toLowerCase();
+
+    const filtered = currentDialerDisplay.filter((c) => {
+      if (fPhone && !String(c.phone_no || '').toLowerCase().includes(fPhone)) return false;
+      if (fAgent && !`${c.agent_id || ''} ${c.rm_name || ''} ${c.process || ''}`.toLowerCase().includes(fAgent)) return false;
+      if (fStatus && !String(c.status || '').toLowerCase().includes(fStatus)) return false;
+      if (fDate && !String(c.call_date || c.upload_time || '').toLowerCase().includes(fDate)) return false;
+      return true;
+    });
+
+    if (dialerDurationSort === 'none') return filtered;
     const mult = dialerDurationSort === 'asc' ? 1 : -1;
-    return [...currentDialerDisplay].sort((a, b) => (getDurationSeconds(a.duration) - getDurationSeconds(b.duration)) * mult);
-  }, [currentDialerDisplay, dialerDurationSort]);
+    return [...filtered].sort((a, b) => (getDurationSeconds(a.duration) - getDurationSeconds(b.duration)) * mult);
+  }, [currentDialerDisplay, dialerDurationSort, pendingHeaderFilters]);
 
   // Handle audit action
   const handleAuditCall = (call) => {
@@ -408,21 +399,41 @@ export default function QaDashboard() {
     setActiveTab('scorecard');
   };
 
+  const historyAuditorOptions = useMemo(() => {
+    return Array.from(new Set(scopedQaAudits.map((a) => String(a.auditor_name || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  }, [scopedQaAudits]);
+
   // Filtered History (Scoped to Authorized View)
   const filteredHistory = useMemo(() => {
+    const fDateId = historyHeaderFilters.dateId.trim().toLowerCase();
+    const fAgent = historyHeaderFilters.agent.trim().toLowerCase();
+    const fHier = historyHeaderFilters.hierarchy.trim().toLowerCase();
+    const fScore = historyHeaderFilters.scoreBand;
+    const fAud = historyHeaderFilters.auditor;
+    const fFeed = historyHeaderFilters.feedback.trim().toLowerCase();
+
     return scopedQaAudits.filter((a) => {
       if (searchHistory) {
         const q = searchHistory.toLowerCase();
-        return (
+        const matchesSearch =
           (a.rm_name || '').toLowerCase().includes(q) ||
           (a.auditor_name || '').toLowerCase().includes(q) ||
           (a.captain_name || '').toLowerCase().includes(q) ||
-          (a.manager_name || '').toLowerCase().includes(q)
-        );
+          (a.manager_name || '').toLowerCase().includes(q) ||
+          String(a.mobile_number || '').toLowerCase().includes(q);
+        if (!matchesSearch) return false;
       }
+      if (fDateId && !`${a.audit_date || ''} ${a.id || ''}`.toLowerCase().includes(fDateId)) return false;
+      if (fAgent && !String(a.rm_name || '').toLowerCase().includes(fAgent)) return false;
+      if (fHier && !`${a.captain_name || ''} ${a.manager_name || ''} ${a.team_name || ''}`.toLowerCase().includes(fHier)) return false;
+      if (fScore === 'fatal' && !a.is_fatal) return false;
+      if (fScore === 'benchmark' && (a.is_fatal || Number(a.overall_score) < 85)) return false;
+      if (fScore === 'coaching' && (a.is_fatal || Number(a.overall_score) >= 85)) return false;
+      if (fAud !== 'all' && String(a.auditor_name || '').trim() !== fAud) return false;
+      if (fFeed && !`${a.pointer_missed || ''} ${a.observation || ''}`.toLowerCase().includes(fFeed)) return false;
       return true;
     });
-  }, [scopedQaAudits, searchHistory]);
+  }, [scopedQaAudits, searchHistory, historyHeaderFilters]);
 
   // CSV Export for QA Audit History
   const handleExportHistory = () => {
@@ -937,6 +948,56 @@ export default function QaDashboard() {
                   <th className="py-2.5 px-3">Call Status</th>
                   <th className="py-2.5 px-3">Call Date / Timestamp</th>
                   <th className="py-2.5 px-3 text-right">Audit Action</th>
+                </tr>
+                <tr className="bg-slate-100/80 dark:bg-slate-900/80 border-t border-slate-200/70 dark:border-slate-800/70 normal-case font-normal">
+                  <th className="py-1.5 px-2">
+                    <input
+                      type="text"
+                      value={pendingHeaderFilters.phone}
+                      onChange={(e) => setPendingHeaderFilters((p) => ({ ...p, phone: e.target.value }))}
+                      placeholder="Filter phone..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-2 text-[10px] text-slate-400">Click header to sort</th>
+                  <th className="py-1.5 px-2">
+                    <input
+                      type="text"
+                      value={pendingHeaderFilters.agent}
+                      onChange={(e) => setPendingHeaderFilters((p) => ({ ...p, agent: e.target.value }))}
+                      placeholder="Filter agent / process..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-2">
+                    <input
+                      type="text"
+                      value={pendingHeaderFilters.status}
+                      onChange={(e) => setPendingHeaderFilters((p) => ({ ...p, status: e.target.value }))}
+                      placeholder="Filter status..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-2">
+                    <input
+                      type="text"
+                      value={pendingHeaderFilters.date}
+                      onChange={(e) => setPendingHeaderFilters((p) => ({ ...p, date: e.target.value }))}
+                      placeholder="YYYY-MM-DD..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-2 text-right">
+                    {(pendingHeaderFilters.phone || pendingHeaderFilters.agent || pendingHeaderFilters.status || pendingHeaderFilters.date) && (
+                      <button
+                        type="button"
+                        onClick={() => setPendingHeaderFilters({ phone: '', agent: '', status: '', date: '' })}
+                        className="px-2 py-1 rounded-md bg-slate-200 dark:bg-slate-800 text-[10px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </th>
                 </tr>
               </thead>
               <tbody key={`${dialerSubTab}-${dialerProcessFilter}-${showAllDialer ? 'all' : '50'}`} className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1580,6 +1641,79 @@ export default function QaDashboard() {
                   <th className="py-3 px-4 w-36">Auditor</th>
                   <th className="py-3 px-4">Missed Pointers / Feedback</th>
                   <th className="py-3 px-4 text-right w-28">Scorecard</th>
+                </tr>
+                <tr className="bg-slate-100/80 dark:bg-slate-900/80 border-t border-slate-200/70 dark:border-slate-800/70 normal-case font-normal">
+                  <th className="py-1.5 px-3">
+                    <input
+                      type="text"
+                      value={historyHeaderFilters.dateId}
+                      onChange={(e) => setHistoryHeaderFilters((p) => ({ ...p, dateId: e.target.value }))}
+                      placeholder="Date / ID..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-3">
+                    <input
+                      type="text"
+                      value={historyHeaderFilters.agent}
+                      onChange={(e) => setHistoryHeaderFilters((p) => ({ ...p, agent: e.target.value }))}
+                      placeholder="Filter agent..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-3">
+                    <input
+                      type="text"
+                      value={historyHeaderFilters.hierarchy}
+                      onChange={(e) => setHistoryHeaderFilters((p) => ({ ...p, hierarchy: e.target.value }))}
+                      placeholder="Captain / Manager..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-3">
+                    <select
+                      value={historyHeaderFilters.scoreBand}
+                      onChange={(e) => setHistoryHeaderFilters((p) => ({ ...p, scoreBand: e.target.value }))}
+                      className="w-full px-1.5 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    >
+                      <option value="all">All</option>
+                      <option value="benchmark">Benchmark ≥85%</option>
+                      <option value="coaching">Coaching &lt;85%</option>
+                      <option value="fatal">Fatal (0%)</option>
+                    </select>
+                  </th>
+                  <th className="py-1.5 px-3">
+                    <select
+                      value={historyHeaderFilters.auditor}
+                      onChange={(e) => setHistoryHeaderFilters((p) => ({ ...p, auditor: e.target.value }))}
+                      className="w-full px-1.5 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    >
+                      <option value="all">All Auditors</option>
+                      {historyAuditorOptions.map((aud) => (
+                        <option key={aud} value={aud}>{aud}</option>
+                      ))}
+                    </select>
+                  </th>
+                  <th className="py-1.5 px-3">
+                    <input
+                      type="text"
+                      value={historyHeaderFilters.feedback}
+                      onChange={(e) => setHistoryHeaderFilters((p) => ({ ...p, feedback: e.target.value }))}
+                      placeholder="Filter pointers / remarks..."
+                      className="w-full px-2 py-1 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    />
+                  </th>
+                  <th className="py-1.5 px-3 text-right">
+                    {(historyHeaderFilters.dateId || historyHeaderFilters.agent || historyHeaderFilters.hierarchy || historyHeaderFilters.scoreBand !== 'all' || historyHeaderFilters.auditor !== 'all' || historyHeaderFilters.feedback) && (
+                      <button
+                        type="button"
+                        onClick={() => setHistoryHeaderFilters({ dateId: '', agent: '', hierarchy: '', scoreBand: 'all', auditor: 'all', feedback: '' })}
+                        className="px-2 py-1 rounded-md bg-slate-200 dark:bg-slate-800 text-[10px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
