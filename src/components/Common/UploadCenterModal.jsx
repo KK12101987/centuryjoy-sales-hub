@@ -582,8 +582,57 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           const rawAuditDate = parseExcelDate(row['Audit Date'] || row['Date'] || row['Evaluation Date'] || row['Call Date']);
           const rawDuration = formatDurationHMS(row['Call Duration'] || row['Duration'] || row['Talk Time'] || row['Length'] || '00:03:00');
 
-          const remarks = row['Audit Observation'] || row['Remarks'] || row['Feedback'] || row['Comments'] || row['QA Feedback'] || row['Observation'] || row['Coaching Notes'] || 'Historical call audit evaluation.';
-          const missedPointers = row['Missed Pointers'] || row['Pointer Missed'] || row['Improvement Areas'] || row['pointer_missed'] || '';
+          const normalizedRow = {};
+          Object.entries(row).forEach(([k, v]) => {
+            const nk = String(k || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            if (nk && (normalizedRow[nk] === undefined || normalizedRow[nk] === '')) {
+              normalizedRow[nk] = v;
+            }
+          });
+          const pickCol = (...aliases) => {
+            for (const alias of aliases) {
+              const nk = alias.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+              const val = normalizedRow[nk];
+              if (val !== undefined && val !== null && String(val).trim() !== '') {
+                return String(val).trim();
+              }
+            }
+            return '';
+          };
+
+          const remarks = pickCol(
+            'Audit Observation',
+            'Auditor Remarks',
+            'Audit Remarks',
+            'Observations',
+            'Observation',
+            'Remarks',
+            'Feedback',
+            'QA Feedback',
+            'Call Feedback',
+            'Comments',
+            'Comment',
+            'Coaching Notes',
+            'Notes',
+            'Feedback Remarks',
+            'Observation Remarks',
+            'Auditor Observation',
+            'Auditor Feedback'
+          ) || 'Historical call audit evaluation.';
+          const missedPointers = pickCol(
+            'Missed Pointers',
+            'Missed Checkpoints',
+            'Pointer Missed',
+            'Pointers Missed',
+            'Missed Pointer',
+            'Improvement Areas',
+            'Area of Improvement',
+            'Areas of Improvement',
+            'Fatal Reason',
+            'Gap Areas',
+            'Gaps',
+            'pointer_missed'
+          );
 
           const fatalField = String(row['Fatal'] || row['Fatal Flaw'] || row['Fatal Breach'] || row['fatal_breach'] || row['Is Fatal'] || row['Zero Override'] || row['Status'] || '').toLowerCase();
           const isFatal = fatalField.includes('fatal') || fatalField.includes('yes') || fatalField.includes('fail') || parsedScore === 0;
