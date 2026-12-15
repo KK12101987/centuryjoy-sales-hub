@@ -190,21 +190,31 @@ export default function QaDashboard() {
 
   // Cross-reference all existing QA audits so any call already audited (even before re-upload) is treated as Disposed
   const auditedCallMatcher = useMemo(() => {
+    const norm10 = (v) => {
+      const d = String(v || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : d;
+    };
     const idSet = new Set();
     const phoneDurSet = new Set();
+    const phoneCallDateSet = new Set();
     const phoneOnlySet = new Set();
     (qaAudits || []).forEach((a) => {
       if (a.dialer_call_id) idSet.add(String(a.dialer_call_id));
       const dur = String(a.call_duration || '').trim();
+      const cDate = String(a.call_date || '').trim().slice(0, 10);
       [a.mobile_number, a.phone_no, a.secondary_number, a.dialed_number].forEach((rawPh) => {
         const ph = String(rawPh || '').trim();
+        const p10 = norm10(rawPh);
         if (ph && !ph.startsWith('N/A')) {
           if (dur) phoneDurSet.add(`${ph}__${dur}`);
           else phoneOnlySet.add(ph);
         }
+        if (p10 && cDate) {
+          phoneCallDateSet.add(`${p10}__${cDate}`);
+        }
       });
     });
-    return { idSet, phoneDurSet, phoneOnlySet };
+    return { idSet, phoneDurSet, phoneCallDateSet, phoneOnlySet, norm10 };
   }, [qaAudits]);
 
   const isCallAuditedOrDisposed = (c) => {
@@ -215,6 +225,9 @@ export default function QaDashboard() {
     if (!ph) return false;
     const dur = String(c.duration || '').trim();
     if (dur && auditedCallMatcher.phoneDurSet.has(`${ph}__${dur}`)) return true;
+    const p10 = auditedCallMatcher.norm10(ph);
+    const cDate = String(c.call_date || c.date || '').trim().slice(0, 10);
+    if (p10 && cDate && auditedCallMatcher.phoneCallDateSet.has(`${p10}__${cDate}`)) return true;
     if (auditedCallMatcher.phoneOnlySet.has(ph)) return true;
     return false;
   };

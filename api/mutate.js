@@ -377,13 +377,11 @@ export default async function handler(req, res) {
       const { manifest } = await updateDomain('qaOps', (cur) => {
         const existingList = cur.qaAudits || [];
         let qaAudits = existingList;
-        if (!body.isUpdate && normMobile && (normAuditDate || normCallDate)) {
+        if (!body.isUpdate && normMobile && normAuditDate) {
           const dupIdx = existingList.findIndex((a) => {
             if (String(a.id) === String(auditToSave.id)) return false;
             if (normalizePhone(a.mobile_number) !== normMobile) return false;
-            const sameAuditDate = normAuditDate && String(a.audit_date || '').trim().slice(0, 10) === normAuditDate;
-            const sameCallDate = normCallDate && String(a.call_date || '').trim().slice(0, 10) === normCallDate;
-            return Boolean(sameAuditDate || sameCallDate);
+            return String(a.audit_date || '').trim().slice(0, 10) === normAuditDate;
           });
           if (dupIdx >= 0) {
             const dup = existingList[dupIdx];

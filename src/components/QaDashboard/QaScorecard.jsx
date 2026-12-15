@@ -1074,20 +1074,20 @@ Confidential • Century Joy Quality Assurance Division`;
 
     const isHistoricalEdit = Boolean(auditTarget?.isHistorical && auditTarget?.id);
 
-    // Prevent duplicate audits for the same mobile number on the same call date
+    // Prevent duplicate audits for the same mobile number on the same audit date
     const normalizeAuditPhone = (v) => {
       const d = String(v || '').replace(/\D/g, '');
       return d.length >= 10 ? d.slice(-10) : d;
     };
     const normMobile = normalizeAuditPhone(mobileNumber);
-    const normCallDate = String(callDate || '').trim();
-    if (!isHistoricalEdit && normMobile && normCallDate) {
+    const normAuditDate = String(auditDate || '').trim().slice(0, 10);
+    if (!isHistoricalEdit && normMobile && normAuditDate) {
       const existingDup = (qaAudits || []).find((a) =>
         normalizeAuditPhone(a.mobile_number) === normMobile &&
-        String(a.call_date || '').trim() === normCallDate
+        String(a.audit_date || '').trim().slice(0, 10) === normAuditDate
       );
       if (existingDup) {
-        setMsg(`Duplicate Blocked: Audit #${existingDup.id} already exists for mobile ${normMobile} on ${normCallDate} (audited by ${existingDup.auditor_name || 'QA'}). Edit it from History instead.`);
+        setMsg(`Duplicate Blocked: Audit #${existingDup.id} already exists for mobile ${normMobile} on ${normAuditDate} (audited by ${existingDup.auditor_name || 'QA'}). Edit it from History instead.`);
         return;
       }
     }
