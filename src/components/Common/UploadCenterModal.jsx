@@ -646,7 +646,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           );
           const scaleFactor = finalScore / 100;
 
-          const rawTeam = String(row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata').trim();
+          const rawTeam = String(matchedRM?.team_name || row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || 'Joy Kolkata').trim();
           const teamName = normalizeTeamName(rawTeam);
           const canonicalParams = {
             introduction: hasSubSections ? safeNum(row['Introduction']) : Math.round(5 * scaleFactor * 10) / 10,
