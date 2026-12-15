@@ -682,6 +682,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
       setStatusMsg({ type: 'error', text: '0 QA evaluations parsed. Please check the file or switch to the Dialer Call Recordings Log tab.' });
       return;
     }
+    if (qaMode === 'replace') {
+      const ok = window.confirm('WARNING: "Replace All" will permanently overwrite ALL existing QA audits in the database. Are you sure you want to continue? (Use Append to keep existing audits.)');
+      if (!ok) return;
+    }
     try {
       setIsProcessing(true);
       const finalQaRows = qaRows.map(({ has_explicit_auditor, ...rest }) => ({
@@ -1420,8 +1424,10 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                   {/* Mode Toggle */}
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-400 font-semibold">Ingestion Mode:</span>
-                    <button type="button" onClick={() => setQaMode('append')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'append' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Append</button>
-                    <button type="button" onClick={() => setQaMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace All</button>
+                    <button type="button" onClick={() => setQaMode('append')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'append' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Append (Safe)</button>
+                    {currentUser?.role === 'admin' && (
+                      <button type="button" onClick={() => setQaMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace All (Admin Only)</button>
+                    )}
                   </div>
 
                   {/* Actions */}

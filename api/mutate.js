@@ -455,7 +455,10 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 403, 'Permission denied for QA bulk ingestion.');
       }
       const newAudits = parseRowsInput(body);
-      const mode = body.mode === 'replace' ? 'replace' : 'append';
+      if (body.mode === 'replace' && !isAdmin) {
+        return sendSanitizedError(res, 403, 'Only Super Admin can replace all QA audits. Please use Append mode.');
+      }
+      const mode = (body.mode === 'replace' && isAdmin) ? 'replace' : 'append';
 
       const normPhone = (v) => {
         const d = String(v || '').replace(/\D/g, '');
