@@ -26,7 +26,7 @@ import {
   parseDate 
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
-import { normalizeRecordingUrl } from '../../utils/formatters';
+import { normalizeRecordingUrl, normalizeTeamName } from '../../utils/formatters';
 import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog, isDeveloperUser } from '../../utils/auth';
 import rosterSeed from '../../data/rosterSeed.json';
 
@@ -647,7 +647,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           const scaleFactor = finalScore / 100;
 
           const rawTeam = String(row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || matchedRM?.team_name || 'Joy Kolkata').trim();
-          const teamName = /^unity\s*i$/i.test(rawTeam) ? 'Unity-I' : /^unity\s*ii$/i.test(rawTeam) ? 'Unity-II' : rawTeam;
+          const teamName = normalizeTeamName(rawTeam);
           const canonicalParams = {
             introduction: hasSubSections ? safeNum(row['Introduction']) : Math.round(5 * scaleFactor * 10) / 10,
             project_registration: hasSubSections ? safeNum(row['Project Registration']) : Math.round(15 * scaleFactor * 10) / 10,

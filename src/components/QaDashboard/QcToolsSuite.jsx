@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { normalizeTeamName } from '../../utils/formatters';
 import {
   BarChart3,
   Filter,
@@ -211,7 +212,7 @@ export default function QcToolsSuite({
 
     const podMap = {};
     audits.forEach((a) => {
-      const pod = (a.team_name || a.franchise || 'Other').trim();
+      const pod = normalizeTeamName(a.team_name || a.franchise || 'Other');
       if (!podMap[pod]) podMap[pod] = { name: pod, calls: 0, nonFatalSum: 0, nonFatalCount: 0, passCount: 0, fatals: 0 };
       podMap[pod].calls += 1;
       if (a.is_fatal) {
@@ -267,7 +268,7 @@ export default function QcToolsSuite({
     };
     const podPointMap = {};
     audits.forEach((a) => {
-      const pod = (a.team_name || a.franchise || 'Other').trim();
+      const pod = normalizeTeamName(a.team_name || a.franchise || 'Other');
       const dur = Math.min(420, Math.max(0, parseDur(a.call_duration || a.duration)));
       const sc = a.is_fatal ? 0 : Math.min(100, Math.max(0, Number(a.overall_score || 0)));
       const clampedSc = Math.min(100, Math.max(70, sc));

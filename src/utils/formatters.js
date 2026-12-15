@@ -50,3 +50,17 @@ export const resolveAudioPlaybackUrl = (rawUrl) => {
   }
   return normalized;
 };
+
+// Canonicalize Pod / Team name variants (e.g. Catalyst-I / CATALYST I -> Catlyst-I)
+export const normalizeTeamName = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return 'Other';
+  if (/^cat(?:a|ly|aly)?st[\s\-_]*(?:ii|2)$/i.test(s)) return 'Catlyst-II';
+  if (/^cat(?:a|ly|aly)?st[\s\-_]*(?:i|1)$/i.test(s)) return 'Catlyst-I';
+  if (/^unity[\s\-_]*(?:ii|2)$/i.test(s)) return 'Unity-II';
+  if (/^unity[\s\-_]*(?:i|1)$/i.test(s)) return 'Unity-I';
+  if (/^soar\s*zone[\s\-_]*(?:ii|2)$/i.test(s)) return 'SoarZone-II';
+  if (/^soar\s*zone[\s\-_]*(?:i|1)$/i.test(s)) return 'SoarZone-I';
+  if (/^zenith(?:\s*pod)?$/i.test(s)) return 'Zenith Pod';
+  return s;
+};
