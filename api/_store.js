@@ -419,7 +419,7 @@ export async function getManifest() {
   return data;
 }
 
-const GOVERNANCE_SYNC_VERSION = '2026-12-15-dhriti-trainer-sync';
+const GOVERNANCE_SYNC_VERSION = '2026-12-15-suvra-captain-dedup';
 const QA_OPS_SYNC_VERSION = '2026-12-10-clean-mail-chains-v3';
 
 function applyQaOpsMailChainSync(qaOpsData) {
@@ -451,8 +451,20 @@ function applyDigitalJoyGovernanceSync(govData) {
     'ranjana.m@centuryply.com': 'ranjana.mohajan@centuryply.com',
     'shiuli.b@centuryply.com': 'shiuli.bhattacharjee@centuryply.com'
   };
+  const promotedCaptainNames = new Set(
+    existingUsers
+      .filter((u) => u.role === 'captain' && u.status !== 'inactive')
+      .map((u) => (u.name || '').toLowerCase().trim())
+      .filter(Boolean)
+  );
   const nextUsers = existingUsers
-    .filter((u) => (u.email || '').toLowerCase() !== 'mousumi.c@centuryply.com')
+    .filter((u) => {
+      const em = (u.email || '').toLowerCase();
+      if (em === 'mousumi.c@centuryply.com') return false;
+      // Remove legacy RM duplicate when the same person has been promoted to Pod Captain
+      if (u.role === 'rm' && promotedCaptainNames.has((u.name || '').toLowerCase().trim())) return false;
+      return true;
+    })
     .map((u) => {
       const em = (u.email || '').toLowerCase();
       if (em === 'silpa.palchina@centuryply.com') {
@@ -470,6 +482,7 @@ function applyDigitalJoyGovernanceSync(govData) {
 
   const existingEmails = new Set(nextUsers.map((u) => (u.email || '').toLowerCase()));
   for (const su of seedUsers) {
+    if (su.role === 'rm' && promotedCaptainNames.has((su.name || '').toLowerCase().trim())) continue;
     if (!existingEmails.has((su.email || '').toLowerCase())) {
       nextUsers.push(su);
       existingEmails.add((su.email || '').toLowerCase());

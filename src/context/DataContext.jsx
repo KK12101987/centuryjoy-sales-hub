@@ -459,9 +459,8 @@ export function DataProvider({ children }) {
     if (!res.ok || data.success === false) {
       throw new Error(data.error || data.message || 'Cloud persistence operation failed.');
     }
-    if (data.versions) {
-      cloudVersionsRef.current = { ...cloudVersionsRef.current, ...data.versions };
-    }
+    // Do not advance cloudVersionsRef here: partial mutations must not stamp a newer server version
+    // onto an incomplete local cache, otherwise /api/state would skip syncing missed background updates.
     return data;
   };
 

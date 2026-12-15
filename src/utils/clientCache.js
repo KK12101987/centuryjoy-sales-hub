@@ -4,7 +4,7 @@
  * paired with Private Vercel Blob authoritative persistence.
  */
 
-const DB_NAME = 'CenturyJoyCloudCache';
+const DB_NAME = 'CenturyJoyCloudCache_v2';
 const DB_VERSION = 1;
 const STORE_NAME = 'state';
 
