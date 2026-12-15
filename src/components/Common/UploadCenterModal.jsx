@@ -27,7 +27,7 @@ import {
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
 import { normalizeRecordingUrl } from '../../utils/formatters';
-import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog } from '../../utils/auth';
+import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog, isDeveloperUser } from '../../utils/auth';
 import rosterSeed from '../../data/rosterSeed.json';
 
 export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }) {
@@ -87,7 +87,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const [l2RawHeaders, setL2RawHeaders] = useState([]);
   const [l2RawRows, setL2RawRows] = useState([]);
   const [l2ColumnMapping, setL2ColumnMapping] = useState({});
-  const [l2IngestMode, setL2IngestMode] = useState('replace');
+  const isPrimarySuperAdmin = isDeveloperUser(currentUser);
+  const [l2IngestMode, setL2IngestMode] = useState('append');
   const [l2ShowPreview, setL2ShowPreview] = useState(false);
 
   // Tab 2: Telephony Ingestion State
@@ -1081,23 +1082,25 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                   {/* Mode Selector */}
                   <div className="flex items-center gap-4 p-3 bg-slate-900/60 rounded-xl border border-slate-800 text-xs">
                     <span className="font-semibold text-slate-300">Ingestion Mode:</span>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="l2IngestMode"
-                        value="replace"
-                        checked={l2IngestMode === 'replace'}
-                        onChange={() => setL2IngestMode('replace')}
-                        className="accent-brand-500"
-                      />
-                      <span>Replace Current Dataset</span>
-                    </label>
+                    {isPrimarySuperAdmin && (
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="l2IngestMode"
+                          value="replace"
+                          checked={l2IngestMode === 'replace'}
+                          onChange={() => setL2IngestMode('replace')}
+                          className="accent-brand-500"
+                        />
+                        <span>Replace Current Dataset (Super Admin)</span>
+                      </label>
+                    )}
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="radio"
                         name="l2IngestMode"
                         value="append"
-                        checked={l2IngestMode === 'append'}
+                        checked={l2IngestMode === 'append' || !isPrimarySuperAdmin}
                         onChange={() => setL2IngestMode('append')}
                         className="accent-brand-500"
                       />
@@ -1367,17 +1370,19 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                       >
                         Append Mode
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setTelMode('replace')}
-                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                          telMode === 'replace'
-                            ? 'bg-rose-600 text-white shadow-sm'
-                            : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        Replace Dates
-                      </button>
+                      {isPrimarySuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setTelMode('replace')}
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                            telMode === 'replace'
+                              ? 'bg-rose-600 text-white shadow-sm'
+                              : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          Replace Dates (Super Admin)
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1474,8 +1479,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-400 font-semibold">Ingestion Mode:</span>
                     <button type="button" onClick={() => setQaMode('append')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'append' ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Append (Safe)</button>
-                    {currentUser?.role === 'admin' && (
-                      <button type="button" onClick={() => setQaMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace All (Admin Only)</button>
+                    {isPrimarySuperAdmin && (
+                      <button type="button" onClick={() => setQaMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${qaMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace All (Super Admin)</button>
                     )}
                   </div>
 
@@ -1572,7 +1577,9 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-400 font-semibold">Ingestion Mode:</span>
                     <button type="button" onClick={() => setDialerMode('append')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${dialerMode === 'append' ? 'bg-purple-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Append</button>
-                    <button type="button" onClick={() => setDialerMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${dialerMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace Queue</button>
+                    {isPrimarySuperAdmin && (
+                      <button type="button" onClick={() => setDialerMode('replace')} className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${dialerMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}>Replace Queue (Super Admin)</button>
+                    )}
                   </div>
 
                   {/* Actions */}

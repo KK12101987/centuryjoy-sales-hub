@@ -196,7 +196,11 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 413, 'Upload exceeds maximum 50,000 rows per batch.');
       }
 
-      const mode = body.mode === 'append' ? 'append' : 'replace';
+      const isPrimarySuperAdmin = actorEmail === 'kushal.centuryply@gmail.com';
+      if (body.mode === 'replace' && !isPrimarySuperAdmin) {
+        return sendSanitizedError(res, 403, 'Only Primary Super Admin can use Replace mode. Please use Append mode.');
+      }
+      const mode = (body.mode === 'replace' && isPrimarySuperAdmin) ? 'replace' : 'append';
       let resultTickets = [];
 
       const { manifest } = await updateDomain('tickets', (existingTickets) => {
@@ -263,7 +267,11 @@ export default async function handler(req, res) {
       if (newRows.length > 50000) {
         return sendSanitizedError(res, 413, 'Telephony batch exceeds 50,000 rows limit.');
       }
-      const mode = body.mode === 'replace' ? 'replace' : 'append';
+      const isPrimarySuperAdmin = actorEmail === 'kushal.centuryply@gmail.com';
+      if (body.mode === 'replace' && !isPrimarySuperAdmin) {
+        return sendSanitizedError(res, 403, 'Only Primary Super Admin can use Replace mode. Please use Append mode.');
+      }
+      const mode = (body.mode === 'replace' && isPrimarySuperAdmin) ? 'replace' : 'append';
 
       const { data: updatedTel, manifest } = await updateDomain('telephony', (prev) => {
         const list = Array.isArray(prev) ? prev : [];
@@ -455,10 +463,11 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 403, 'Permission denied for QA bulk ingestion.');
       }
       const newAudits = parseRowsInput(body);
-      if (body.mode === 'replace' && !isAdmin) {
-        return sendSanitizedError(res, 403, 'Only Super Admin can replace all QA audits. Please use Append mode.');
+      const isPrimarySuperAdmin = actorEmail === 'kushal.centuryply@gmail.com';
+      if (body.mode === 'replace' && !isPrimarySuperAdmin) {
+        return sendSanitizedError(res, 403, 'Only Primary Super Admin can replace all QA audits. Please use Append mode.');
       }
-      const mode = (body.mode === 'replace' && isAdmin) ? 'replace' : 'append';
+      const mode = (body.mode === 'replace' && isPrimarySuperAdmin) ? 'replace' : 'append';
 
       const normPhone = (v) => {
         const d = String(v || '').replace(/\D/g, '');
@@ -603,7 +612,11 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 403, 'Permission denied for Dialer CDR ingestion.');
       }
       const newCalls = parseRowsInput(body);
-      const mode = body.mode === 'replace' ? 'replace' : 'append';
+      const isPrimarySuperAdmin = actorEmail === 'kushal.centuryply@gmail.com';
+      if (body.mode === 'replace' && !isPrimarySuperAdmin) {
+        return sendSanitizedError(res, 403, 'Only Primary Super Admin can use Replace mode. Please use Append mode.');
+      }
+      const mode = (body.mode === 'replace' && isPrimarySuperAdmin) ? 'replace' : 'append';
 
       let logEntry = null;
       const { manifest } = await updateDomain('qaOps', (cur) => {
