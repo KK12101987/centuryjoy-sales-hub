@@ -9,7 +9,9 @@
     "manager_name": "Arijit Nath",
     "email": "arshi.jamal@centuryply.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "8741",
+    "dialer_number": "8069155709"
   },
   {
     "id": 238,
@@ -21,7 +23,9 @@
     "manager_name": "Arijit Nath",
     "email": "debapriya.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202500713",
+    "dialer_number": "8069155703"
   },
   {
     "id": 245,
@@ -33,7 +37,9 @@
     "manager_name": "Arijit Nath",
     "email": "ishanidey.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP69",
+    "dialer_number": "8069155693"
   },
   {
     "id": 242,
@@ -45,7 +51,9 @@
     "manager_name": "Arijit Nath",
     "email": "sadik.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP25",
+    "dialer_number": "8069155710"
   },
   {
     "id": 239,
@@ -57,7 +65,9 @@
     "manager_name": "Arijit Nath",
     "email": "priithabhattacharyacentury@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202303799",
+    "dialer_number": "8069155691"
   },
   {
     "id": 244,
@@ -69,7 +79,9 @@
     "manager_name": "Arijit Nath",
     "email": "ronika.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP44",
+    "dialer_number": "8069155689"
   },
   {
     "id": 243,
@@ -81,7 +93,9 @@
     "manager_name": "Arijit Nath",
     "email": "shalinibose.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP80",
+    "dialer_number": "8069155700"
   },
   {
     "id": 247,
@@ -93,7 +107,9 @@
     "manager_name": "Arijit Nath",
     "email": "sholanki.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP30",
+    "dialer_number": "8069155706"
   },
   {
     "id": 246,
@@ -103,93 +119,109 @@
     "mobile_number": "6290726335",
     "dialer_id": "S_Hazra",
     "manager_name": "Arijit Nath",
-    "email": "sujitaahazra.centurypl@gmail.com",
+    "email": "sujitaahazra.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP97",
+    "dialer_number": "8069155947"
   },
   {
     "id": 240,
     "rm_name": "Suvra Sen",
-    "team_name": "Unity-II",
-    "captain_name": "Arshi Afreen Jamal",
+    "team_name": "Unity-I",
+    "captain_name": "Suvra Sen",
     "mobile_number": "9007814070",
     "dialer_id": "Suvra_Sen",
     "manager_name": "Arijit Nath",
     "email": "suvra.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "10100",
+    "dialer_number": "8069155707"
   },
   {
     "id": 250,
     "rm_name": "Aparna Biswas",
     "team_name": "Unity-I",
-    "captain_name": "Unity - 1",
+    "captain_name": "Suvra Sen",
     "mobile_number": "7439112805",
     "dialer_id": "apabiswas",
     "manager_name": "Arijit Nath",
     "email": "aparna.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202406948",
+    "dialer_number": "8069155692"
   },
   {
     "id": 252,
     "rm_name": "Naga Sindhuja",
     "team_name": "Unity-I",
-    "captain_name": "Unity - 1",
+    "captain_name": "Suvra Sen",
     "mobile_number": "6289313504",
     "dialer_id": "Naga_CH",
     "manager_name": "Arijit Nath",
     "email": "nagasindhuja.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "",
+    "dialer_number": "8069155704"
   },
   {
     "id": 253,
     "rm_name": "Rajrupa Dey",
     "team_name": "Unity-I",
-    "captain_name": "Unity - 1",
+    "captain_name": "Suvra Sen",
     "mobile_number": "9073272818",
     "dialer_id": "R_Dey",
     "manager_name": "Arijit Nath",
     "email": "rajrupadey.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP104",
+    "dialer_number": "8069155699"
   },
   {
     "id": 249,
     "rm_name": "Sk Shamsher Ali",
     "team_name": "Unity-I",
-    "captain_name": "Unity - 1",
+    "captain_name": "Suvra Sen",
     "mobile_number": "8777245021",
     "dialer_id": "Sk_Shamsher_Ali",
     "manager_name": "Arijit Nath",
     "email": "ali.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202502542",
+    "dialer_number": "8069155694"
   },
   {
     "id": 248,
     "rm_name": "Srabani Chakraborti",
     "team_name": "Unity-I",
-    "captain_name": "Unity - 1",
+    "captain_name": "Suvra Sen",
     "mobile_number": "8017407182",
     "dialer_id": "SRABONICH",
     "manager_name": "Arijit Nath",
     "email": "srabanic.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "HIHR202309216",
+    "dialer_number": "8069155711"
   },
   {
     "id": 251,
     "rm_name": "Swastika Kolla",
     "team_name": "Unity-I",
-    "captain_name": "Unity - 1",
+    "captain_name": "Suvra Sen",
     "mobile_number": "9883162270",
     "dialer_id": "Swastika_Kolla",
     "manager_name": "Arijit Nath",
     "email": "swastika.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP38",
+    "dialer_number": "8069155695"
   },
   {
     "id": 278,
@@ -201,7 +233,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "alisha.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CNEP99",
+    "dialer_number": "6744334658"
   },
   {
     "id": 279,
@@ -213,7 +247,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "borkotokybandita10@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP90",
+    "dialer_number": "6744334656"
   },
   {
     "id": 276,
@@ -225,7 +261,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "hemant.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP008",
+    "dialer_number": "6744334653"
   },
   {
     "id": 274,
@@ -237,7 +275,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "koyel.centuryply.2026@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP64",
+    "dialer_number": "6744334652"
   },
   {
     "id": 273,
@@ -249,7 +289,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "ranjana.mohajan@centuryply.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "9609",
+    "dialer_number": "6744334650"
   },
   {
     "id": 275,
@@ -261,7 +303,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "sudeshna.century@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202405554",
+    "dialer_number": "6744334651"
   },
   {
     "id": 280,
@@ -271,9 +315,11 @@
     "mobile_number": "6290613177",
     "dialer_id": "taniya",
     "manager_name": "Niladri Bhadra",
-    "email": "bhattachrjee12@gmail.com",
+    "email": "taniya.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP87",
+    "dialer_number": "6744334655"
   },
   {
     "id": 277,
@@ -285,7 +331,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "vinayak.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202405287",
+    "dialer_number": "6744334654"
   },
   {
     "id": 283,
@@ -297,7 +345,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "ananya91.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP63",
+    "dialer_number": "6744334642"
   },
   {
     "id": 288,
@@ -309,7 +359,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "arunrajsingh312@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP013",
+    "dialer_number": "6744334645"
   },
   {
     "id": 291,
@@ -321,7 +373,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "mazumderjutirmoycenturyply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP011",
+    "dialer_number": "6744334647"
   },
   {
     "id": 290,
@@ -333,7 +387,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "krupa.joshicenturyply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP74",
+    "dialer_number": "6744334646"
   },
   {
     "id": 282,
@@ -345,7 +401,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "laxmi.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202508178",
+    "dialer_number": "6744334648"
   },
   {
     "id": 287,
@@ -357,7 +415,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "pritam.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP18",
+    "dialer_number": "6744334640"
   },
   {
     "id": 285,
@@ -369,7 +429,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "ria.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202405283",
+    "dialer_number": "6744334641"
   },
   {
     "id": 292,
@@ -381,7 +443,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "satashri.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP88",
+    "dialer_number": "6744334649"
   },
   {
     "id": 289,
@@ -393,7 +457,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "shiuli.bhattacharjee@centuryply.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "7349",
+    "dialer_number": "6744334639"
   },
   {
     "id": 284,
@@ -405,7 +471,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "sneha01centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP52",
+    "dialer_number": "6744334643"
   },
   {
     "id": 286,
@@ -417,7 +485,9 @@
     "manager_name": "Niladri Bhadra",
     "email": "sraboni23.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202300680",
+    "dialer_number": "6744334644"
   },
   {
     "id": 257,
@@ -429,7 +499,9 @@
     "manager_name": "Surajit Laha",
     "email": "akashshaw.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP15",
+    "dialer_number": "8069155663"
   },
   {
     "id": 261,
@@ -441,7 +513,9 @@
     "manager_name": "Surajit Laha",
     "email": "anjalicenturyply1@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202407027",
+    "dialer_number": "8064058087"
   },
   {
     "id": 254,
@@ -453,7 +527,9 @@
     "manager_name": "Surajit Laha",
     "email": "anubha.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202300667",
+    "dialer_number": "8069155690"
   },
   {
     "id": 256,
@@ -465,7 +541,9 @@
     "manager_name": "Surajit Laha",
     "email": "ishika.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP17",
+    "dialer_number": "8069155674"
   },
   {
     "id": 255,
@@ -477,7 +555,9 @@
     "manager_name": "Surajit Laha",
     "email": "jyotirmayee.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202404969",
+    "dialer_number": "8069155688"
   },
   {
     "id": 258,
@@ -489,7 +569,9 @@
     "manager_name": "Surajit Laha",
     "email": "kaushani.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP19",
+    "dialer_number": "8064058100"
   },
   {
     "id": 259,
@@ -501,7 +583,9 @@
     "manager_name": "Surajit Laha",
     "email": "nasima.banu@centuryply.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "8419",
+    "dialer_number": "8064058086"
   },
   {
     "id": 262,
@@ -513,7 +597,9 @@
     "manager_name": "Surajit Laha",
     "email": "rajeswari.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP100",
+    "dialer_number": "8069155665"
   },
   {
     "id": 263,
@@ -525,7 +611,9 @@
     "manager_name": "Surajit Laha",
     "email": "cre1.century@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202200333",
+    "dialer_number": "8069155662"
   },
   {
     "id": 267,
@@ -537,7 +625,9 @@
     "manager_name": "Surajit Laha",
     "email": "jerry.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP39",
+    "dialer_number": "8069155664"
   },
   {
     "id": 264,
@@ -549,7 +639,9 @@
     "manager_name": "Surajit Laha",
     "email": "mohammedessam.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP102",
+    "dialer_number": "8069155705"
   },
   {
     "id": 268,
@@ -559,9 +651,11 @@
     "mobile_number": "8100722685",
     "dialer_id": "PALLABI_CHURA",
     "manager_name": "Surajit Laha",
-    "email": "pallabi.chura@centuryply.com",
+    "email": "pallabi chura <pallabi.chura@centuryply.com>",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "6432",
+    "dialer_number": "8069155661"
   },
   {
     "id": 269,
@@ -573,7 +667,9 @@
     "manager_name": "Surajit Laha",
     "email": "rishitahazra.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP84",
+    "dialer_number": "8069155702"
   },
   {
     "id": 266,
@@ -585,7 +681,9 @@
     "manager_name": "Surajit Laha",
     "email": "saheli.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP012",
+    "dialer_number": "8064058101"
   },
   {
     "id": 271,
@@ -597,7 +695,9 @@
     "manager_name": "Surajit Laha",
     "email": "sanhita.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "H1HR202405685",
+    "dialer_number": "8064058098"
   },
   {
     "id": 270,
@@ -609,7 +709,9 @@
     "manager_name": "Surajit Laha",
     "email": "sanjukta.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP92",
+    "dialer_number": "8064058099"
   },
   {
     "id": 265,
@@ -621,7 +723,9 @@
     "manager_name": "Surajit Laha",
     "email": "solanki.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP57",
+    "dialer_number": "8069155701"
   },
   {
     "id": 272,
@@ -633,7 +737,9 @@
     "manager_name": "Surajit Laha",
     "email": "uma.centuryply@gmail.com",
     "emp_status": "ACTIVE",
-    "status": "active"
+    "status": "active",
+    "employee_id": "CENP23",
+    "dialer_number": "8069155672"
   },
   {
     "id": 294,

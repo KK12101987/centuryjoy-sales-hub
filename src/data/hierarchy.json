@@ -10,16 +10,10 @@
         "Ronika Banerjee",
         "Shalini Bose",
         "Sholanki Dhar",
-        "Sujita Hazra",
-        "Suvra Sen"
+        "Sujita Hazra"
       ],
-      "Arijit Nath": [
-        "Aishwarya Tripathy",
-        "Jaysingh Yadav",
-        "Shaikh Nagur Shariff",
-        "Subhash Yadav"
-      ],
-      "Unity - 1": [
+      "Suvra Sen": [
+        "Suvra Sen",
         "Aparna Biswas",
         "Naga Sindhuja",
         "Rajrupa Dey",
@@ -51,19 +45,6 @@
         "Shiuli Bhattacharjee",
         "Sneha Biswas Mukherjee",
         "Sraboni Roy"
-      ],
-      "Niladri Bhadra": [
-        "Amit Prakash Meshram",
-        "Antara Goswami",
-        "Mr Shubham Jalodiya",
-        "Pathan Farhan Gulfam Khan",
-        "Peous Patra",
-        "Prateek Halder",
-        "Preetam Saha",
-        "RAJNI PRASAD",
-        "Shubham Singh",
-        "SK Shadab",
-        "Tushar Anand Dedge"
       ]
     },
     "Surajit Laha": {
@@ -88,34 +69,10 @@
         "Sanjukta Biswas",
         "Solanki Tapadar",
         "Uma Beriwal"
-      ],
-      "Surajit Laha": [
-        "Dinesh Kumar",
-        "Mathavan Sekar",
-        "Md. Shahid Akbar",
-        "Nitish Khatua",
-        "Ram Kumar",
-        "Shibin Francis",
-        "Syed Mueen"
-      ]
-    },
-    "Amit Singal": {
-      "Amit Singal": [
-        "Bhim Singh",
-        "Charanjeet Singh",
-        "Deepak Rai",
-        "Gagandeep Kaur",
-        "Poonam Painuly",
-        "Prince Pandey"
       ]
     }
   },
   "lookup": {
-    "anusrita sircar": {
-      "manager": "Arijit Nath",
-      "captain": "Arshi Afreen Jamal",
-      "member": "Anusrita Sircar"
-    },
     "arshi afreen jamal": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
@@ -126,6 +83,12 @@
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
       "member": "Debapriya Basu",
+      "team": "Unity-II"
+    },
+    "ishani dey": {
+      "manager": "Arijit Nath",
+      "captain": "Arshi Afreen Jamal",
+      "member": "Ishani Dey",
       "team": "Unity-II"
     },
     "md sadik": {
@@ -140,10 +103,22 @@
       "member": "Pritha Bhattacharya",
       "team": "Unity-II"
     },
+    "ronika banerjee": {
+      "manager": "Arijit Nath",
+      "captain": "Arshi Afreen Jamal",
+      "member": "Ronika Banerjee",
+      "team": "Unity-II"
+    },
     "shalini bose": {
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
       "member": "Shalini Bose",
+      "team": "Unity-II"
+    },
+    "sholanki dhar": {
+      "manager": "Arijit Nath",
+      "captain": "Arshi Afreen Jamal",
+      "member": "Sholanki Dhar",
       "team": "Unity-II"
     },
     "sujita hazra": {
@@ -154,54 +129,45 @@
     },
     "suvra sen": {
       "manager": "Arijit Nath",
-      "captain": "Arshi Afreen Jamal",
+      "captain": "Suvra Sen",
       "member": "Suvra Sen",
-      "team": "Unity-II"
+      "team": "Unity-I"
     },
     "aparna biswas": {
       "manager": "Arijit Nath",
-      "captain": "Unity - 1",
+      "captain": "Suvra Sen",
       "member": "Aparna Biswas",
       "team": "Unity-I"
     },
-    "chandrima bhattacharya": {
-      "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Chandrima Bhattacharya"
-    },
     "naga sindhuja": {
       "manager": "Arijit Nath",
-      "captain": "Unity - 1",
+      "captain": "Suvra Sen",
       "member": "Naga Sindhuja",
       "team": "Unity-I"
     },
     "rajrupa dey": {
       "manager": "Arijit Nath",
-      "captain": "Unity - 1",
+      "captain": "Suvra Sen",
       "member": "Rajrupa Dey",
       "team": "Unity-I"
     },
     "sk shamsher ali": {
       "manager": "Arijit Nath",
-      "captain": "Unity - 1",
+      "captain": "Suvra Sen",
       "member": "Sk Shamsher Ali",
       "team": "Unity-I"
     },
-    "somashree saha": {
-      "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "Somashree Saha"
-    },
     "srabani chakraborti": {
       "manager": "Arijit Nath",
-      "captain": "Unity - 1",
+      "captain": "Suvra Sen",
       "member": "Srabani Chakraborti",
       "team": "Unity-I"
     },
-    "swasitka kolla": {
+    "swastika kolla": {
       "manager": "Arijit Nath",
-      "captain": "Mousumi Chakraborty",
-      "member": "SWASITKA KOLLA"
+      "captain": "Suvra Sen",
+      "member": "Swastika Kolla",
+      "team": "Unity-I"
     },
     "alisha jaiswal": {
       "manager": "Niladri Bhadra",
@@ -371,11 +337,6 @@
       "member": "Abhishek Chatterjee",
       "team": "Catlyst-I"
     },
-    "aiswarya k": {
-      "manager": "Surajit Laha",
-      "captain": "Pallabi Chura",
-      "member": "Aiswarya K"
-    },
     "jerry jose": {
       "manager": "Surajit Laha",
       "captain": "Pallabi Chura",
@@ -429,170 +390,6 @@
       "captain": "Pallabi Chura",
       "member": "Uma Beriwal",
       "team": "Catlyst-I"
-    },
-    "bhim singh": {
-      "manager": "Amit Singal",
-      "captain": "Amit Singal",
-      "member": "Bhim Singh"
-    },
-    "charanjeet singh": {
-      "manager": "Amit Singal",
-      "captain": "Amit Singal",
-      "member": "Charanjeet Singh"
-    },
-    "deepak rai": {
-      "manager": "Amit Singal",
-      "captain": "Amit Singal",
-      "member": "Deepak Rai"
-    },
-    "gagandeep kaur": {
-      "manager": "Amit Singal",
-      "captain": "Amit Singal",
-      "member": "Gagandeep Kaur"
-    },
-    "poonam painuly": {
-      "manager": "Amit Singal",
-      "captain": "Amit Singal",
-      "member": "Poonam Painuly"
-    },
-    "prince pandey": {
-      "manager": "Amit Singal",
-      "captain": "Amit Singal",
-      "member": "Prince Pandey"
-    },
-    "aishwarya tripathy": {
-      "manager": "Arijit Nath",
-      "captain": "Arijit Nath",
-      "member": "Aishwarya Tripathy"
-    },
-    "jaysingh yadav": {
-      "manager": "Arijit Nath",
-      "captain": "Arijit Nath",
-      "member": "Jaysingh Yadav"
-    },
-    "shaikh nagur shariff": {
-      "manager": "Arijit Nath",
-      "captain": "Arijit Nath",
-      "member": "Shaikh Nagur Shariff"
-    },
-    "subhash yadav": {
-      "manager": "Arijit Nath",
-      "captain": "Arijit Nath",
-      "member": "Subhash Yadav"
-    },
-    "amit prakash meshram": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Amit Prakash Meshram"
-    },
-    "antara goswami": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Antara Goswami"
-    },
-    "shubham jalodiya": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Mr Shubham Jalodiya"
-    },
-    "pathan farhan gulfam khan": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Pathan Farhan Gulfam Khan"
-    },
-    "peous patra": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Peous Patra"
-    },
-    "prateek halder": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Prateek Halder"
-    },
-    "preetam saha": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Preetam Saha"
-    },
-    "rajni prasad": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "RAJNI PRASAD"
-    },
-    "shubham singh": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Shubham Singh"
-    },
-    "sk shadab": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "SK Shadab"
-    },
-    "tushar anand dedge": {
-      "manager": "Niladri Bhadra",
-      "captain": "Niladri Bhadra",
-      "member": "Tushar Anand Dedge"
-    },
-    "dinesh kumar": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Dinesh Kumar"
-    },
-    "mathavan sekar": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Mathavan Sekar"
-    },
-    "md. shahid akbar": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Md. Shahid Akbar"
-    },
-    "nitish khatua": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Nitish Khatua"
-    },
-    "ram kumar": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Ram Kumar"
-    },
-    "shibin francis": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Shibin Francis"
-    },
-    "syed mueen": {
-      "manager": "Surajit Laha",
-      "captain": "Surajit Laha",
-      "member": "Syed Mueen"
-    },
-    "ronika banerjee": {
-      "manager": "Arijit Nath",
-      "captain": "Arshi Afreen Jamal",
-      "member": "Ronika Banerjee",
-      "team": "Unity-II"
-    },
-    "sholanki dhar": {
-      "manager": "Arijit Nath",
-      "captain": "Arshi Afreen Jamal",
-      "member": "Sholanki Dhar",
-      "team": "Unity-II"
-    },
-    "ishani dey": {
-      "manager": "Arijit Nath",
-      "captain": "Arshi Afreen Jamal",
-      "member": "Ishani Dey",
-      "team": "Unity-II"
-    },
-    "swastika kolla": {
-      "manager": "Arijit Nath",
-      "captain": "Unity - 1",
-      "member": "Swastika Kolla",
-      "team": "Unity-I"
     }
   },
   "aliases": {

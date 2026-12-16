@@ -203,6 +203,8 @@ export default function TrainingDashboard() {
         String(r.rm_name || '').toLowerCase().includes(q) ||
         String(r.employee_id || '').toLowerCase().includes(q) ||
         String(r.dialer_id || '').toLowerCase().includes(q) ||
+        String(r.dialer_number || '').toLowerCase().includes(q) ||
+        String(r.mobile_number || '').toLowerCase().includes(q) ||
         String(r.team_name || '').toLowerCase().includes(q) ||
         String(r.email || '').toLowerCase().includes(q)
       );
@@ -1107,7 +1109,8 @@ export default function TrainingDashboard() {
                     <tr className="bg-slate-50 dark:bg-slate-900 text-left text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                       <th className="px-3 py-2.5">RM Name</th>
                       <th className="px-3 py-2.5">Employee ID</th>
-                      <th className="px-3 py-2.5">Dialer ID</th>
+                      <th className="px-3 py-2.5">Dialer ID / Soft Phone</th>
+                      <th className="px-3 py-2.5">Mobile No.</th>
                       <th className="px-3 py-2.5">Team</th>
                       <th className="px-3 py-2.5">Joining Date</th>
                       <th className="px-3 py-2.5">Leaving Date</th>
@@ -1120,7 +1123,11 @@ export default function TrainingDashboard() {
                       <tr key={emp.rm_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-white">{emp.rm_name}</td>
                         <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.employee_id || '—'}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_id || 'Pending'}</td>
+                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">
+                          <div>{emp.dialer_id || 'Pending'}</div>
+                          {emp.dialer_number && <div className="text-[10px] text-slate-400">Soft: {emp.dialer_number}</div>}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.mobile_number || '—'}</td>
                         <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{emp.team_name || '—'}</td>
                         <td className="px-3 py-2.5 font-mono">{emp.joining_date || '—'}</td>
                         <td className="px-3 py-2.5 font-mono">{emp.leaving_date || '—'}</td>
