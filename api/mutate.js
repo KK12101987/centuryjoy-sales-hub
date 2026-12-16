@@ -1236,14 +1236,16 @@ export default async function handler(req, res) {
       const email = String(rm.email || '').trim().toLowerCase();
       const mobile = String(rm.mobile_number || '').trim();
       const employeeId = String(rm.employee_id || '').trim();
-      const dialerId = String(rm.dialer_id || '').trim(); // Optional! Can be updated later
-      const teamName = String(rm.team_name || 'Unity-I').trim();
+      const dialerId = String(rm.dialer_id || '').trim(); // Optional
+      const dialerNumber = String(rm.dialer_number || '').replace(/\D/g, '').slice(-10); // Optional Soft Phone
+      const wabaStatus = ['Connected', 'Not Connected', 'Pending'].includes(rm.waba_status) ? rm.waba_status : 'Pending'; // Optional
+      const teamName = String(rm.team_name || '').trim();
       const captainName = String(rm.captain_name || '').trim();
-      const managerName = String(rm.manager_name || 'Arijit Nath').trim();
-      const joiningDate = String(rm.joining_date || new Date().toISOString().slice(0, 10)).trim();
+      const managerName = String(rm.manager_name || '').trim();
+      const joiningDate = String(rm.joining_date || '').trim();
 
-      if (!rmName || !EMAIL_REGEX.test(email)) {
-        return sendSanitizedError(res, 400, 'RM Full Name and valid Email ID are required.');
+      if (!rmName || !employeeId || !EMAIL_REGEX.test(email) || !mobile || !teamName || !captainName || !managerName || !joiningDate) {
+        return sendSanitizedError(res, 400, 'RM Full Name, Employee ID, Joining Date, valid Email, Mobile, Team, Captain, and Senior Manager are required. (Dialer ID, Soft Phone, and WABA are optional)');
       }
 
       const rawTempPwd = generateTemporaryPassword();
@@ -1262,6 +1264,8 @@ export default async function handler(req, res) {
           captain_name: captainName || teamName,
           mobile_number: mobile,
           dialer_id: dialerId,
+          dialer_number: dialerNumber,
+          waba_status: wabaStatus,
           manager_name: managerName,
           email,
           joining_date: joiningDate,
@@ -1290,6 +1294,8 @@ export default async function handler(req, res) {
             rmName,
             employeeId,
             dialerId: dialerId || null,
+            dialerNumber: dialerNumber || '',
+            wabaStatus,
             mobile,
             managerKey: managerName,
             captainKey: capKey,
@@ -1328,6 +1334,10 @@ export default async function handler(req, res) {
 
       const employeeId = body.employee_id !== undefined ? String(body.employee_id || '').trim() : undefined;
       const dialerId = body.dialer_id !== undefined ? String(body.dialer_id || '').trim() : undefined;
+      const dialerNumber = body.dialer_number !== undefined ? String(body.dialer_number || '').replace(/\D/g, '').slice(-10) : undefined;
+      const mobileNumber = body.mobile_number !== undefined ? String(body.mobile_number || '').replace(/\D/g, '').slice(-10) : undefined;
+      const email = body.email !== undefined ? String(body.email || '').trim().toLowerCase() : undefined;
+      const wabaStatus = body.waba_status !== undefined && ['Connected', 'Not Connected', 'Pending'].includes(body.waba_status) ? body.waba_status : undefined;
       const joiningDate = body.joining_date !== undefined ? String(body.joining_date || '').trim() : undefined;
       const leavingDate = body.leaving_date !== undefined ? String(body.leaving_date || '').trim() : undefined;
 
@@ -1339,6 +1349,10 @@ export default async function handler(req, res) {
         const nextRec = { ...dir[idx] };
         if (employeeId !== undefined) nextRec.employee_id = employeeId;
         if (dialerId !== undefined) nextRec.dialer_id = dialerId;
+        if (dialerNumber !== undefined) nextRec.dialer_number = dialerNumber;
+        if (mobileNumber !== undefined) nextRec.mobile_number = mobileNumber;
+        if (email !== undefined && EMAIL_REGEX.test(email)) nextRec.email = email;
+        if (wabaStatus !== undefined) nextRec.waba_status = wabaStatus;
         if (joiningDate !== undefined) nextRec.joining_date = joiningDate;
         if (leavingDate !== undefined) {
           nextRec.leaving_date = leavingDate;
@@ -1358,6 +1372,9 @@ export default async function handler(req, res) {
           const nextU = { ...u };
           if (employeeId !== undefined) nextU.employeeId = employeeId;
           if (dialerId !== undefined) nextU.dialerId = dialerId || null;
+          if (dialerNumber !== undefined) nextU.dialerNumber = dialerNumber;
+          if (mobileNumber !== undefined) nextU.mobile = mobileNumber;
+          if (wabaStatus !== undefined) nextU.wabaStatus = wabaStatus;
           if (leavingDate !== undefined) nextU.status = leavingDate ? 'inactive' : 'active';
           return nextU;
         });

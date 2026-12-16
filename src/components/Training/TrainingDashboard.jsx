@@ -139,6 +139,8 @@ export default function TrainingDashboard() {
     rmName: '',
     employeeId: '',
     dialerId: '',
+    dialerNumber: '',
+    wabaStatus: 'Pending',
     email: '',
     mobile: '',
     teamName: '',
@@ -151,6 +153,10 @@ export default function TrainingDashboard() {
     rmName: '',
     employeeId: '',
     dialerId: '',
+    dialerNumber: '',
+    mobileNumber: '',
+    email: '',
+    wabaStatus: 'Pending',
     joiningDate: '',
     leavingDate: '',
   });
@@ -564,8 +570,20 @@ export default function TrainingDashboard() {
   };
 
   const handleInductRM = async () => {
-    if (!inductForm.rmName.trim() || !inductForm.email.trim() || !inductForm.mobile.trim() || !inductForm.teamName || !inductForm.managerName) {
-      setFeedback({ type: 'error', text: 'RM Name, Official Email, Mobile, Team, and Senior Manager are required. (Dialer ID is optional)' });
+    if (
+      !inductForm.rmName.trim() ||
+      !inductForm.employeeId.trim() ||
+      !inductForm.joiningDate ||
+      !inductForm.email.trim() ||
+      !inductForm.mobile.trim() ||
+      !inductForm.teamName ||
+      !inductForm.captainName ||
+      !inductForm.managerName
+    ) {
+      setFeedback({
+        type: 'error',
+        text: 'RM Name, Employee ID, Joining Date, Official Email, Mobile, Team, Captain, and Senior Manager are mandatory. (Dialer ID, Soft Phone, and WABA are optional)',
+      });
       return;
     }
     try {
@@ -573,10 +591,12 @@ export default function TrainingDashboard() {
         rm_name: inductForm.rmName.trim(),
         employee_id: inductForm.employeeId.trim(),
         dialer_id: inductForm.dialerId.trim(),
+        dialer_number: inductForm.dialerNumber.trim(),
+        waba_status: inductForm.wabaStatus || 'Pending',
         email: inductForm.email.trim(),
         mobile_number: inductForm.mobile.trim(),
         team_name: inductForm.teamName,
-        captain_name: inductForm.captainName || inductForm.teamName,
+        captain_name: inductForm.captainName,
         manager_name: inductForm.managerName,
         joining_date: inductForm.joiningDate,
       });
@@ -588,6 +608,8 @@ export default function TrainingDashboard() {
         rmName: '',
         employeeId: '',
         dialerId: '',
+        dialerNumber: '',
+        wabaStatus: 'Pending',
         email: '',
         mobile: '',
         teamName: '',
@@ -603,13 +625,27 @@ export default function TrainingDashboard() {
   const selectEmployeeForLifecycle = (rmName) => {
     const emp = (rmDirectory || []).find((r) => r.rm_name === rmName);
     if (!emp) {
-      setLifecycleForm({ rmName: '', employeeId: '', dialerId: '', joiningDate: '', leavingDate: '' });
+      setLifecycleForm({
+        rmName: '',
+        employeeId: '',
+        dialerId: '',
+        dialerNumber: '',
+        mobileNumber: '',
+        email: '',
+        wabaStatus: 'Pending',
+        joiningDate: '',
+        leavingDate: '',
+      });
       return;
     }
     setLifecycleForm({
       rmName: emp.rm_name,
       employeeId: emp.employee_id || '',
       dialerId: emp.dialer_id || '',
+      dialerNumber: emp.dialer_number || '',
+      mobileNumber: emp.mobile_number || '',
+      email: emp.email || '',
+      wabaStatus: emp.waba_status || 'Pending',
       joiningDate: emp.joining_date || '',
       leavingDate: emp.leaving_date || '',
     });
@@ -625,6 +661,10 @@ export default function TrainingDashboard() {
         rm_name: lifecycleForm.rmName,
         employee_id: lifecycleForm.employeeId.trim(),
         dialer_id: lifecycleForm.dialerId.trim(),
+        dialer_number: lifecycleForm.dialerNumber.trim(),
+        mobile_number: lifecycleForm.mobileNumber.trim(),
+        email: lifecycleForm.email.trim(),
+        waba_status: lifecycleForm.wabaStatus || 'Pending',
         joining_date: lifecycleForm.joiningDate,
         leaving_date: lifecycleForm.leavingDate,
       });
@@ -996,7 +1036,7 @@ export default function TrainingDashboard() {
               <UserPlus className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Induct Newly Joined RM</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Creates RM user account, updates hierarchy &amp; directory. Dialer ID is optional and can be added later.
+                Creates RM user account, updates hierarchy &amp; directory. Dialer ID, Soft Phone No., and WABA are optional.
               </p>
             </div>
 
@@ -1006,12 +1046,8 @@ export default function TrainingDashboard() {
                 <input type="text" value={inductForm.rmName} onChange={(e) => setInductForm({ ...inductForm, rmName: e.target.value })} placeholder="e.g., Rahul Sharma" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee ID</label>
-                <input type="text" value={inductForm.employeeId} onChange={(e) => setInductForm({ ...inductForm, employeeId: e.target.value })} placeholder="e.g., EMP-2045" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
-                <input type="text" value={inductForm.dialerId} onChange={(e) => setInductForm({ ...inductForm, dialerId: e.target.value })} placeholder="Can be updated later" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee ID *</label>
+                <input type="text" value={inductForm.employeeId} onChange={(e) => setInductForm({ ...inductForm, employeeId: e.target.value })} placeholder="e.g., CENP120" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date *</label>
@@ -1033,17 +1069,33 @@ export default function TrainingDashboard() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain *</label>
                 <select value={inductForm.captainName} onChange={(e) => setInductForm({ ...inductForm, captainName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
                   <option value="">Select Captain</option>
                   {captainsList.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Senior Manager *</label>
                 <select value={inductForm.managerName} onChange={(e) => setInductForm({ ...inductForm, managerName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
                   <option value="">Select Senior Manager</option>
                   {managersList.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
+                <input type="text" value={inductForm.dialerId} onChange={(e) => setInductForm({ ...inductForm, dialerId: e.target.value })} placeholder="Can be updated later" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Soft Phone No. (Optional)</label>
+                <input type="tel" value={inductForm.dialerNumber} onChange={(e) => setInductForm({ ...inductForm, dialerNumber: e.target.value })} placeholder="e.g., 8069155662" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">WhatsApp (WABA) Connection (Optional)</label>
+                <select value={inductForm.wabaStatus} onChange={(e) => setInductForm({ ...inductForm, wabaStatus: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                  <option value="Pending">Pending</option>
+                  <option value="Connected">Connected</option>
+                  <option value="Not Connected">Not Connected</option>
                 </select>
               </div>
             </div>
@@ -1061,7 +1113,7 @@ export default function TrainingDashboard() {
             <div className="max-w-3xl mx-auto space-y-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
               <div className="flex items-center gap-2">
                 <ArrowRight className="w-5 h-5 text-blue-500" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Update Employee ID, Dialer ID &amp; Joining / Leaving Dates</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Update Employee ID, Dialer ID, Soft Phone, WABA &amp; Dates</h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="sm:col-span-2 lg:col-span-1">
@@ -1078,8 +1130,28 @@ export default function TrainingDashboard() {
                   <input type="text" value={lifecycleForm.employeeId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, employeeId: e.target.value })} placeholder="EMP-XXXX" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
                   <input type="text" value={lifecycleForm.dialerId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerId: e.target.value })} placeholder="Dialer ID" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Soft Phone No. (Optional)</label>
+                  <input type="tel" value={lifecycleForm.dialerNumber} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerNumber: e.target.value })} placeholder="e.g., 8069155662" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile No.</label>
+                  <input type="tel" value={lifecycleForm.mobileNumber} onChange={(e) => setLifecycleForm({ ...lifecycleForm, mobileNumber: e.target.value })} placeholder="10-digit mobile" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email</label>
+                  <input type="email" value={lifecycleForm.email} onChange={(e) => setLifecycleForm({ ...lifecycleForm, email: e.target.value })} placeholder="employee@centuryply.com" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">WhatsApp (WABA) Connection</label>
+                  <select value={lifecycleForm.wabaStatus} onChange={(e) => setLifecycleForm({ ...lifecycleForm, wabaStatus: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                    <option value="Pending">Pending</option>
+                    <option value="Connected">Connected</option>
+                    <option value="Not Connected">Not Connected</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date</label>
@@ -1089,8 +1161,8 @@ export default function TrainingDashboard() {
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Leaving Date (Optional)</label>
                   <input type="date" value={lifecycleForm.leavingDate} onChange={(e) => setLifecycleForm({ ...lifecycleForm, leavingDate: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
                 </div>
-                <div className="flex items-end">
-                  <button onClick={handleUpdateLifecycle} className="w-full py-2 px-4 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 cursor-pointer">
+                <div className="flex items-end sm:col-span-2 lg:col-span-3">
+                  <button onClick={handleUpdateLifecycle} className="w-full sm:w-auto px-6 py-2 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 cursor-pointer">
                     <Save className="w-4 h-4" />
                     <span>Save Lifecycle</span>
                   </button>
@@ -1109,8 +1181,10 @@ export default function TrainingDashboard() {
                     <tr className="bg-slate-50 dark:bg-slate-900 text-left text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                       <th className="px-3 py-2.5">RM Name</th>
                       <th className="px-3 py-2.5">Employee ID</th>
-                      <th className="px-3 py-2.5">Dialer ID / Soft Phone</th>
+                      <th className="px-3 py-2.5">Dialer ID</th>
+                      <th className="px-3 py-2.5">Soft Phone No.</th>
                       <th className="px-3 py-2.5">Mobile No.</th>
+                      <th className="px-3 py-2.5">WABA</th>
                       <th className="px-3 py-2.5">Team</th>
                       <th className="px-3 py-2.5">Joining Date</th>
                       <th className="px-3 py-2.5">Leaving Date</th>
@@ -1119,15 +1193,26 @@ export default function TrainingDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredEmployees.map((emp) => (
+                    {filteredEmployees.map((emp) => {
+                      const waba = emp.waba_status || 'Pending';
+                      return (
                       <tr key={emp.rm_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-white">{emp.rm_name}</td>
                         <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.employee_id || '—'}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">
-                          <div>{emp.dialer_id || 'Pending'}</div>
-                          {emp.dialer_number && <div className="text-[10px] text-slate-400">Soft: {emp.dialer_number}</div>}
-                        </td>
+                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_id || 'Pending'}</td>
+                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_number || '—'}</td>
                         <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.mobile_number || '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            waba === 'Connected'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                              : waba === 'Not Connected'
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                          }`}>
+                            {waba}
+                          </span>
+                        </td>
                         <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{emp.team_name || '—'}</td>
                         <td className="px-3 py-2.5 font-mono">{emp.joining_date || '—'}</td>
                         <td className="px-3 py-2.5 font-mono">{emp.leaving_date || '—'}</td>
@@ -1146,7 +1231,8 @@ export default function TrainingDashboard() {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
