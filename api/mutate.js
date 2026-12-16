@@ -1113,11 +1113,100 @@ export default async function handler(req, res) {
         return { ...cur, trainingBatches: list };
       });
 
+      let syncedGov = null;
+      let latestManifest = manifest;
+      if (records.length > 0) {
+        const govResult = await updateDomain('governance', (cur) => {
+          const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+          const capMeta = new Map();
+          for (const r of dir) {
+            const c = String(r.captain_name || '').trim();
+            const t = String(r.team_name || '').trim();
+            const m = String(r.manager_name || '').trim();
+            if (c && t && r.status !== 'inactive' && !capMeta.has(c.toLowerCase())) {
+              capMeta.set(c.toLowerCase(), { captain: c, team: t, manager: m });
+            }
+          }
+
+          const hierarchy = cur.hierarchy ? JSON.parse(JSON.stringify(cur.hierarchy)) : { tree: {}, lookup: {}, aliases: {} };
+          hierarchy.tree = hierarchy.tree || {};
+          hierarchy.lookup = hierarchy.lookup || {};
+          let changed = false;
+
+          for (const rec of records) {
+            const rmName = String(rec.rmName || '').trim();
+            if (!rmName) continue;
+            const empId = String(rec.employeeId || '').trim();
+            const rawCap = String(rec.captain || '').trim();
+            const meta = rawCap ? capMeta.get(rawCap.toLowerCase()) : null;
+            const captainName = meta?.captain || rawCap;
+            const teamName = meta?.team || String(rec.team || '').trim() || 'CenturyJoy';
+            const managerName = meta?.manager || String(rec.manager || '').trim() || 'Executive';
+            const joiningDate = String(rec.joiningDate || '').trim();
+            const email = String(rec.email || '').trim().toLowerCase();
+            const mobile = String(rec.mobile || '').trim();
+
+            const idx = dir.findIndex((r) =>
+              (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase() ||
+              (empId && r.employee_id && String(r.employee_id).toLowerCase().trim() === empId.toLowerCase())
+            );
+
+            if (idx !== -1) {
+              const curRec = dir[idx];
+              const nextRec = {
+                ...curRec,
+                employee_id: curRec.employee_id || empId,
+                joining_date: curRec.joining_date || joiningDate,
+                email: curRec.email || email,
+                mobile_number: curRec.mobile_number || mobile,
+                team_name: (curRec.team_name && curRec.team_name.toLowerCase() !== 'unity') ? curRec.team_name : teamName,
+                captain_name: curRec.captain_name || captainName,
+                manager_name: curRec.manager_name || managerName
+              };
+              if (JSON.stringify(nextRec) !== JSON.stringify(curRec)) {
+                dir[idx] = nextRec;
+                changed = true;
+              }
+            } else {
+              const maxId = dir.reduce((m, r) => Math.max(m, Number(r.id) || 0), 200);
+              dir.push({
+                id: maxId + 1,
+                rm_name: rmName,
+                employee_id: empId,
+                team_name: teamName,
+                captain_name: captainName || teamName,
+                mobile_number: mobile,
+                dialer_id: '',
+                manager_name: managerName,
+                email,
+                joining_date: joiningDate || startDate,
+                leaving_date: '',
+                emp_status: 'ACTIVE',
+                status: 'active'
+              });
+              const capKey = captainName || teamName;
+              hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
+              hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
+              if (!hierarchy.tree[managerName][capKey].includes(rmName)) {
+                hierarchy.tree[managerName][capKey].push(rmName);
+              }
+              hierarchy.lookup[rmName.toLowerCase()] = { manager: managerName, captain: capKey, member: rmName, team: teamName };
+              changed = true;
+            }
+          }
+
+          return changed ? { ...cur, rmDirectory: dir, hierarchy } : cur;
+        });
+        syncedGov = govResult.data;
+        latestManifest = govResult.manifest;
+      }
+
       return res.status(200).json({
         success: true,
         batch: savedBatch,
         trainingBatches: qaOps.trainingBatches || [],
-        versions: manifest.versions
+        ...(syncedGov ? { rmDirectory: syncedGov.rmDirectory, hierarchy: syncedGov.hierarchy } : {}),
+        versions: latestManifest.versions
       });
     }
 

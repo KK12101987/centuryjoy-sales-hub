@@ -166,9 +166,16 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
 
   const rmByName = new Map();
   const rmByEmpId = new Map();
+  const captainMetaMap = new Map();
   (rmDirectory || []).forEach((r) => {
     if (r.rm_name) rmByName.set(r.rm_name.toLowerCase().trim(), r);
     if (r.employee_id) rmByEmpId.set(String(r.employee_id).toLowerCase().trim(), r);
+    const cap = String(r.captain_name || '').trim();
+    const team = String(r.team_name || '').trim();
+    const mgr = String(r.manager_name || '').trim();
+    if (cap && team && r.status !== 'inactive' && !captainMetaMap.has(cap.toLowerCase())) {
+      captainMetaMap.set(cap.toLowerCase(), { captain: cap, team, manager: mgr });
+    }
   });
 
   const headers = Object.keys(rows[0] || {});
@@ -223,12 +230,23 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
 
       const rmKey = rmName.toLowerCase();
       if (!grp.recordsMap.has(rmKey)) {
+        const rawCap = String(normRow['captain'] || normRow['captain_name'] || normRow['reporting'] || '').trim();
+        const capMeta = rawCap ? captainMetaMap.get(rawCap.toLowerCase()) : null;
+        const rawTeam = String(normRow['team'] || normRow['team_name'] || normRow['franchisee'] || normRow['franchise'] || '').trim();
+        const rawMgr = String(normRow['manager'] || normRow['manager_name'] || '').trim();
+        const rawEmail = String(normRow['email id'] || normRow['email'] || '').trim().toLowerCase();
+        const rawMobile = String(normRow['ph no.'] || normRow['ph no'] || normRow['mobile'] || normRow['mobile_number'] || normRow['phone'] || '').replace(/\D/g, '').slice(-10);
+        const rawDoj = normalizeDateToken(normRow['doj'] || normRow['joining date'] || normRow['joining_date'] || '') || '';
+
         grp.recordsMap.set(rmKey, {
           rmName,
           employeeId: dirMatch?.employee_id || rawEmpId,
-          team: dirMatch?.team_name || String(normRow['team'] || normRow['team_name'] || normRow['franchisee'] || normRow['franchise'] || '').trim(),
-          captain: dirMatch?.captain_name || String(normRow['captain'] || normRow['captain_name'] || normRow['reporting'] || '').trim(),
-          manager: dirMatch?.manager_name || String(normRow['manager'] || normRow['manager_name'] || '').trim(),
+          team: dirMatch?.team_name || capMeta?.team || rawTeam,
+          captain: dirMatch?.captain_name || capMeta?.captain || rawCap,
+          manager: dirMatch?.manager_name || capMeta?.manager || rawMgr,
+          email: dirMatch?.email || rawEmail,
+          mobile: dirMatch?.mobile_number || rawMobile,
+          joiningDate: dirMatch?.joining_date || rawDoj,
           attendanceByDate: {},
         });
       }

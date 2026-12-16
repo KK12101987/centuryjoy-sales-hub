@@ -1438,6 +1438,17 @@ export function DataProvider({ children }) {
         ...(cacheSnapshotRef.current.qaOps || {}),
         trainingBatches: res.trainingBatches,
       };
+    }
+    if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
+    if (res.hierarchy) setHierarchy(res.hierarchy);
+    if (Array.isArray(res.rmDirectory) || res.hierarchy) {
+      cacheSnapshotRef.current.governance = {
+        ...(cacheSnapshotRef.current.governance || {}),
+        ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
+        ...(res.hierarchy ? { hierarchy: res.hierarchy } : {}),
+      };
+    }
+    if (Array.isArray(res.trainingBatches) || Array.isArray(res.rmDirectory) || res.hierarchy) {
       persistCacheSnapshot();
     }
     return res.batch;
