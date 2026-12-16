@@ -44,10 +44,11 @@ const ATT_PILL = {
   P: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
   HD: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40',
   A: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40',
+  WO: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40',
   '': 'bg-slate-100 dark:bg-slate-800/70 text-slate-400 border-slate-300 dark:border-slate-700',
 };
 
-const NEXT_ATT_CODE = { '': 'P', P: 'HD', HD: 'A', A: '' };
+const NEXT_ATT_CODE = { '': 'P', P: 'HD', HD: 'A', A: 'WO', WO: '' };
 
 export default function TrainingDashboard() {
   const {
@@ -433,10 +434,12 @@ export default function TrainingDashboard() {
     if (!file) return;
     try {
       const buffer = await file.arrayBuffer();
-      const parsed = parseHistoricalAttendanceFile(buffer, rmDirectory, 'topic');
+      const baseTitle = file.name.replace(/\.(xlsx|xls|csv)$/i, '').trim();
+      const parsed = parseHistoricalAttendanceFile(buffer, rmDirectory, 'topic', baseTitle);
       setImportPreview({
         buffer,
         fileName: file.name,
+        baseTitle,
         groupBy: 'topic',
         mode: 'new',
         mergeBatchId: normalizedBatches[0]?.id || '',
@@ -451,7 +454,7 @@ export default function TrainingDashboard() {
   const handlePreviewGroupByChange = (groupBy) => {
     if (!importPreview) return;
     try {
-      const parsed = parseHistoricalAttendanceFile(importPreview.buffer, rmDirectory, groupBy);
+      const parsed = parseHistoricalAttendanceFile(importPreview.buffer, rmDirectory, groupBy, importPreview.baseTitle || '');
       setImportPreview((prev) => ({ ...prev, groupBy, parsed }));
     } catch (err) {
       setFeedback({ type: 'error', text: err?.message || 'Failed to regroup file.' });

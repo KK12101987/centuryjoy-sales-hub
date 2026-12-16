@@ -80,13 +80,13 @@ export function calcRecordAttendance(record, days = []) {
 
   for (const d of days) {
     const val = String(byDate[d] || '').toUpperCase().trim();
-    if (!val) continue;
+    if (!val || val === 'WO' || val === 'W O' || val === 'WEEK OFF') continue;
     markedDays += 1;
     if (val === 'P' || val === 'PRESENT') attendedDays += 1;
     else if (val === 'HD' || val === 'HALF' || val === 'HALF-DAY') attendedDays += 0.5;
   }
 
-  const denom = markedDays > 0 ? markedDays : days.length;
+  const denom = markedDays;
   const pct = denom > 0 ? Math.round((attendedDays / denom) * 1000) / 10 : 0;
   return { attendedDays, markedDays, totalDays: days.length, pct };
 }
@@ -116,7 +116,10 @@ function normalizeDateToken(raw) {
   if (dmy) {
     const day = dmy[1].padStart(2, '0');
     const mon = dmy[2].padStart(2, '0');
-    const yr = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+    let yr = dmy[3];
+    if (yr.length === 2) yr = `20${yr}`;
+    else if (yr.length === 3 && yr.startsWith('20')) yr = `202${yr.slice(2)}`;
+    else if (yr.length === 3) yr = `2${yr}`;
     return `${yr}-${mon}-${day}`;
   }
   if (/^\d{5}$/.test(s)) {
@@ -128,11 +131,12 @@ function normalizeDateToken(raw) {
 }
 
 function normalizeStatusCode(raw) {
-  const v = String(raw || '').trim().toUpperCase();
+  const v = String(raw || '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (!v || v === '-' || v === '—') return '';
   if (v === 'P' || v === 'PRESENT' || v === '1') return 'P';
   if (v === 'HD' || v === 'HALF' || v === 'HALF DAY' || v === 'HALF-DAY' || v === '0.5') return 'HD';
   if (v === 'A' || v === 'ABSENT' || v === '0') return 'A';
+  if (v === 'WO' || v === 'W O' || v === 'W/O' || v === 'WEEK OFF' || v === 'WEEKOFF' || v === 'OFF') return 'WO';
   return '';
 }
 
@@ -143,13 +147,22 @@ function normalizeStatusCode(raw) {
  *   - 'topic': grouped by Batch Name / Topic column
  *   - 'month': auto-split by YYYY-MM of each training date
  */
-export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], groupBy = 'topic') {
+export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], groupBy = 'topic', defaultBatchTitle = '') {
   const wb = XLSX.read(arrayBuffer, { type: 'array' });
   const sheetName = wb.SheetNames[0];
-  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
-  if (!Array.isArray(rows) || rows.length === 0) {
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+  if (!Array.isArray(aoa) || aoa.length < 2) {
     throw new Error('The uploaded file has no data rows.');
   }
+  const rawHeaders = aoa[0] || [];
+  const rows = aoa.slice(1).map((vals) => {
+    const obj = {};
+    rawHeaders.forEach((h, idx) => {
+      const key = String(h ?? '').trim() || `__EMPTY_${idx}`;
+      obj[key] = vals[idx] ?? '';
+    });
+    return obj;
+  });
 
   const rmByName = new Map();
   const rmByEmpId = new Map();
@@ -213,8 +226,8 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
         grp.recordsMap.set(rmKey, {
           rmName,
           employeeId: dirMatch?.employee_id || rawEmpId,
-          team: dirMatch?.team_name || String(normRow['team'] || normRow['team_name'] || '').trim(),
-          captain: dirMatch?.captain_name || String(normRow['captain'] || normRow['captain_name'] || '').trim(),
+          team: dirMatch?.team_name || String(normRow['team'] || normRow['team_name'] || normRow['franchisee'] || normRow['franchise'] || '').trim(),
+          captain: dirMatch?.captain_name || String(normRow['captain'] || normRow['captain_name'] || normRow['reporting'] || '').trim(),
           manager: dirMatch?.manager_name || String(normRow['manager'] || normRow['manager_name'] || '').trim(),
           attendanceByDate: {},
         });
@@ -224,6 +237,8 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
       }
     };
 
+    const fallbackTitle = defaultBatchTitle || 'Historical Training Batch';
+
     if (dateHeaders.length > 0) {
       dateHeaders.forEach(({ header, date }) => {
         const code = normalizeStatusCode(row[header]);
@@ -231,10 +246,10 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
           ? 'ALL'
           : groupBy === 'month'
             ? date.slice(0, 7)
-            : (rowTopic || 'Historical Training Batch');
+            : (rowTopic || fallbackTitle);
         const title = groupBy === 'month'
-          ? (rowTopic || `Historical Batch (${date.slice(0, 7)})`)
-          : (rowTopic || 'Historical Training Batch');
+          ? (rowTopic || `${fallbackTitle} (${date.slice(0, 7)})`)
+          : (rowTopic || fallbackTitle);
         addCellToGroup(key, title, date, code);
       });
     } else {
@@ -245,10 +260,10 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
         ? 'ALL'
         : groupBy === 'month'
           ? effectiveDate.slice(0, 7)
-          : (rowTopic || 'Historical Training Batch');
+          : (rowTopic || fallbackTitle);
       const title = groupBy === 'month'
-        ? (rowTopic || `Historical Batch (${effectiveDate.slice(0, 7)})`)
-        : (rowTopic || 'Historical Training Batch');
+        ? (rowTopic || `${fallbackTitle} (${effectiveDate.slice(0, 7)})`)
+        : (rowTopic || fallbackTitle);
       addCellToGroup(key, title, effectiveDate, rowStatus);
     }
   }
