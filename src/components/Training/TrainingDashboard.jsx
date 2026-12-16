@@ -4,6 +4,8 @@ import { useData } from '../../context/DataContext';
 import { ROLES, isDeveloperUser } from '../../utils/auth';
 import {
   KNOWN_TRAINERS,
+  isSundayDate,
+  getWeekdayLabel,
   normalizeBatch,
   calcRecordAttendance,
   calcBatchAttendanceSummary,
@@ -322,13 +324,33 @@ export default function TrainingDashboard() {
   const handleAddTrainingDay = () => {
     if (!registerBatch || !newDayDate) return;
     if (registerBatch.days.includes(newDayDate)) return;
+    const isSun = isSundayDate(newDayDate);
     const myName = currentUser?.name || registerBatch.trainers?.[0] || 'Pradip Chakraborty';
     setRegisterBatch((prev) => ({
       ...prev,
       days: [...prev.days, newDayDate].sort(),
-      trainers: prev.trainers.includes(myName) ? prev.trainers : [...prev.trainers, myName],
-      dayTrainers: { ...prev.dayTrainers, [newDayDate]: myName },
+      trainers: isSun ? prev.trainers : (prev.trainers.includes(myName) ? prev.trainers : [...prev.trainers, myName]),
+      dayTrainers: isSun ? prev.dayTrainers : { ...prev.dayTrainers, [newDayDate]: myName },
+      records: isSun
+        ? prev.records.map((rec) => ({
+            ...rec,
+            attendanceByDate: { ...rec.attendanceByDate, [newDayDate]: rec.attendanceByDate?.[newDayDate] || 'WO' },
+          }))
+        : prev.records,
     }));
+  };
+
+  const handleRemoveTrainingDay = (dateToRemove) => {
+    setRegisterBatch((prev) => {
+      if (!prev || prev.days.length <= 1) return prev;
+      const nextDayTrainers = { ...prev.dayTrainers };
+      delete nextDayTrainers[dateToRemove];
+      return {
+        ...prev,
+        days: prev.days.filter((d) => d !== dateToRemove),
+        dayTrainers: nextDayTrainers,
+      };
+    });
   };
 
   const handleDayTrainerChange = (date, trainerName) => {
@@ -858,28 +880,53 @@ export default function TrainingDashboard() {
                         <th className="px-3 py-2.5 text-left font-bold sticky left-0 bg-slate-100 dark:bg-slate-900">RM Name</th>
                         <th className="px-3 py-2.5 text-left font-semibold">Emp ID</th>
                         <th className="px-3 py-2.5 text-left font-semibold">Team</th>
-                        {registerBatch.days.map((d, idx) => (
-                          <th key={d} className="px-2.5 py-2 text-center font-semibold whitespace-nowrap min-w-[125px]">
-                            <div>Day {idx + 1}</div>
+                        {registerBatch.days.map((d, idx) => {
+                          const isSun = isSundayDate(d);
+                          const wk = getWeekdayLabel(d);
+                          return (
+                          <th key={d} className={`px-2.5 py-2 text-center font-semibold whitespace-nowrap min-w-[116px] ${isSun ? 'bg-sky-50/80 dark:bg-sky-950/30' : ''}`}>
+                            <div className="flex items-center justify-center gap-1">
+                              <span>Day {idx + 1}{wk ? ` · ${wk}` : ''}</span>
+                              {registerBatch.days.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveTrainingDay(d)}
+                                  className="text-slate-400 hover:text-rose-500 text-[10px] leading-none px-1 cursor-pointer"
+                                  title={`Remove ${d}`}
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
                             <div className="text-[10px] font-mono text-slate-400">{d}</div>
-                            <select
-                              value={registerBatch.dayTrainers?.[d] || ''}
-                              onChange={(e) => handleDayTrainerChange(d, e.target.value)}
-                              className="mt-1 w-full px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium"
-                            >
-                              <option value="">Trainer...</option>
-                              {[...new Set([...KNOWN_TRAINERS, ...(registerBatch.trainers || [])])].map((t) => (
-                                <option key={t} value={t}>{t.split(' ')[0]}</option>
-                              ))}
-                            </select>
-                            <button
-                              onClick={() => handleMarkAllForDay(d, 'P')}
-                              className="mt-1 text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
-                            >
-                              All P
-                            </button>
+                            {isSun ? (
+                              <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                SUN • Week Off
+                              </div>
+                            ) : (
+                              <div className="mt-1 flex flex-col items-center gap-1">
+                                <select
+                                  value={registerBatch.dayTrainers?.[d] || ''}
+                                  onChange={(e) => handleDayTrainerChange(d, e.target.value)}
+                                  className="w-full px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium"
+                                >
+                                  <option value="">Trainer...</option>
+                                  {[...new Set([...KNOWN_TRAINERS, ...(registerBatch.trainers || [])])].map((t) => (
+                                    <option key={t} value={t}>{t.split(' ')[0]}</option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => handleMarkAllForDay(d, 'P')}
+                                  className="text-[9px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                                >
+                                  All P
+                                </button>
+                              </div>
+                            )}
                           </th>
-                        ))}
+                          );
+                        })}
                         <th className="px-3 py-2.5 text-center font-bold">Days Attended</th>
                         <th className="px-3 py-2.5 text-center font-bold">Attendance %</th>
                       </tr>

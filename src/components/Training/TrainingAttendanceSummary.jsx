@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { ROLES, isDeveloperUser } from '../../utils/auth';
-import { normalizeBatch, calcRecordAttendance } from '../../utils/trainingHelpers';
+import { normalizeBatch, calcRecordAttendance, isSundayDate, getWeekdayLabel } from '../../utils/trainingHelpers';
 import { GraduationCap, CalendarDays } from 'lucide-react';
 
 const ATT_PILL = {
@@ -123,17 +123,23 @@ export default function TrainingAttendanceSummary({ scopedManager = '', scopedPo
                 <th className="px-3 py-2.5 text-left font-bold">RM Name</th>
                 <th className="px-3 py-2.5 text-left font-semibold">Emp ID</th>
                 <th className="px-3 py-2.5 text-left font-semibold">Team</th>
-                {activeBatch.days.map((d, idx) => (
-                  <th key={d} className="px-2.5 py-2 text-center font-semibold whitespace-nowrap">
-                    <div>Day {idx + 1}</div>
+                {activeBatch.days.map((d, idx) => {
+                  const isSun = isSundayDate(d);
+                  const wk = getWeekdayLabel(d);
+                  return (
+                  <th key={d} className={`px-2.5 py-2 text-center font-semibold whitespace-nowrap ${isSun ? 'bg-sky-50/80 dark:bg-sky-950/30' : ''}`}>
+                    <div>Day {idx + 1}{wk ? ` · ${wk}` : ''}</div>
                     <div className="text-[10px] font-mono text-slate-400">{d}</div>
-                    {activeBatch.dayTrainers?.[d] && (
+                    {isSun ? (
+                      <div className="text-[9px] font-bold text-sky-600 dark:text-sky-400">Week Off</div>
+                    ) : activeBatch.dayTrainers?.[d] ? (
                       <div className="text-[9px] font-medium text-orange-600 dark:text-orange-400">
                         {activeBatch.dayTrainers[d].split(' ')[0]}
                       </div>
-                    )}
+                    ) : null}
                   </th>
-                ))}
+                  );
+                })}
                 <th className="px-3 py-2.5 text-center font-bold">Attended</th>
                 <th className="px-3 py-2.5 text-center font-bold">Attendance %</th>
               </tr>

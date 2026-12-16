@@ -79,26 +79,45 @@ export function normalizeBatch(batch = {}) {
   };
 }
 
+export function isSundayDate(dateStr = '') {
+  const s = String(dateStr || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !isNaN(d.getTime()) && d.getUTCDay() === 0;
+}
+
+export function getWeekdayLabel(dateStr = '') {
+  const s = String(dateStr || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  const d = new Date(`${s}T00:00:00Z`);
+  if (isNaN(d.getTime())) return '';
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] || '';
+}
+
 /**
  * Calculates attended days and attendance percentage for one trainee record.
- * P = 1.0, HD = 0.5, A = 0.0.
+ * P = 1.0, HD = 0.5, A = 0.0. Sundays and Week Offs (WO) are excluded from working days.
  */
 export function calcRecordAttendance(record, days = []) {
   const byDate = record?.attendanceByDate || {};
   let attendedDays = 0;
   let markedDays = 0;
+  let workingDays = 0;
 
   for (const d of days) {
     const val = String(byDate[d] || '').toUpperCase().trim();
-    if (!val || val === 'WO' || val === 'W O' || val === 'WEEK OFF') continue;
+    const isWo = val === 'WO' || val === 'W O' || val === 'WEEK OFF';
+    if (isWo || (isSundayDate(d) && !val)) continue;
+    workingDays += 1;
+    if (!val) continue;
     markedDays += 1;
     if (val === 'P' || val === 'PRESENT') attendedDays += 1;
     else if (val === 'HD' || val === 'HALF' || val === 'HALF-DAY') attendedDays += 0.5;
   }
 
-  const denom = markedDays;
+  const denom = markedDays > 0 ? markedDays : workingDays;
   const pct = denom > 0 ? Math.round((attendedDays / denom) * 1000) / 10 : 0;
-  return { attendedDays, markedDays, totalDays: days.length, pct };
+  return { attendedDays, markedDays, totalDays: workingDays, pct };
 }
 
 /**
@@ -260,8 +279,9 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
           attendanceByDate: {},
         });
       }
-      if (dateStr && code) {
-        grp.recordsMap.get(rmKey).attendanceByDate[dateStr] = code;
+      const effectiveCode = code || (dateStr && isSundayDate(dateStr) ? 'WO' : '');
+      if (dateStr && effectiveCode) {
+        grp.recordsMap.get(rmKey).attendanceByDate[dateStr] = effectiveCode;
       }
     };
 
