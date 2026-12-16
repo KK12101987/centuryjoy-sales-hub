@@ -7,6 +7,16 @@ export const KNOWN_TRAINERS = [
   'Arindam Mitra',
 ];
 
+export function toTitleCaseName(raw = '') {
+  return String(raw || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
 /**
  * Normalizes a training batch object so legacy and new batch shapes
  * consistently expose `batchName`, `days`, `records`, `trainers`, and `dayTrainers`.
@@ -211,7 +221,7 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
     const rawEmpId = String(normRow['employee id'] || normRow['employee_id'] || normRow['emp id'] || '').trim();
     const rawName = String(normRow['rm name'] || normRow['rm_name'] || normRow['name'] || normRow['trainee'] || '').trim();
     const dirMatch = (rawEmpId && rmByEmpId.get(rawEmpId.toLowerCase())) || (rawName && rmByName.get(rawName.toLowerCase()));
-    const rmName = dirMatch?.rm_name || rawName;
+    const rmName = dirMatch?.rm_name || toTitleCaseName(rawName);
     if (!rmName) continue;
     if (!dirMatch) unmatchedSet.add(rmName);
 
