@@ -447,6 +447,87 @@ export function DataProvider({ children }) {
     return () => { cancelled = true; };
   }, []);
 
+  const [backups, setBackups] = useState([]);
+
+  const listCloudBackups = async () => {
+    const res = await secureFetch('/api/backup', { method: 'GET' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to load backups.');
+    setBackups(Array.isArray(data.backups) ? data.backups : []);
+    return data.backups || [];
+  };
+
+  const createCloudBackup = async () => {
+    verifyWatermarkIntegrity();
+    const res = await secureFetch('/api/backup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create' }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to create backup.');
+    if (Array.isArray(data.backups)) setBackups(data.backups);
+    return data;
+  };
+
+  const downloadCloudBackup = async (backupId) => {
+    const res = await secureFetch(`/api/backup?action=download&id=${encodeURIComponent(backupId)}`, { method: 'GET' });
+    const data = await res.json();
+    if (!res.ok || !data.snapshot) throw new Error(data.error || 'Failed to download backup.');
+    const blob = new Blob([JSON.stringify(data.snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${backupId}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const restoreCloudBackup = async (backupId) => {
+    verifyWatermarkIntegrity();
+    const res = await secureFetch('/api/backup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'restore', backupId }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to restore backup.');
+    if (Array.isArray(data.backups)) setBackups(data.backups);
+    await syncWithCloud(true);
+    return data;
+  };
+
+  // Automatic Daily Backup safeguard (runs once per IST day when Super Admin opens the app)
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== ROLES.ADMIN) return;
+    const istDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    try {
+      if (localStorage.getItem('century_daily_backup_checked') === istDay) return;
+    } catch {}
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await secureFetch('/api/backup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'ensure_daily' }),
+        });
+        const data = await res.json();
+        if (!cancelled && res.ok) {
+          if (Array.isArray(data.backups)) setBackups(data.backups);
+          try {
+            localStorage.setItem('century_daily_backup_checked', istDay);
+          } catch {}
+        }
+      } catch {
+        // Silent background safeguard; user can still trigger manually in Backups tab
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUser?.email, currentUser?.role]);
+
   // Unified Cloud Mutation Caller
   const mutateCloud = async (bodyPayload) => {
     verifyWatermarkIntegrity();
@@ -659,6 +740,11 @@ export function DataProvider({ children }) {
       const entry = recordDateRange(fullD.slice(0, 7), fullD);
       if (entry && entry.count === 0) entry.count += 1;
     }
+    for (const c of coachingLogs) {
+      const fullD = c.date || c.raisedAt || '';
+      const entry = recordDateRange(fullD.slice(0, 7), fullD);
+      if (entry && entry.count === 0) entry.count += 1;
+    }
 
     return Array.from(monthMap.values())
       .filter((m) => m.count > 0)
@@ -667,7 +753,7 @@ export function DataProvider({ children }) {
         ...m,
         period: formatDateRangeLabel(m.minDate, m.maxDate, m.label),
       }));
-  }, [userScopedTickets, qaAudits, telephony, dialerCalls]);
+  }, [userScopedTickets, qaAudits, telephony, dialerCalls, coachingLogs]);
 
   // Auto-select latest populated month when current month (e.g. '2026-12') has 0 records
   useEffect(() => {
@@ -1296,8 +1382,18 @@ export function DataProvider({ children }) {
   };
 
   const dispatchCoachingEmail = async (type, ticket, toList, ccList) => {
-    const cleanTo = Array.from(new Set((toList || []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean)));
-    const cleanCc = Array.from(new Set((ccList || []).map((e) => String(e || '').trim().toLowerCase()).filter((e) => e && !cleanTo.includes(e))));
+    const isLocalTest = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const mapTestRecipient = (em) => {
+      const s = String(em || '').trim().toLowerCase();
+      if (!s) return '';
+      if (!isLocalTest) return s;
+      if (s.includes('nabonita') || s.includes('arpan') || s.includes('arindam') || s.includes('sayan') || s.includes('arnab') || s === (ticket?.auditorEmail || '').toLowerCase()) {
+        return 'kushal.centuryply@gmail.com';
+      }
+      return 'kar.k87@gmail.com';
+    };
+    const cleanTo = Array.from(new Set((toList || []).map(mapTestRecipient).filter(Boolean)));
+    const cleanCc = Array.from(new Set((ccList || []).map(mapTestRecipient).filter((e) => e && !cleanTo.includes(e))));
     if (cleanTo.length === 0) return { delivered: false };
     try {
       const res = await secureFetch('/api/send-coaching-alert', {
@@ -2529,6 +2625,11 @@ export function DataProvider({ children }) {
     setAllPublicModules,
     isDevModuleModalOpen,
     setIsDevModuleModalOpen,
+    backups,
+    listCloudBackups,
+    createCloudBackup,
+    downloadCloudBackup,
+    restoreCloudBackup,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

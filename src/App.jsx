@@ -78,6 +78,11 @@ function AppContent() {
     };
   }, [effectiveZoom]);
 
+  // Reset scroll position to top whenever the user switches primary modules
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [effectiveModule]);
+
   return (
     <div 
       id="app-scale-root"

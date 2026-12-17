@@ -320,8 +320,10 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
         crm_update: auditTarget.crm_update ?? (auditTarget.is_fatal ? 0 : 10),
       };
       setScores(initialScores);
+      setScoresDirty(false);
     } else {
       setScores({});
+      setScoresDirty(false);
     }
     setParamFeedback(auditTarget.parameter_feedback || {});
     setPointerStates({});
@@ -339,6 +341,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     setCallPresent("Yes");
     setAuditorName(currentUser?.name || "Nabonita Roy");
     setScores({});
+    setScoresDirty(false);
     setParamFeedback({});
     setObservation("");
     setPointerMissed("");
@@ -352,6 +355,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
   // Scoring Fields
   const [scores, setScores] = useState({});
+  const [scoresDirty, setScoresDirty] = useState(false);
   const [paramFeedback, setParamFeedback] = useState({});
   const [observation, setObservation] = useState("");
   const [pointerMissed, setPointerMissed] = useState("");
@@ -539,6 +543,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
   };
 
   const handleScoreChange = (id, value) => {
+    setScoresDirty(true);
     setScores((prev) => ({ ...prev, [id]: value }));
   };
 
@@ -566,6 +571,12 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     if (fatalTriggered) {
       pct = "0.00";
       totScore = 0;
+    } else if (!scoresDirty && auditTarget?.isHistorical && auditTarget?.overall_score !== undefined) {
+      const savedPct = auditTarget.is_fatal ? 0 : Number(auditTarget.overall_score);
+      if (Number.isFinite(savedPct)) {
+        pct = savedPct.toFixed(2);
+        totScore = Math.round((savedPct / 100) * (totPoss || 100) * 10) / 10;
+      }
     }
 
     return {
@@ -574,7 +585,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
       percentage: pct,
       hasFatalError: fatalTriggered,
     };
-  }, [scores]);
+  }, [scores, scoresDirty, auditTarget]);
 
   const naCount = useMemo(() => {
     return PARAMETERS.filter((p) => scores[p.id] === "NA").length;
@@ -1262,15 +1273,6 @@ Confidential • Century Joy Quality Assurance Division`;
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrintScorecard}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold cursor-pointer transition-all flex items-center gap-1.5 shrink-0"
-              title="Print official A4 QA scorecard report"
-            >
-              <Printer className="w-3.5 h-3.5 text-blue-400" />
-              <span>Print Scorecard</span>
-            </button>
             {onBackToHistory && (
               <button
                 type="button"
@@ -1301,7 +1303,7 @@ Confidential • Century Joy Quality Assurance Division`;
               <span>Official CenturyPly QA Call Scorecard</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Standardized evaluation across 8 core scoring parameters and 3 fatal compliance categories.
+              Standardized evaluation across 10 core scoring parameters and 3 fatal compliance categories.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1310,15 +1312,6 @@ Confidential • Century Joy Quality Assurance Division`;
                 {lockMessage}
               </span>
             )}
-            <button
-              type="button"
-              onClick={handlePrintScorecard}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-              title="Print official QA scorecard report (A4 printable format)"
-            >
-              <Printer className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
-              <span>Print Scorecard</span>
-            </button>
           </div>
         </div>
 

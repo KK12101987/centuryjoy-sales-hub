@@ -969,17 +969,7 @@ export default function RMProductivity() {
           <span>Include open sessions (&gt;16 h)</span>
         </label>
 
-        {/* Upload Button */}
-        {canUploadTelephony && (
-          <button
-            type="button"
-            onClick={() => openUploadModal('telephony')}
-            className="h-9 px-3 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition-all"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload APR</span>
-          </button>
-        )}
+        {/* Upload button is in the top header card above */}
 
       </div>
 
@@ -1125,7 +1115,7 @@ export default function RMProductivity() {
         </div>
 
         {/* Dedicated Break > Login Anomaly Alert Banner with Proper Heading */}
-        {breakOverLoginAnomalies.length > 0 && (
+        {breakOverLoginAnomalies.length > 0 ? (
           <div className="px-4 py-3 bg-rose-50/90 dark:bg-rose-950/30 border-b border-rose-200 dark:border-rose-900/50">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -1155,11 +1145,20 @@ export default function RMProductivity() {
               ))}
             </div>
           </div>
+        ) : (
+          <div className="px-4 py-2 bg-emerald-50/70 dark:bg-emerald-950/20 border-b border-emerald-200/70 dark:border-emerald-900/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
+              <span>✓ Non-Productive Break Exceeded Login Hours Alert: 0 Anomalies</span>
+            </div>
+            <span className="text-slate-500 dark:text-slate-400">
+              Non-Productive = LUNCH + BIOBREAK + TEA_BREAK • Productive = CRM_UPDATE, CALL_LISTENING, TEAM_MEET, etc.
+            </span>
+          </div>
         )}
 
         {/* Scrollable Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[1050px]">
+          <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase font-bold tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-900/40">
                 <th

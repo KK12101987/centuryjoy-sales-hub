@@ -152,7 +152,12 @@ export default function UserManagement() {
     updatePublicModuleToggle,
     setAllPublicModules,
     previewPublicMode,
-    togglePreviewPublicMode
+    togglePreviewPublicMode,
+    backups,
+    listCloudBackups,
+    createCloudBackup,
+    downloadCloudBackup,
+    restoreCloudBackup
   } = useData();
 
   const [copiedLink, setCopiedLink] = useState(false);
@@ -164,6 +169,13 @@ export default function UserManagement() {
   const [loginLogRole, setLoginLogRole] = useState('all');
   const [loginLogDate, setLoginLogDate] = useState('');
   const [loginLogView, setLoginLogView] = useState('sessions'); // 'sessions' | 'summary'
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === 'backups' && currentUser?.role === ROLES.ADMIN && listCloudBackups) {
+      listCloudBackups().catch(() => {});
+    }
+  }, [activeTab]);
 
   // Offboarding state
   const [offboardSubTab, setOffboardSubTab] = useState('active'); // 'active' | 'archived'
@@ -971,6 +983,17 @@ export default function UserManagement() {
             <Clock className="w-3.5 h-3.5 text-cyan-500" />
             <span>Login Logs ({(loginLogs || []).length})</span>
           </button>
+          {currentUser?.role === ROLES.ADMIN && (
+            <button
+              onClick={() => setActiveTab('backups')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
+                activeTab === 'backups' ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-sm' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Database className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Daily Backups ({(backups || []).length})</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1025,6 +1048,8 @@ export default function UserManagement() {
                 <option value={ROLES.CAPTAIN}>Pod Captain</option>
                 <option value={ROLES.RM}>Relationship Manager (RM)</option>
                 <option value={ROLES.AUDITOR}>QA Auditor</option>
+                <option value={ROLES.HR_TRAINER}>HR / Trainer</option>
+                <option value={ROLES.TRAINER}>Trainer</option>
                 <option value={ROLES.VIEWER}>Executive Viewer</option>
               </select>
             </div>
@@ -2480,6 +2505,9 @@ export default function UserManagement() {
                   <option value={ROLES.CAPTAIN}>Pod Captain</option>
                   <option value={ROLES.RM}>Relationship Manager (RM)</option>
                   <option value={ROLES.AUDITOR}>QA Auditor</option>
+                  <option value={ROLES.HR_TRAINER}>HR / Trainer</option>
+                  <option value={ROLES.TRAINER}>Trainer</option>
+                  <option value={ROLES.VIEWER}>Executive Viewer</option>
                 </select>
                 <input
                   type="date"
@@ -2620,6 +2648,135 @@ export default function UserManagement() {
           </div>
         );
       })()}
+
+      {/* TAB: DAILY FULL-DATA BACKUPS (SUPER ADMIN ONLY) */}
+      {activeTab === 'backups' && currentUser?.role === ROLES.ADMIN && (
+        <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Database className="w-4 h-4 text-emerald-500" />
+                <span>Automated Daily Full-Data Backup Vault</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Automatically captures a complete daily snapshot (L2 Approvals, Telephony, QA Audits, Dialer Calls, Coaching, Training, Users, RM Directory &amp; Login Logs). Retains up to 30 snapshots.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={async () => {
+                  setBackupBusy(true);
+                  try {
+                    const res = await createCloudBackup();
+                    setAlertMsg({ type: 'success', text: `Full backup snapshot ${res?.backup?.id || ''} created successfully.` });
+                  } catch (err) {
+                    setAlertMsg({ type: 'error', text: err?.message || 'Backup failed.' });
+                  } finally {
+                    setBackupBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>{backupBusy ? 'Backing up...' : 'Back Up Now'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                  <th className="py-2.5 px-3">Backup ID &amp; Date (IST)</th>
+                  <th className="py-2.5 px-3">Trigger</th>
+                  <th className="py-2.5 px-3">Created By</th>
+                  <th className="py-2.5 px-3">Snapshot Counts</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {(!backups || backups.length === 0) ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-slate-400">
+                      No backups recorded yet. Click <strong>Back Up Now</strong> to create your first snapshot.
+                    </td>
+                  </tr>
+                ) : (
+                  backups.map((b) => (
+                    <tr key={b.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-bold text-slate-900 dark:text-white">{b.id}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {new Date(b.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })} IST
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          b.trigger === 'manual'
+                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                            : b.trigger === 'pre_restore'
+                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        }`}>
+                          {b.trigger === 'auto' || b.trigger === 'cron' ? 'Auto Daily' : b.trigger === 'pre_restore' ? 'Pre-Restore' : 'Manual'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{b.createdBy || 'system'}</td>
+                      <td className="py-2.5 px-3 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
+                        L2: {b.counts?.tickets ?? 0} · Tel: {b.counts?.telephony ?? 0} · QA: {b.counts?.qaAudits ?? 0} · Users: {b.counts?.users ?? 0} · Trg: {b.counts?.trainingBatches ?? 0}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={backupBusy}
+                            onClick={async () => {
+                              setBackupBusy(true);
+                              try {
+                                await downloadCloudBackup(b.id);
+                              } catch (err) {
+                                setAlertMsg({ type: 'error', text: err?.message || 'Download failed.' });
+                              } finally {
+                                setBackupBusy(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={backupBusy}
+                            onClick={async () => {
+                              if (!window.confirm(`Restore all dashboard data from backup ${b.id}? A safety pre-restore snapshot will be saved automatically.`)) return;
+                              setBackupBusy(true);
+                              try {
+                                await restoreCloudBackup(b.id);
+                                setAlertMsg({ type: 'success', text: `Successfully restored dashboard data from ${b.id}.` });
+                              } catch (err) {
+                                setAlertMsg({ type: 'error', text: err?.message || 'Restore failed.' });
+                              } finally {
+                                setBackupBusy(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Restore</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* TAB 3: ROLE PERMISSION MATRIX */}
       {activeTab === 'roles' && (

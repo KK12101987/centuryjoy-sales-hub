@@ -347,10 +347,10 @@ export default function ManagerHub() {
     });
   }, [activeManagerName, isPhysicalManager, podCaptainsList, baseTelephony, baseQa, baseTickets, rmDirectory]);
 
-  // Helper to check if RM coached in the active month
+  // Helper to check if RM coached in the active month (supports both legacy 'Completed' logs and 'Closed' coaching tickets)
   const isRmCoachedInMonth = (rmName) => (coachingLogs || []).some((c) => {
     const matchName = c.rmName?.toLowerCase() === rmName?.toLowerCase();
-    const matchStatus = c.status === 'Completed';
+    const matchStatus = c.status === 'Completed' || c.status === 'Closed';
     const matchMonth = !selectedMonth || selectedMonth === 'all' || !c.date || c.date.startsWith(selectedMonth);
     return matchName && matchStatus && matchMonth;
   });
@@ -1009,7 +1009,7 @@ export default function ManagerHub() {
                 {divisionPods.map((pod) => (
                   <div key={pod.teamName || pod.captain} className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 hover:border-brand-500/40 transition-all shadow-sm">
                     <div className="flex items-center justify-between mb-1.5">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{pod.teamName || pod.captain} Pod</h3>
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{/pod$/i.test((pod.teamName || pod.captain || '').trim()) ? (pod.teamName || pod.captain) : `${pod.teamName || pod.captain} Pod`}</h3>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800">
                         {pod.rmCount} RMs
                       </span>
@@ -1043,7 +1043,7 @@ export default function ManagerHub() {
               <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Relationship Managers Roster ({activeManagerName} Division)</h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Reporting agents across all assigned digital pods • Click At-Risk badges to log coaching</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Reporting agents across all assigned digital pods • Click any Performance Tier badge or Coach button to log/view coaching</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1113,17 +1113,17 @@ export default function ManagerHub() {
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="sticky top-0 z-10 backdrop-blur-md bg-slate-50/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
                     <tr>
-                      <th className="py-3 px-4">RM Agent</th>
-                      <th className="py-3 px-4">Pod Captain</th>
-                      <th className="py-3 px-4">Pod Team</th>
-                      <th className="py-3 px-4">Dials</th>
-                      <th className="py-3 px-4">Connected</th>
-                      <th className="py-3 px-4">Connect %</th>
-                      <th className="py-3 px-4">Talk Time</th>
-                      <th className="py-3 px-4">QA Avg</th>
-                      <th className="py-3 px-4">Fatal Calls</th>
-                      <th className="py-3 px-4">Performance Tier</th>
-                      <th className="py-3 px-4 text-center">Action</th>
+                      <th className="py-2.5 px-2.5">RM Agent</th>
+                      <th className="py-2.5 px-2.5">Pod Captain</th>
+                      <th className="py-2.5 px-2.5">Pod Team</th>
+                      <th className="py-2.5 px-2.5">Dials</th>
+                      <th className="py-2.5 px-2.5">Connected</th>
+                      <th className="py-2.5 px-2.5">Connect %</th>
+                      <th className="py-2.5 px-2.5">Talk Time</th>
+                      <th className="py-2.5 px-2.5">QA Avg</th>
+                      <th className="py-2.5 px-2.5">Fatal Calls</th>
+                      <th className="py-2.5 px-2.5">Performance Tier</th>
+                      <th className="py-2.5 px-2.5 text-center">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1136,20 +1136,20 @@ export default function ManagerHub() {
                     ) : (
                       filteredDivisionRms.map((rm) => (
                         <tr key={rm.rm_name} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                             <span>{rm.rm_name}</span>
                             {rm.isCoached && (
                               <span className="text-[10px] text-emerald-600 dark:text-emerald-400" title="Coaching conducted">🎓</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{rm.captain_name}</td>
-                          <td className="py-3 px-4 text-indigo-600 dark:text-indigo-400 font-medium">{rm.team_name}</td>
-                          <td className="py-3 px-4 font-mono font-medium text-slate-800 dark:text-slate-100">{nf.format(rm.dials)}</td>
-                          <td className="py-3 px-4 font-mono font-medium text-slate-800 dark:text-slate-100">{nf.format(rm.connected)}</td>
-                          <td className="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400">{rm.connRate}%</td>
-                          <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">{fmtDuration(rm.duration)}</td>
-                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">{rm.qaScore}%</td>
-                          <td className="py-3 px-4 font-mono">
+                          <td className="py-2.5 px-2.5 text-slate-600 dark:text-slate-300">{rm.captain_name}</td>
+                          <td className="py-2.5 px-2.5 text-indigo-600 dark:text-indigo-400 font-medium">{rm.team_name}</td>
+                          <td className="py-2.5 px-2.5 font-mono font-medium text-slate-800 dark:text-slate-100">{nf.format(rm.dials)}</td>
+                          <td className="py-2.5 px-2.5 font-mono font-medium text-slate-800 dark:text-slate-100">{nf.format(rm.connected)}</td>
+                          <td className="py-2.5 px-2.5 font-bold text-emerald-600 dark:text-emerald-400">{rm.connRate}%</td>
+                          <td className="py-2.5 px-2.5 font-mono text-slate-600 dark:text-slate-300">{fmtDuration(rm.duration)}</td>
+                          <td className="py-2.5 px-2.5 font-bold text-slate-900 dark:text-white">{rm.qaScore}%</td>
+                          <td className="py-2.5 px-2.5 font-mono">
                             {rm.fatalCount > 0 ? (
                               <button
                                 onClick={() => handleOpenCoachingModal(rm)}
@@ -1162,21 +1162,21 @@ export default function ManagerHub() {
                               <span className="text-slate-400 dark:text-slate-500 font-medium">0</span>
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-2.5">
                             <button
                               onClick={() => handleOpenCoachingModal(rm)}
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${rm.badgeColor}`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${rm.badgeColor}`}
                               title="Click to view/log coaching session"
                             >
                               {rm.badge}
                             </button>
                             {rm.isCoached && (
-                              <span className="ml-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800/80">
+                              <span className="ml-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800/80">
                                 Coached
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-2.5 px-2.5 text-center">
                             {rm.isCoached ? (
                               <button
                                 onClick={() => handleOpenCoachingModal(rm)}
@@ -1312,7 +1312,7 @@ export default function ManagerHub() {
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">{activePodConfig.team} Relationship Managers Leaderboard</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Live dialing volume, talk duration, and quality metrics • Click At-Risk badges to log coaching</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Live dialing volume, talk duration, and quality metrics • Click any Performance Tier badge or Coach button to log/view coaching</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1474,7 +1474,11 @@ export default function ManagerHub() {
       )}
 
       {/* Shared Coaching Tickets & Audit Log across Divisions & Pods */}
-      <CoachingTicketsPanel title="Coaching Request Tickets & Audit Log" />
+      <CoachingTicketsPanel
+        title="Coaching Request Tickets & Audit Log"
+        filterManager={!isCaptain && (isManager || viewType === 'manager') ? activeManagerName : ''}
+        filterTeam={(isCaptain || viewType === 'pod') ? activePodConfig.team : ''}
+      />
 
       {/* Team-Scoped Per-Day Training Attendance Register */}
       <TrainingAttendanceSummary scopedManager={activeManagerName} scopedPod={activePodConfig} />
@@ -1598,13 +1602,13 @@ export default function ManagerHub() {
                   onChange={(e) => setCoachingFocus(e.target.value)}
                   className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium focus:outline-none"
                 >
-                  <option value="GTM Adherence & Product Guidelines">GTM Adherence & Misinformation Prevention (Fatal)</option>
-                  <option value="Redemption & Gratitude Points Process">Redemption & Joy Gratitude Points (Fatal)</option>
-                  <option value="CRM Meeting Notes & Documentation">CRM Meeting Notes & Verification (Fatal)</option>
-                  <option value="Call Opening & Introduction Pitch">Call Opening, Greeting & Self Introduction</option>
-                  <option value="Product Pricing & Objection Handling">Product & Pricing Requirement Discovery</option>
-                  <option value="Cross & Upsell Probing Techniques">Premium Product Upselling & Cross-Selling</option>
-                  <option value="Customer Softskills & Active Listening">Tone, Energy, Hold Verbiage & Voice Modulation</option>
+                  <option value="GTM Adherence & Product Guidelines">GTM Adherence &amp; Product Guidelines</option>
+                  <option value="Redemption & Gratitude Points Process">Redemption &amp; Gratitude Points Process</option>
+                  <option value="CRM Meeting Notes & Documentation">CRM Meeting Notes &amp; Documentation</option>
+                  <option value="Call Opening & Introduction Pitch">Call Opening &amp; Introduction Pitch</option>
+                  <option value="Product Pricing & Objection Handling">Product Pricing &amp; Objection Handling</option>
+                  <option value="Cross & Upsell Probing Techniques">Cross &amp; Upsell Probing Techniques</option>
+                  <option value="Customer Softskills & Active Listening">Customer Softskills &amp; Active Listening</option>
                 </select>
               </div>
 
@@ -1620,33 +1624,39 @@ export default function ManagerHub() {
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Resolution Status</label>
-                <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/80 p-2 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
-                    <input
-                      type="radio"
-                      name="coachingStatus"
-                      value="Completed"
-                      checked={coachingStatus === 'Completed'}
-                      onChange={() => setCoachingStatus('Completed')}
-                      className="text-emerald-500 focus:ring-0"
-                    />
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">Coaching Completed</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
-                    <input
-                      type="radio"
-                      name="coachingStatus"
-                      value="In Progress"
-                      checked={coachingStatus === 'In Progress'}
-                      onChange={() => setCoachingStatus('In Progress')}
-                      className="text-amber-500 focus:ring-0"
-                    />
-                    <span className="font-semibold text-amber-600 dark:text-amber-400">In Progress / Follow-up Needed</span>
-                  </label>
+              {createCoachingTicket ? (
+                <div className="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 text-[11px] text-indigo-800 dark:text-indigo-200">
+                  <strong>Ticket Workflow:</strong> Raises an <strong>Open</strong> coaching request → QA schedules GMeet → RM &amp; Captain sign off → QA closes ticket (marks RM as <strong>Coached</strong>).
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Resolution Status</label>
+                  <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/80 p-2 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
+                      <input
+                        type="radio"
+                        name="coachingStatus"
+                        value="Completed"
+                        checked={coachingStatus === 'Completed'}
+                        onChange={() => setCoachingStatus('Completed')}
+                        className="text-emerald-500 focus:ring-0"
+                      />
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">Coaching Completed</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300">
+                      <input
+                        type="radio"
+                        name="coachingStatus"
+                        value="In Progress"
+                        checked={coachingStatus === 'In Progress'}
+                        onChange={() => setCoachingStatus('In Progress')}
+                        className="text-amber-500 focus:ring-0"
+                      />
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">In Progress / Follow-up Needed</span>
+                    </label>
+                  </div>
+                </div>
+              )}
 
               {/* Action Buttons */}
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1662,7 +1672,7 @@ export default function ManagerHub() {
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-900/30 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Save Coaching Record</span>
+                  <span>{createCoachingTicket ? 'Raise Coaching Ticket' : 'Save Coaching Record'}</span>
                 </button>
               </div>
 

@@ -4,14 +4,22 @@
  */
 
 export function exportToCsv(filename, headers, rows) {
-  if (!rows || !rows.length) {
+  // Support 2-argument signature: exportToCsv(filename, rows)
+  let resolvedHeaders = headers;
+  let resolvedRows = rows;
+  if (resolvedRows === undefined && Array.isArray(resolvedHeaders)) {
+    resolvedRows = resolvedHeaders;
+    resolvedHeaders = resolvedRows.length > 0 ? Object.keys(resolvedRows[0]) : [];
+  }
+
+  if (!resolvedRows || !resolvedRows.length) {
     alert("No records available to export.");
     return;
   }
 
   // Format header row
-  const headerKeys = headers.map(h => typeof h === 'string' ? h : h.key);
-  const headerLabels = headers.map(h => typeof h === 'string' ? h : h.label);
+  const headerKeys = resolvedHeaders.map(h => typeof h === 'string' ? h : h.key);
+  const headerLabels = resolvedHeaders.map(h => typeof h === 'string' ? h : h.label);
 
   const escapeCell = (val) => {
     if (val === null || val === undefined) return '""';
@@ -23,7 +31,7 @@ export function exportToCsv(filename, headers, rows) {
   csvRows.push(headerLabels.map(escapeCell).join(','));
 
   // Format data rows
-  rows.forEach(row => {
+  resolvedRows.forEach(row => {
     const rowValues = headerKeys.map(key => {
       const val = row[key];
       return escapeCell(val);

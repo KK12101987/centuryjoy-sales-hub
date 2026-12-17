@@ -777,14 +777,14 @@ export default function TrainingDashboard() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
-                    <th className="px-4 py-3">Batch #</th>
-                    <th className="px-4 py-3">Batch Name / Topic</th>
-                    <th className="px-4 py-3">Dates</th>
-                    <th className="px-4 py-3">Co-Trainers</th>
-                    <th className="px-4 py-3">Days / Trainees</th>
-                    <th className="px-4 py-3">Avg Attendance</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Actions</th>
+                    <th className="px-2.5 py-2.5">Batch #</th>
+                    <th className="px-2.5 py-2.5">Batch Name / Topic</th>
+                    <th className="px-2.5 py-2.5">Dates</th>
+                    <th className="px-2.5 py-2.5">Co-Trainers</th>
+                    <th className="px-2.5 py-2.5">Days / Trainees</th>
+                    <th className="px-2.5 py-2.5">Avg Attendance</th>
+                    <th className="px-2.5 py-2.5">Status</th>
+                    <th className="px-2.5 py-2.5">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -800,7 +800,7 @@ export default function TrainingDashboard() {
                       const isSelected = registerBatch?.id === batch.id;
                       return (
                         <tr key={batch.id} className={`transition-colors ${isSelected ? 'bg-orange-50/60 dark:bg-orange-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
-                          <td className="px-4 py-3 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                             <div>{batch.batchNo}</div>
                             {batch.isHistorical && (
                               <span className="inline-block mt-0.5 px-1.5 py-0.2 text-[9px] rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-sans">
@@ -808,11 +808,11 @@ export default function TrainingDashboard() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{batch.batchName}</td>
-                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 font-semibold text-slate-900 dark:text-white">{batch.batchName}</td>
+                          <td className="px-2.5 py-2.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
                             {batch.startDate} → {batch.endDate}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                          <td className="px-2.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
                             {batch.trainers?.length ? (
                               <div className="flex flex-wrap gap-1">
                                 {batch.trainers.map((t) => (
@@ -823,18 +823,18 @@ export default function TrainingDashboard() {
                               </div>
                             ) : '—'}
                           </td>
-                          <td className="px-4 py-3 text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {summary.dayCount} {summary.dayCount === 1 ? 'Day' : 'Days'} · {summary.traineeCount} RMs
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-2.5 py-2.5">
                             <span className="font-bold text-emerald-600 dark:text-emerald-400">{summary.avgPct}%</span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-2.5 py-2.5">
                             <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold capitalize ${STATUS_BADGE[batch.status] || STATUS_BADGE.ongoing}`}>
                               {batch.status}
                             </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-2.5 py-2.5">
                             <div className="flex items-center gap-1.5">
                               <button
                                 onClick={() => setRegisterBatch(normalizeBatch(batch))}
@@ -1179,17 +1179,17 @@ export default function TrainingDashboard() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-900 text-left text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                      <th className="px-3 py-2.5">RM Name</th>
-                      <th className="px-3 py-2.5">Employee ID</th>
-                      <th className="px-3 py-2.5">Dialer ID</th>
-                      <th className="px-3 py-2.5">Soft Phone No.</th>
-                      <th className="px-3 py-2.5">Mobile No.</th>
-                      <th className="px-3 py-2.5">WABA</th>
-                      <th className="px-3 py-2.5">Team</th>
-                      <th className="px-3 py-2.5">Joining Date</th>
-                      <th className="px-3 py-2.5">Leaving Date</th>
-                      <th className="px-3 py-2.5">Status</th>
-                      <th className="px-3 py-2.5">Action</th>
+                      <th className="px-2 py-2">RM Name</th>
+                      <th className="px-2 py-2">Emp ID</th>
+                      <th className="px-2 py-2">Dialer ID</th>
+                      <th className="px-2 py-2">Soft Phone</th>
+                      <th className="px-2 py-2">Mobile</th>
+                      <th className="px-2 py-2">WABA</th>
+                      <th className="px-2 py-2">Team</th>
+                      <th className="px-2 py-2">Joining</th>
+                      <th className="px-2 py-2">Leaving</th>
+                      <th className="px-2 py-2">Status</th>
+                      <th className="px-2 py-2">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1197,12 +1197,12 @@ export default function TrainingDashboard() {
                       const waba = emp.waba_status || 'Pending';
                       return (
                       <tr key={emp.rm_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-white">{emp.rm_name}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.employee_id || '—'}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_id || 'Pending'}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_number || '—'}</td>
-                        <td className="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">{emp.mobile_number || '—'}</td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2 py-2 font-semibold text-slate-900 dark:text-white">{emp.rm_name}</td>
+                        <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.employee_id || '—'}</td>
+                        <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_id || 'Pending'}</td>
+                        <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_number || '—'}</td>
+                        <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.mobile_number || '—'}</td>
+                        <td className="px-2 py-2">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             waba === 'Connected'
                               ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
@@ -1213,10 +1213,10 @@ export default function TrainingDashboard() {
                             {waba}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{emp.team_name || '—'}</td>
-                        <td className="px-3 py-2.5 font-mono">{emp.joining_date || '—'}</td>
-                        <td className="px-3 py-2.5 font-mono">{emp.leaving_date || '—'}</td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2 py-2 text-slate-600 dark:text-slate-400">{emp.team_name || '—'}</td>
+                        <td className="px-2 py-2 font-mono">{emp.joining_date || '—'}</td>
+                        <td className="px-2 py-2 font-mono">{emp.leaving_date || '—'}</td>
+                        <td className="px-2 py-2">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             emp.leaving_date || emp.emp_status === 'RESIGNED'
                               ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
@@ -1225,7 +1225,7 @@ export default function TrainingDashboard() {
                             {emp.leaving_date ? 'RESIGNED' : (emp.emp_status || 'ACTIVE')}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2 py-2">
                           <button onClick={() => selectEmployeeForLifecycle(emp.rm_name)} className="text-blue-600 hover:underline font-semibold cursor-pointer">
                             Edit
                           </button>

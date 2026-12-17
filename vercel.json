@@ -46,5 +46,11 @@
       "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/backup?action=cron",
+      "schedule": "30 18 * * *"
+    }
   ]
 }

@@ -38,7 +38,7 @@ const fmtIst = (iso) => {
   }
 };
 
-export default function CoachingTicketsPanel({ title = 'Coaching Tickets & Audit Log' }) {
+export default function CoachingTicketsPanel({ title = 'Coaching Tickets & Audit Log', filterManager = '', filterTeam = '' }) {
   const {
     coachingLogs,
     currentUser,
@@ -54,7 +54,15 @@ export default function CoachingTicketsPanel({ title = 'Coaching Tickets & Audit
   const [scheduledAt, setScheduledAt] = useState(() => {
     const now = new Date();
     now.setMinutes(now.getMinutes() + 30);
-    return now.toISOString().slice(0, 16);
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(now).replace(' ', 'T');
   });
   const [busyId, setBusyId] = useState(null);
   const [bannerMsg, setBannerMsg] = useState('');
@@ -66,12 +74,20 @@ export default function CoachingTicketsPanel({ title = 'Coaching Tickets & Audit
   const isAdmin = currentUser?.role === ROLES.ADMIN;
 
   const tickets = useMemo(() => {
-    return (coachingLogs || []).map((c) => ({
-      ...c,
-      ticketId: c.ticketId || `CT-${String(c.id || '').slice(-5)}`,
-      status: c.status === 'Completed' && !c.raisedAt ? 'Closed' : (c.status || 'Open'),
-    }));
-  }, [coachingLogs]);
+    const mFilter = String(filterManager || '').trim().toLowerCase();
+    const tFilter = String(filterTeam || '').trim().toLowerCase();
+    return (coachingLogs || [])
+      .filter((c) => {
+        if (mFilter && String(c.managerName || '').trim().toLowerCase() !== mFilter) return false;
+        if (tFilter && String(c.teamName || '').trim().toLowerCase() !== tFilter) return false;
+        return true;
+      })
+      .map((c) => ({
+        ...c,
+        ticketId: c.ticketId || `CT-${String(c.id || '').slice(-5)}`,
+        status: c.status === 'Completed' && !c.raisedAt ? 'Closed' : (c.status || 'Open'),
+      }));
+  }, [coachingLogs, filterManager, filterTeam]);
 
   const counts = useMemo(() => {
     return {

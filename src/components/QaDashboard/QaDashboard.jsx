@@ -687,7 +687,7 @@ export default function QaDashboard() {
             {isRmUser
               ? 'Review your audited call history, detailed scorecards, and call recordings.'
               : (hasFullQaSuite
-                ? 'Quality Assurance Analytics Dashboard, 41-Parameter Evaluator & Real-time Dialer Audio Queue.'
+                ? 'Quality Assurance Analytics Dashboard, 13-Parameter Evaluator & Real-time Dialer Audio Queue.'
                 : 'Division overview of call quality defects found and 80/20 Pareto prioritization.')}
           </p>
         </div>
@@ -776,18 +776,6 @@ export default function QaDashboard() {
             </button>
           )}
 
-          {/* Developer Purge Action in QA Header */}
-          {!isInsightsOnly && isDev && effectiveTab === 'history' && scopedQaAudits.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowPurgeConfirm(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer whitespace-nowrap shrink-0"
-              title="Developer Only: Permanently purge all historical QA audits"
-            >
-              <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Purge Historical Data</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -1634,13 +1622,13 @@ export default function QaDashboard() {
             <table className="w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 z-10 backdrop-blur-md bg-slate-50/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider whitespace-nowrap">
                 <tr>
-                  <th className="py-3 px-4 w-28">Date &amp; ID</th>
-                  <th className="py-3 px-4">Agent Name</th>
-                  <th className="py-3 px-4">Hierarchy</th>
-                  <th className="py-3 px-4 w-24">Score %</th>
-                  <th className="py-3 px-4 w-36">Auditor</th>
-                  <th className="py-3 px-4">Missed Pointers / Feedback</th>
-                  <th className="py-3 px-4 text-right w-28">Scorecard</th>
+                  <th className="py-2.5 px-2.5 w-24">Date &amp; ID</th>
+                  <th className="py-2.5 px-2.5">Agent Name</th>
+                  <th className="py-2.5 px-2.5">Hierarchy</th>
+                  <th className="py-2.5 px-2.5 w-20">Score %</th>
+                  <th className="py-2.5 px-2.5 w-28">Auditor</th>
+                  <th className="py-2.5 px-2.5">Missed Pointers / Feedback</th>
+                  <th className="py-2.5 px-2.5 text-right w-24">Scorecard</th>
                 </tr>
                 <tr className="bg-slate-100/80 dark:bg-slate-900/80 border-t border-slate-200/70 dark:border-slate-800/70 normal-case font-normal">
                   <th className="py-1.5 px-3">

@@ -778,3 +778,116 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
   }
   return out;
 }
+
+// ============================================================================
+// DAILY FULL-DATA BACKUP & RESTORE ENGINE
+// ============================================================================
+
+const BACKUP_INDEX_PATH = 'backups/index.json';
+const MAX_BACKUP_RETENTION = 30;
+
+function getIstDateKey(d = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(d);
+}
+
+export async function listBackups() {
+  const idxObj = await readRawObject(BACKUP_INDEX_PATH);
+  const items = Array.isArray(idxObj?.data?.backups) ? idxObj.data.backups : [];
+  return [...items].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+export async function createFullBackupSnapshot({ trigger = 'manual', createdBy = 'system', onlyIfMissingToday = false } = {}) {
+  const dateKey = getIstDateKey();
+  const existing = await listBackups();
+
+  if (onlyIfMissingToday && existing.some((b) => b.dateKey === dateKey)) {
+    return { created: false, backup: existing.find((b) => b.dateKey === dateKey), backups: existing };
+  }
+
+  const [ticketsDom, telephonyDom, qaOpsDom, governanceDom] = await Promise.all([
+    readDomain('tickets'),
+    readDomain('telephony'),
+    readDomain('qaOps'),
+    readDomain('governance')
+  ]);
+
+  const nowIso = new Date().toISOString();
+  const stamp = nowIso.replace(/[:.]/g, '-');
+  const id = `bkp-${dateKey}-${stamp.slice(11, 19)}-${trigger}`;
+  const blobPath = `backups/${id}.json.gz`;
+
+  const snapshotPayload = {
+    meta: {
+      id,
+      dateKey,
+      createdAt: nowIso,
+      trigger,
+      createdBy
+    },
+    domains: {
+      tickets: ticketsDom.data,
+      telephony: telephonyDom.data,
+      qaOps: qaOpsDom.data,
+      governance: governanceDom.data
+    }
+  };
+
+  await writeRawObject(blobPath, snapshotPayload);
+
+  const summary = {
+    id,
+    blobPath,
+    dateKey,
+    createdAt: nowIso,
+    trigger,
+    createdBy,
+    counts: {
+      tickets: Array.isArray(ticketsDom.data?.tickets) ? ticketsDom.data.tickets.length : 0,
+      telephony: Array.isArray(telephonyDom.data?.telephony) ? telephonyDom.data.telephony.length : 0,
+      qaAudits: Array.isArray(qaOpsDom.data?.qaAudits) ? qaOpsDom.data.qaAudits.length : 0,
+      dialerCalls: Array.isArray(qaOpsDom.data?.dialerCalls) ? qaOpsDom.data.dialerCalls.length : 0,
+      coachingLogs: Array.isArray(qaOpsDom.data?.coachingLogs) ? qaOpsDom.data.coachingLogs.length : 0,
+      trainingBatches: Array.isArray(qaOpsDom.data?.trainingBatches) ? qaOpsDom.data.trainingBatches.length : 0,
+      users: Array.isArray(governanceDom.data?.users) ? governanceDom.data.users.length : 0,
+      rmDirectory: Array.isArray(governanceDom.data?.rmDirectory) ? governanceDom.data.rmDirectory.length : 0,
+      loginLogs: Array.isArray(governanceDom.data?.loginLogs) ? governanceDom.data.loginLogs.length : 0
+    }
+  };
+
+  const nextBackups = [summary, ...existing].slice(0, MAX_BACKUP_RETENTION);
+  await writeRawObject(BACKUP_INDEX_PATH, { updatedAt: nowIso, backups: nextBackups });
+  return { created: true, backup: summary, backups: nextBackups };
+}
+
+export async function getBackupSnapshot(backupId) {
+  const backups = await listBackups();
+  const target = backups.find((b) => b.id === backupId);
+  if (!target) return null;
+  const obj = await readRawObject(target.blobPath);
+  return obj?.data || null;
+}
+
+export async function restoreFullBackupSnapshot(backupId, restoredBy = 'admin') {
+  const snapshot = await getBackupSnapshot(backupId);
+  if (!snapshot?.domains) {
+    throw new Error('Backup snapshot not found or invalid.');
+  }
+
+  // Always capture a safety pre-restore backup first
+  await createFullBackupSnapshot({ trigger: 'pre_restore', createdBy: restoredBy });
+
+  const { tickets, telephony, qaOps, governance } = snapshot.domains;
+  if (tickets) await updateDomain('tickets', () => tickets);
+  if (telephony) await updateDomain('telephony', () => telephony);
+  if (qaOps) await updateDomain('qaOps', () => qaOps);
+  if (governance) await updateDomain('governance', () => governance);
+
+  const backups = await listBackups();
+  return { restoredId: backupId, restoredAt: new Date().toISOString(), backups };
+}
+

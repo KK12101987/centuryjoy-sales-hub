@@ -121,9 +121,9 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors shadow-sm print:hidden">
-      <div className="w-full px-4 sm:px-6">
+      <div className="w-full px-3 sm:px-4">
         {/* Row 1: Brand, Month Switcher & Right Utility Actions */}
-        <div className="flex items-center justify-between h-14 gap-2">
+        <div className="flex items-center justify-between h-14 gap-1.5">
           
           {/* Brand & Title */}
           <div className="flex items-center space-x-2 shrink-0 min-w-0">
@@ -450,10 +450,10 @@ export default function Navbar() {
                     setIsPwdModalOpen(true);
                   }}
                   title="Change Password"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-900 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-900 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
                 >
                 <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
-                <span className="hidden sm:inline">Change Password</span>
+                <span className="hidden 2xl:inline">Change Password</span>
               </button>
 
               {/* Logout button */}
@@ -471,17 +471,17 @@ export default function Navbar() {
         </div>
 
         {/* Row 2: Dedicated Two-Tier Hero Module Navigation Bar (Desktop & Tablet) */}
-        <nav className="hidden md:flex items-stretch justify-between gap-2.5 py-2.5 border-t border-slate-200/80 dark:border-slate-800/90 overflow-x-auto">
+        <nav className="hidden md:flex items-stretch justify-between gap-1.5 py-2 border-t border-slate-200/80 dark:border-slate-800/90 overflow-x-auto">
           {permittedModules.includes('consolidated') && (
             <button
               onClick={() => switchModule('consolidated')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'consolidated'
                   ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <LayoutDashboard className="w-5 h-5 shrink-0" />
+              <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
               <span>{consolidatedLabel}</span>
             </button>
           )}
@@ -489,13 +489,13 @@ export default function Navbar() {
           {permittedModules.includes('divisions') && (
             <button
               onClick={() => switchModule('divisions')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'divisions'
                   ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <Layers className="w-5 h-5 shrink-0" />
+              <Layers className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {currentUser.role === ROLES.MANAGER
                   ? 'My Division'
@@ -509,15 +509,15 @@ export default function Navbar() {
           {permittedModules.includes('l2') && (
             <button
               onClick={() => switchModule('l2')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'l2'
                   ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <CreditCard className="w-5 h-5 shrink-0" />
+              <CreditCard className="w-3.5 h-3.5 shrink-0" />
               <span>L2 Approvals</span>
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'l2' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
                 {(scopedTickets || tickets).length}
@@ -528,15 +528,15 @@ export default function Navbar() {
           {permittedModules.includes('productivity') && (
             <button
               onClick={() => switchModule('productivity')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'productivity'
                   ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <PhoneCall className="w-5 h-5 shrink-0" />
+              <PhoneCall className="w-3.5 h-3.5 shrink-0" />
               <span>RM Telephony</span>
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'productivity' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
                 {(scopedTelephony || telephony).length}
@@ -547,15 +547,15 @@ export default function Navbar() {
           {permittedModules.includes('qa') && (
             <button
               onClick={() => switchModule('qa')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'qa'
                   ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
               }`}
             >
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
               <span>{currentUser?.role === ROLES.RM ? 'Audited Scorecards' : 'QA Analytics'}</span>
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                 activeModule === 'qa' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
               }`}>
                 {(scopedQaAudits || qaAudits).length}
@@ -566,13 +566,13 @@ export default function Navbar() {
           {permittedModules.includes('users') && (
             <button
               onClick={() => switchModule('users')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'users'
                   ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-600/30 ring-1 ring-purple-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-purple-400/50 shadow-2xs'
               }`}
             >
-              <Users className="w-5 h-5 shrink-0" />
+              <Users className="w-3.5 h-3.5 shrink-0" />
               <span>Users & Scope</span>
             </button>
           )}
@@ -580,13 +580,13 @@ export default function Navbar() {
           {permittedModules.includes('training') && (
             <button
               onClick={() => switchModule('training')}
-              className={`flex-1 flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl text-[15px] font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
                 activeModule === 'training'
                   ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-lg shadow-orange-600/30 ring-1 ring-orange-400/50'
                   : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-orange-400/50 shadow-2xs'
               }`}
             >
-              <GraduationCap className="w-5 h-5 shrink-0" />
+              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
               <span>HR &amp; Training</span>
             </button>
           )}
