@@ -1110,7 +1110,7 @@ export default function UserManagement() {
                         ) : user.role === ROLES.CAPTAIN ? (
                           <div>
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                              Pod: {user.teamName || user.captainKey}
+                              Pod: {user.teamName || user.captainKey} {user.dialerId ? `• ${user.dialerId}` : ''}
                             </span>
                             <div className="text-[10px] text-slate-400 mt-0.5">Mgr: {user.managerKey}</div>
                           </div>
@@ -3307,6 +3307,16 @@ export default function UserManagement() {
                         ))}
                       </select>
                     </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Dialer Agent ID (Optional)</label>
+                    <input
+                      type="text"
+                      value={formData.dialerId || ''}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, dialerId: e.target.value }))}
+                      placeholder="e.g. Suvra_S"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none"
+                    />
                   </div>
                   <p className="text-[10px] text-emerald-700 dark:text-emerald-300 leading-tight">
                     • <strong>Supervisory Scope:</strong> Directly oversees assigned pod's telephony and call records in read-only review mode. QA scoring and uploads are disabled.
