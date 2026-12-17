@@ -99,16 +99,17 @@ export default function QcToolsSuite({
     const auditorMap = {};
     const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
     const checkpointCatalog = [
-      { key: 'qr', name: 'Century Promise QR Scanner Explanation', short1: 'Century', short2: 'Promise QR', match: ['qr', 'promise', 'scanner', 'marketing'], fishbone: 'materials', acpt: 'Agent' },
-      { key: 'loyalty', name: 'Contractor Loyalty Points Mention', short1: 'Contractor', short2: 'Points', match: ['loyalty', 'point', 'redemption', 'benefit'], fishbone: 'materials', acpt: 'Agent' },
-      { key: 'warranty', name: 'E-Warranty WhatsApp Dispatch Confirmation', short1: 'WhatsApp', short2: 'Warranty', match: ['whatsapp', 'warranty', 'e-warranty'], fishbone: 'method', acpt: 'Process' },
+      { key: 'qr', name: 'Century Promise QR Scanner Explanation', short1: 'Century', short2: 'Promise QR', match: ['qr', 'promise', 'scanner'], fishbone: 'materials', acpt: 'Agent' },
+      { key: 'loyalty', name: 'Contractor Loyalty Points Mention', short1: 'Contractor', short2: 'Points', match: ['loyalty', 'point', 'redemption', 'gratitude'], fishbone: 'materials', acpt: 'Agent' },
+      { key: 'warranty', name: 'E-Warranty WhatsApp Dispatch Confirmation', short1: 'WhatsApp', short2: 'Warranty', match: ['whatsapp', 'e-warranty', 'ewarranty'], fishbone: 'method', acpt: 'Process' },
       { key: 'tcw', name: 'TCW (Total Cover Warranty) Scheme Pitch', short1: 'TCW', short2: 'Pitch', match: ['tcw', 'upsell', 'scheme', 'century way', 'total cover warranty'], fishbone: 'method', acpt: 'Agent' },
-      { key: 'aid', name: 'AID Club Benefits Pitch', short1: 'AID Club', short2: 'Benefits', match: ['aid', 'club', 'gtm'], fishbone: 'materials', acpt: 'Process' },
+      { key: 'aid', name: 'AID Club Benefits Pitch', short1: 'AID Club', short2: 'Benefits', match: ['aid', 'club', 'gtm', 'natural veneer', 'laminates'], fishbone: 'materials', acpt: 'Process' },
       { key: 'stage', name: 'Project Stage Verification', short1: 'Stage', short2: 'Verify', match: ['project', 'stage', 'registration', 'pricing'], fishbone: 'method', acpt: 'Process' },
       { key: 'closure', name: 'Customer Call Closure Verbiage', short1: 'Call', short2: 'Closure', match: ['closure', 'closing', 'follow', 'callback'], fishbone: 'method', acpt: 'Process' },
-      { key: 'softskill', name: 'Proper Hold Verbiage & Voice Modulation', short1: 'Voice &', short2: 'Softskills', match: ['soft', 'hold', 'tone', 'voice', 'objection'], fishbone: 'manpower', acpt: 'Agent' },
+      { key: 'softskill', name: 'Proper Hold Verbiage & Voice Modulation', short1: 'Voice &', short2: 'Softskills', match: ['soft', 'hold', 'tone', 'voice', 'objection', 'professionalism'], fishbone: 'manpower', acpt: 'Agent' },
       { key: 'greeting', name: 'Brand Induction & Rapport Building', short1: 'Brand', short2: 'Greeting', match: ['greet', 'intro', 'rapport', 'opening'], fishbone: 'method', acpt: 'Agent' },
-      { key: 'crm', name: 'CRM Logging & Escalation Disposition', short1: 'CRM', short2: 'Logging', match: ['crm', 'disposition', 'note', 'escalat', 'dispute'], fishbone: 'measurement', acpt: 'Technology' }
+      { key: 'crm', name: 'CRM Logging & Escalation Disposition', short1: 'CRM', short2: 'Logging', match: ['crm', 'disposition', 'note', 'escalat', 'dispute'], fishbone: 'measurement', acpt: 'Technology' },
+      { key: 'other', name: 'Other / Uncategorized Historical (<85%)', short1: 'Other', short2: 'Historical', match: [], fishbone: 'method', acpt: 'Process' }
     ];
 
     const cpCounts = {};
@@ -131,6 +132,11 @@ export default function QcToolsSuite({
       const parsedDate = dStr ? new Date(dStr) : null;
       const dayKey = parsedDate && !isNaN(parsedDate.getTime()) ? dayKeys[parsedDate.getDay()] : 'mon';
 
+      const rawMissed = String(a.pointer_missed || '').trim();
+      const hasExplicitMissed = Boolean(rawMissed && rawMissed.toLowerCase() !== 'na' && rawMissed.toLowerCase() !== 'n/a' && rawMissed !== '—');
+      const isClean100 = !a.is_fatal && Number(a.overall_score || 0) >= 100 && !hasExplicitMissed;
+      if (isClean100) return;
+
       const missedText = String(a.pointer_missed || a.observation || a.feedback || '').toLowerCase();
       if (missedText.includes('noise') || missedText.includes('dialer') || missedText.includes('audio') || missedText.includes('drop') || missedText.includes('latency')) {
         techNoiseCount += 1;
@@ -141,21 +147,21 @@ export default function QcToolsSuite({
 
       const matchedKeys = new Set();
       checkpointCatalog.forEach((cp) => {
-        if (cp.match.some((kw) => missedText.includes(kw))) matchedKeys.add(cp.key);
+        if (cp.match.length > 0 && cp.match.some((kw) => missedText.includes(kw))) matchedKeys.add(cp.key);
       });
 
       if (matchedKeys.size === 0) {
-        if (a.introduction !== undefined && Number(a.introduction) < 5) matchedKeys.add('greeting');
-        if (a.project_registration !== undefined && Number(a.project_registration) < 15) matchedKeys.add('stage');
-        if (a.upsell !== undefined && Number(a.upsell) < 20) matchedKeys.add('tcw');
-        if (a.marketing_benefit !== undefined && Number(a.marketing_benefit) < 20) matchedKeys.add('qr');
-        if (a.call_closure !== undefined && Number(a.call_closure) < 2) matchedKeys.add('closure');
-        if (a.softskill !== undefined && Number(a.softskill) < 5) matchedKeys.add('softskill');
-        if (Number(a.redemption) === 0) matchedKeys.add('loyalty');
-        if (Number(a.gtm_adherence) === 0) matchedKeys.add('aid');
-        if (Number(a.crm_update) === 0) matchedKeys.add('crm');
+        if (a.introduction !== undefined && a.introduction !== 'NA' && Number(a.introduction) < 4) matchedKeys.add('greeting');
+        if (a.project_registration !== undefined && a.project_registration !== 'NA' && Number(a.project_registration) < 7) matchedKeys.add('stage');
+        if (a.product_fitment !== undefined && a.product_fitment !== 'NA' && Number(a.product_fitment) < 10) matchedKeys.add('tcw');
+        if (a.marketing_benefit !== undefined && a.marketing_benefit !== 'NA' && Number(a.marketing_benefit) < 15) matchedKeys.add('qr');
+        if (a.call_closure !== undefined && a.call_closure !== 'NA' && Number(a.call_closure) < 2) matchedKeys.add('closure');
+        if (a.softskill !== undefined && a.softskill !== 'NA' && Number(a.softskill) < 2) matchedKeys.add('softskill');
+        if (a.redemption !== undefined && a.redemption !== 'NA' && Number(a.redemption) === 0) matchedKeys.add('loyalty');
+        if (a.gtm_adherence !== undefined && a.gtm_adherence !== 'NA' && Number(a.gtm_adherence) === 0) matchedKeys.add('aid');
+        if (a.crm_update !== undefined && a.crm_update !== 'NA' && Number(a.crm_update) === 0) matchedKeys.add('crm');
         if (matchedKeys.size === 0 && (a.is_fatal || Number(a.overall_score || 0) < 85)) {
-          matchedKeys.add('qr');
+          matchedKeys.add('other');
         }
       }
 
