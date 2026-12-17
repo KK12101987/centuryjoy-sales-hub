@@ -2142,7 +2142,7 @@ export function DataProvider({ children }) {
     return promotedCandidate;
   };
 
-  const addNewTeam = ({
+  const addNewTeam = async ({
     teamName,
     seniorManager = 'Arijit Nath',
     captainName = '',
@@ -2159,16 +2159,23 @@ export function DataProvider({ children }) {
       : [...customTeams, cleanTeam];
     setCustomTeams(nextCustomTeams);
 
+    const nextRemovedTeams = (removedTeams || []).filter((t) => t.toLowerCase() !== cleanTeam.toLowerCase());
+    if (nextRemovedTeams.length !== (removedTeams || []).length) {
+      setRemovedTeams(nextRemovedTeams);
+    }
+
     const cleanCaptain = (captainName || '').trim();
     let updatedRms = [...rmDirectory];
     if (cleanCaptain) {
       const idx = updatedRms.findIndex((r) => r.rm_name.toLowerCase() === cleanCaptain.toLowerCase());
-      if (idx >= 0 && !isNewCaptain) {
+      if (idx >= 0) {
         updatedRms[idx] = {
           ...updatedRms[idx],
           team_name: cleanTeam,
           captain_name: cleanCaptain,
           manager_name: seniorManager,
+          ...(captainDetails?.dialerId ? { dialer_id: captainDetails.dialerId } : {}),
+          ...(captainDetails?.mobileNumber ? { mobile_number: captainDetails.mobileNumber } : {}),
           designation: 'Pod Captain',
           status: 'active',
         };
@@ -2213,8 +2220,9 @@ export function DataProvider({ children }) {
     const nextHierarchy = { ...hierarchy, tree };
     setHierarchy(nextHierarchy);
 
-    syncGovernanceSnapshot({
+    await syncGovernanceSnapshot({
       customTeams: nextCustomTeams,
+      removedTeams: nextRemovedTeams,
       rmDirectory: updatedRms,
       hierarchy: nextHierarchy,
     });
@@ -2491,7 +2499,14 @@ export function DataProvider({ children }) {
     const res = await mutateCloud({ action: 'user_delete', email });
     if (Array.isArray(res.users)) {
       setUsers(res.users);
-      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        users: res.users,
+        ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
+        ...(res.hierarchy ? { hierarchy: res.hierarchy } : {})
+      };
+      if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
+      if (res.hierarchy) setHierarchy(res.hierarchy);
       persistCacheSnapshot();
     }
     return true;

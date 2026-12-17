@@ -43,6 +43,7 @@ export default function QcToolsSuite({
   activeDatasetMeta,
   onOpenUploadModal,
   onNavigateToScorecard,
+  onOpenAudit,
   canAudit = false,
   canUploadQA = false,
   onRestoreDefault,
@@ -50,6 +51,31 @@ export default function QcToolsSuite({
   hasFullQaSuite = true
 }) {
   const [subgroupSize, setSubgroupSize] = useState('one');
+  const [defectDrilldown, setDefectDrilldown] = useState(null);
+
+  const openCheckSheetDrilldown = (defectName, dayLabel, auditList) => {
+    if (!auditList || auditList.length === 0) return;
+    setDefectDrilldown({ defectName, dayLabel, audits: auditList });
+  };
+
+  const renderCheckSheetCell = (count, defectName, dayLabel, auditList, isTotalCol = false) => {
+    if (!count || !auditList || auditList.length === 0) {
+      return <span>{count ?? 0}</span>;
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => openCheckSheetDrilldown(defectName, dayLabel, auditList)}
+        className={`underline decoration-indigo-500/70 underline-offset-2 font-bold cursor-pointer hover:scale-110 transition-transform ${
+          isTotalCol ? 'text-indigo-700 dark:text-indigo-300' : 'text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200'
+        }`}
+        title={`Click to view ${auditList.length} audit(s) marked with ${defectName} (${dayLabel})`}
+      >
+        {count}
+      </button>
+    );
+  };
+
   const isAll = selectedMonth === 'all';
 
   const p = useMemo(() => {
@@ -76,7 +102,7 @@ export default function QcToolsSuite({
       { key: 'qr', name: 'Century Promise QR Scanner Explanation', short1: 'Century', short2: 'Promise QR', match: ['qr', 'promise', 'scanner', 'marketing'], fishbone: 'materials', acpt: 'Agent' },
       { key: 'loyalty', name: 'Contractor Loyalty Points Mention', short1: 'Contractor', short2: 'Points', match: ['loyalty', 'point', 'redemption', 'benefit'], fishbone: 'materials', acpt: 'Agent' },
       { key: 'warranty', name: 'E-Warranty WhatsApp Dispatch Confirmation', short1: 'WhatsApp', short2: 'Warranty', match: ['whatsapp', 'warranty', 'e-warranty'], fishbone: 'method', acpt: 'Process' },
-      { key: 'tcw', name: 'TCW (The Century Way) Scheme Pitch', short1: 'TCW', short2: 'Pitch', match: ['tcw', 'upsell', 'scheme', 'century way'], fishbone: 'method', acpt: 'Agent' },
+      { key: 'tcw', name: 'TCW (Total Cover Warranty) Scheme Pitch', short1: 'TCW', short2: 'Pitch', match: ['tcw', 'upsell', 'scheme', 'century way', 'total cover warranty'], fishbone: 'method', acpt: 'Agent' },
       { key: 'aid', name: 'AID Club Benefits Pitch', short1: 'AID Club', short2: 'Benefits', match: ['aid', 'club', 'gtm'], fishbone: 'materials', acpt: 'Process' },
       { key: 'stage', name: 'Project Stage Verification', short1: 'Stage', short2: 'Verify', match: ['project', 'stage', 'registration', 'pricing'], fishbone: 'method', acpt: 'Process' },
       { key: 'closure', name: 'Customer Call Closure Verbiage', short1: 'Call', short2: 'Closure', match: ['closure', 'closing', 'follow', 'callback'], fishbone: 'method', acpt: 'Process' },
@@ -87,7 +113,11 @@ export default function QcToolsSuite({
 
     const cpCounts = {};
     checkpointCatalog.forEach((c) => {
-      cpCounts[c.key] = { name: c.name, short1: c.short1, short2: c.short2, fishbone: c.fishbone, acpt: c.acpt, sun: 0, mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, total: 0 };
+      cpCounts[c.key] = {
+        name: c.name, short1: c.short1, short2: c.short2, fishbone: c.fishbone, acpt: c.acpt,
+        sun: 0, mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, total: 0,
+        auditsByDay: { sun: [], mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], total: [] }
+      };
     });
 
     let techNoiseCount = 0;
@@ -132,6 +162,8 @@ export default function QcToolsSuite({
       matchedKeys.forEach((k) => {
         cpCounts[k][dayKey] += 1;
         cpCounts[k].total += 1;
+        cpCounts[k].auditsByDay[dayKey].push(a);
+        cpCounts[k].auditsByDay.total.push(a);
       });
     });
 
@@ -155,6 +187,22 @@ export default function QcToolsSuite({
       }),
       { sun: 0, mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, total: 0 }
     );
+    const totalsAudits = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'total'].reduce((acc, dk) => {
+      const seenIds = new Set();
+      const list = [];
+      rows.forEach((r) => {
+        (r.auditsByDay?.[dk] || []).forEach((au) => {
+          const uid = au.id || `${au.rm_name}-${au.audit_date}-${au.mobile_number}`;
+          if (!seenIds.has(uid)) {
+            seenIds.add(uid);
+            list.push(au);
+          }
+        });
+      });
+      acc[dk] = list;
+      return acc;
+    }, {});
+    totals.auditsByDay = totalsAudits;
     const totalDefects = totals.total;
 
     const fbTotals = { method: 0, materials: 0, measurement: 0, manpower: 0, environment: techNoiseCount, machine: 0 };
@@ -1048,28 +1096,65 @@ export default function QcToolsSuite({
                     <td className="bg-[#ffcc80] dark:bg-amber-900/40 text-black dark:text-amber-100 font-semibold text-left px-3 py-1.5 border border-black dark:border-slate-700">
                       {row.name}
                     </td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.sun}</td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.mon}</td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.tue}</td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.wed}</td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.thu}</td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.fri}</td>
-                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">{row.sat}</td>
-                    <td className="bg-[#ffcc80] dark:bg-amber-900/50 border border-black dark:border-slate-700 font-bold text-slate-900 dark:text-white font-mono">{row.total}</td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.sun, row.name, 'Sunday', row.auditsByDay?.sun)}
+                    </td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.mon, row.name, 'Monday', row.auditsByDay?.mon)}
+                    </td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.tue, row.name, 'Tuesday', row.auditsByDay?.tue)}
+                    </td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.wed, row.name, 'Wednesday', row.auditsByDay?.wed)}
+                    </td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.thu, row.name, 'Thursday', row.auditsByDay?.thu)}
+                    </td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.fri, row.name, 'Friday', row.auditsByDay?.fri)}
+                    </td>
+                    <td className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-black dark:border-slate-700 font-mono">
+                      {renderCheckSheetCell(row.sat, row.name, 'Saturday', row.auditsByDay?.sat)}
+                    </td>
+                    <td className="bg-[#ffcc80] dark:bg-amber-900/50 border border-black dark:border-slate-700 font-bold text-slate-900 dark:text-white font-mono">
+                      {renderCheckSheetCell(row.total, row.name, 'All Days', row.auditsByDay?.total, true)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="bg-[#1a237e] text-white font-bold text-xs">
                   <td className="py-2 px-3 border border-black dark:border-slate-700 text-right uppercase tracking-wider">TOTAL</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.sun ?? '-'}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.mon ?? '-'}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.tue ?? '-'}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.wed ?? '-'}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.thu ?? '-'}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.fri ?? '-'}</td>
-                  <td className="py-2 border border-black dark:border-slate-700 font-mono">{p.checkSheet?.totals?.sat ?? '-'}</td>
-                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">{p.checkSheet?.totals?.total ?? '-'}</td>
+                  {[
+                    { key: 'sun', label: 'Sunday' },
+                    { key: 'mon', label: 'Monday' },
+                    { key: 'tue', label: 'Tuesday' },
+                    { key: 'wed', label: 'Wednesday' },
+                    { key: 'thu', label: 'Thursday' },
+                    { key: 'fri', label: 'Friday' },
+                    { key: 'sat', label: 'Saturday' },
+                  ].map((d) => {
+                    const cnt = p.checkSheet?.totals?.[d.key] ?? 0;
+                    const list = p.checkSheet?.totals?.auditsByDay?.[d.key] || [];
+                    return (
+                      <td key={d.key} className="py-2 border border-black dark:border-slate-700 font-mono">
+                        {cnt > 0 && list.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => openCheckSheetDrilldown('All Defect Types', d.label, list)}
+                            className="underline decoration-white/80 underline-offset-2 font-bold text-white hover:text-amber-300 cursor-pointer"
+                            title={`Click to view ${list.length} audit(s) on ${d.label}`}
+                          >
+                            {cnt}
+                          </button>
+                        ) : (cnt ?? '-')}
+                      </td>
+                    );
+                  })}
+                  <td className="bg-[#d1d5db] dark:bg-slate-700 text-black dark:text-white border border-black dark:border-slate-700 font-mono text-sm font-extrabold">
+                    {renderCheckSheetCell(p.checkSheet?.totals?.total ?? 0, 'All Defect Types', 'All Days', p.checkSheet?.totals?.auditsByDay?.total, true)}
+                  </td>
                 </tr>
               </tfoot>
             </table>
@@ -1887,6 +1972,87 @@ export default function QcToolsSuite({
               <p className="text-xs text-purple-800 dark:text-purple-300 mt-1 leading-relaxed font-medium">
                 {p.acpt.observation || ''}
               </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Check Sheet Defect Audits Drill-Down Modal */}
+      {defectDrilldown && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-8">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  Check Sheet Defect Drill-Down • {defectDrilldown.dayLabel}
+                </div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
+                  {defectDrilldown.defectName} ({defectDrilldown.audits.length} {defectDrilldown.audits.length === 1 ? 'Audit' : 'Audits'})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Click any audit row below to open its full Audit Scorecard and listen to the call recording.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDefectDrilldown(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[420px] overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-2 px-2.5">Date &amp; ID</th>
+                    <th className="py-2 px-2.5">RM Agent</th>
+                    <th className="py-2 px-2.5">Team</th>
+                    <th className="py-2 px-2.5">Auditor</th>
+                    <th className="py-2 px-2.5">Score %</th>
+                    <th className="py-2 px-2.5">Missed Pointers / Feedback</th>
+                    <th className="py-2 px-2.5 text-right">Audit Sheet</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {defectDrilldown.audits.map((a, idx) => {
+                    const hasAudio = Boolean(a.recording_file || (a.recordings && a.recordings.length > 0) || a.dialer_call_id || a.mobile_number);
+                    return (
+                      <tr
+                        key={a.id || idx}
+                        onClick={() => {
+                          setDefectDrilldown(null);
+                          if (onOpenAudit) onOpenAudit(a);
+                          else if (onNavigateToScorecard) onNavigateToScorecard();
+                        }}
+                        className="hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2 px-2.5 whitespace-nowrap">
+                          <div className="font-semibold text-slate-900 dark:text-white">{a.audit_date || a.call_date || '—'}</div>
+                          <div className="text-[10px] font-mono text-slate-400">#{a.id}</div>
+                        </td>
+                        <td className="py-2 px-2.5 font-semibold text-slate-900 dark:text-white">{a.rm_name || '—'}</td>
+                        <td className="py-2 px-2.5 text-indigo-600 dark:text-indigo-400 font-medium">{a.team_name || a.franchise || '—'}</td>
+                        <td className="py-2 px-2.5 text-slate-600 dark:text-slate-300">{a.auditor_name || '—'}</td>
+                        <td className="py-2 px-2.5 font-mono font-bold">
+                          <span className={a.is_fatal || Number(a.overall_score || 0) === 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}>
+                            {a.is_fatal ? '0.0% (Fatal)' : `${Number(a.overall_score || 0).toFixed(1)}%`}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2.5 text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={a.pointer_missed || a.observation || a.feedback || ''}>
+                          {a.pointer_missed || a.observation || a.feedback || '—'}
+                        </td>
+                        <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">
+                            {hasAudio ? '🎧 Open & Listen' : 'Open Sheet'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

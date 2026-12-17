@@ -100,7 +100,7 @@ export const PARAMETERS = [
     medium: 7.5,
     subWeights: [5, 5, 5],
     subParameters: [
-      "TCW",
+      "TCW (Total Cover Warranty) Scheme Pitch",
       "Upgrading the AID Club Membership and informing about the key benefits.",
       "Inform updated benefits Century Providing for Laminates (If eligible) and NV (Natural Veneer)."
     ]
@@ -170,6 +170,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
   const { 
     rmDirectory, 
     qaAudits,
+    dialerCalls,
     addQaAudit, 
     currentUser: contextUser, 
     customTeams, 
@@ -1315,33 +1316,62 @@ Confidential • Century Joy Quality Assurance Division`;
           </div>
         </div>
 
-        {!auditTarget?.isHistorical && ((auditTarget?.recordings && auditTarget.recordings.length > 0) || auditTarget?.recording_file) && (
-          <div className="mt-4 p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-2">
-              Call Recording Playback
+        {(() => {
+          const directRecs = (auditTarget?.recordings && auditTarget.recordings.length > 0)
+            ? auditTarget.recordings
+            : (auditTarget?.recording_file ? [{ url: auditTarget.recording_file, duration: auditTarget.call_duration || callDuration }] : []);
+          const fallbackCall = directRecs.length === 0 && auditTarget
+            ? (dialerCalls || []).find((c) => {
+                if (auditTarget.dialer_call_id && String(c.id) === String(auditTarget.dialer_call_id)) return Boolean(c.recording_file || (c.recordings && c.recordings.length));
+                const pA = String(auditTarget.mobile_number || auditTarget.phone_no || '').replace(/\D/g, '').slice(-10);
+                const pB = String(c.phone_no || c.mobile_number || '').replace(/\D/g, '').slice(-10);
+                return pA && pB && pA === pB && Boolean(c.recording_file || (c.recordings && c.recordings.length));
+              })
+            : null;
+          const recs = directRecs.length > 0
+            ? directRecs
+            : (fallbackCall?.recordings?.length
+                ? fallbackCall.recordings
+                : (fallbackCall?.recording_file ? [{ url: fallbackCall.recording_file, duration: fallbackCall.call_duration || auditTarget?.call_duration || callDuration }] : []));
+          if (recs.length === 0) return null;
+          return (
+            <div className="mt-4 p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-2">
+                Call Recording Playback
+              </div>
+              <div className="flex flex-col gap-2">
+                {recs.map((rec, idx) => {
+                  const audioHref = resolveAudioPlaybackUrl(rec.url);
+                  return (
+                    <div key={idx} className="flex flex-wrap items-center gap-3">
+                      <audio
+                        controls
+                        preload="metadata"
+                        src={audioHref}
+                        className="h-8 w-full max-w-md"
+                      />
+                      {rec.duration && (
+                        <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
+                          {rec.duration}
+                        </span>
+                      )}
+                      {audioHref && (
+                        <a
+                          href={audioHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        >
+                          Open Call Link ↗
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-col gap-2">
-              {(auditTarget.recordings && auditTarget.recordings.length > 0
-                ? auditTarget.recordings
-                : [{ url: auditTarget.recording_file, duration: auditTarget.call_duration || callDuration }]
-              ).map((rec, idx) => (
-                <div key={idx} className="flex flex-wrap items-center gap-3">
-                  <audio
-                    controls
-                    preload="metadata"
-                    src={resolveAudioPlaybackUrl(rec.url)}
-                    className="h-8 w-full max-w-md"
-                  />
-                  {rec.duration && (
-                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
-                      {rec.duration}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {msg && (
           <div className="mt-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">

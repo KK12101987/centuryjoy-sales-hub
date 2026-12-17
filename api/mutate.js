@@ -1603,7 +1603,34 @@ export default async function handler(req, res) {
         if (target.isProtected) throw new Error('Protected system accounts cannot be deleted or suspended.');
 
         if (action === 'user_delete') {
-          return { ...cur, users: list.filter((x) => (x.email || '').toLowerCase() !== targetEmail) };
+          const nextUsers = list.filter((x) => (x.email || '').toLowerCase() !== targetEmail);
+          const targetNames = new Set(
+            [target.name, target.rmName].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean)
+          );
+          const targetDialer = String(target.dialerId || '').trim().toLowerCase();
+          const nextDir = (cur.rmDirectory || []).filter((r) => {
+            const rEmail = String(r.email || '').trim().toLowerCase();
+            const rName = String(r.rm_name || '').trim().toLowerCase();
+            const rDialer = String(r.dialer_id || '').trim().toLowerCase();
+            if (rEmail && rEmail === targetEmail) return false;
+            if (targetNames.has(rName)) return false;
+            if (targetDialer && rDialer && rDialer === targetDialer) return false;
+            return true;
+          });
+          const nextTree = JSON.parse(JSON.stringify(cur.hierarchy?.tree || {}));
+          for (const mk in nextTree) {
+            for (const ck in nextTree[mk]) {
+              nextTree[mk][ck] = (nextTree[mk][ck] || []).filter(
+                (ag) => !targetNames.has(String(ag || '').trim().toLowerCase())
+              );
+            }
+          }
+          return {
+            ...cur,
+            users: nextUsers,
+            rmDirectory: nextDir,
+            hierarchy: { ...(cur.hierarchy || {}), tree: nextTree }
+          };
         }
         const nextStatus = target.status === 'active' ? 'suspended' : 'active';
         return {
@@ -1615,6 +1642,8 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         users: (gov.users || []).map(sanitizeUserForClient),
+        rmDirectory: gov.rmDirectory || [],
+        hierarchy: gov.hierarchy || null,
         versions: manifest.versions
       });
     }

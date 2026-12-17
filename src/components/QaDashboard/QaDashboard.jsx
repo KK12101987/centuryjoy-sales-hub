@@ -500,7 +500,7 @@ export default function QaDashboard() {
       { checkpoint: "Century Promise QR Scanner Explanation", count: 76, category: "Product" },
       { checkpoint: "Contractor Loyalty Points Mention", count: 63, category: "Marketing" },
       { checkpoint: "E-Warranty WhatsApp Dispatch Confirmation", count: 49, category: "Process" },
-      { checkpoint: "TCW (The Century Way) Scheme Pitch", count: 28, category: "Marketing" },
+      { checkpoint: "TCW (Total Cover Warranty) Scheme Pitch", count: 28, category: "Marketing" },
       { checkpoint: "AID Club Benefits Pitch", count: 22, category: "Product" },
       { checkpoint: "Project Stage Verification", count: 18, category: "Registration" },
       { checkpoint: "Customer Call Closure Verbiage", count: 12, category: "Softskill" },
@@ -606,7 +606,7 @@ export default function QaDashboard() {
         { name: "Century Promise QR Scanner", kolkata: 22, siliguri: 18, patna: 16, guwahati: 12, ranchi: 8, total: 76 },
         { name: "Contractor Loyalty Points", kolkata: 18, siliguri: 15, patna: 14, guwahati: 10, ranchi: 6, total: 63 },
         { name: "E-Warranty WhatsApp Confirmation", kolkata: 14, siliguri: 12, patna: 10, guwahati: 8, ranchi: 5, total: 49 },
-        { name: "TCW (The Century Way) Pitch", kolkata: 8, siliguri: 7, patna: 6, guwahati: 4, ranchi: 3, total: 28 },
+        { name: "TCW (Total Cover Warranty) Scheme Pitch", kolkata: 8, siliguri: 7, patna: 6, guwahati: 4, ranchi: 3, total: 28 },
         { name: "AID Club Benefits Upgradation", kolkata: 6, siliguri: 5, patna: 5, guwahati: 4, ranchi: 2, total: 22 },
         { name: "Call Closure Professionalism", kolkata: 4, siliguri: 3, patna: 2, guwahati: 2, ranchi: 1, total: 12 },
         { name: "Proper Hold Verbiage", kolkata: 3, siliguri: 2, patna: 1, guwahati: 1, ranchi: 1, total: 8 }
@@ -1420,6 +1420,7 @@ export default function QaDashboard() {
             activeDatasetMeta={activeDatasetMeta}
             onOpenUploadModal={() => openUploadModal('qa')}
             onNavigateToScorecard={() => setActiveTab('scorecard')}
+            onOpenAudit={handleViewAudit}
             canAudit={canAudit}
             canUploadQA={canUploadQA}
             onRestoreDefault={() => {
