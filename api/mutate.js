@@ -41,6 +41,36 @@ function isDevUser(u) {
   return email === 'kushal.centuryply@gmail.com' || email.includes('kushal') || desig.includes('developer');
 }
 
+function upsertUserIntoRmDirectory(cur, userObj) {
+  const nextDir = [...(cur.rmDirectory || [])];
+  if (!userObj || (userObj.role !== 'rm' && !(userObj.role === 'captain' && userObj.dialerId))) {
+    return nextDir;
+  }
+  const rmNameVal = String(userObj.rmName || userObj.name || '').trim();
+  const dIdVal = String(userObj.dialerId || '').trim();
+  const dIdx = nextDir.findIndex((r) =>
+    (userObj.email && (r.email || '').toLowerCase() === userObj.email.toLowerCase()) ||
+    (dIdVal && (r.dialer_id || '').toLowerCase() === dIdVal.toLowerCase()) ||
+    (rmNameVal && (r.rm_name || '').toLowerCase() === rmNameVal.toLowerCase())
+  );
+  const prev = dIdx >= 0 ? nextDir[dIdx] : null;
+  const rec = {
+    ...(prev || { id: Date.now() + Math.floor(Math.random() * 1000) }),
+    rm_name: rmNameVal,
+    dialer_id: dIdVal || prev?.dialer_id || '',
+    team_name: normalizeTeamName(userObj.teamName || prev?.team_name || 'Digital Joy'),
+    captain_name: userObj.role === 'captain' ? userObj.name : (userObj.captainKey || prev?.captain_name || 'Direct Supervision'),
+    manager_name: (userObj.managerKey && userObj.managerKey !== 'all') ? userObj.managerKey : (prev?.manager_name || 'Direct Supervision'),
+    email: userObj.email,
+    mobile_number: userObj.mobile || prev?.mobile_number || '',
+    designation: userObj.designation || (userObj.role === 'captain' ? 'Pod Captain' : 'Relationship Manager'),
+    status: userObj.status === 'suspended' ? 'inactive' : 'active'
+  };
+  if (dIdx >= 0) nextDir[dIdx] = rec;
+  else nextDir.push(rec);
+  return nextDir;
+}
+
 function canConductAudits(u) {
   if (!u) return false;
   if (u.role === 'manager' || u.role === 'captain' || u.role === 'viewer') return false;
@@ -1467,13 +1497,16 @@ export default async function handler(req, res) {
           createdAt: new Date().toISOString(),
           temporaryPassword: rawPwd
         };
-        return { ...cur, users: [...list, created] };
+        const nextUsers = [...list, created];
+        const nextDir = upsertUserIntoRmDirectory(cur, created);
+        return { ...cur, users: nextUsers, rmDirectory: nextDir };
       });
 
       return res.status(200).json({
         success: true,
         user: sanitizeUserForClient(created),
         users: (gov.users || []).map(sanitizeUserForClient),
+        rmDirectory: gov.rmDirectory || [],
         temporaryPassword: created.temporaryPassword,
         versions: manifest.versions
       });
@@ -1545,13 +1578,15 @@ export default async function handler(req, res) {
         };
         const nextUsers = [...list];
         nextUsers[idx] = updatedUser;
-        return { ...cur, users: nextUsers };
+        const nextDir = upsertUserIntoRmDirectory(cur, updatedUser);
+        return { ...cur, users: nextUsers, rmDirectory: nextDir };
       });
 
       return res.status(200).json({
         success: true,
         user: sanitizeUserForClient(updatedUser),
         users: (gov.users || []).map(sanitizeUserForClient),
+        rmDirectory: gov.rmDirectory || [],
         versions: manifest.versions
       });
     }

@@ -2458,7 +2458,12 @@ export function DataProvider({ children }) {
     const res = await mutateCloud({ action: 'user_create', user: userData });
     if (Array.isArray(res.users)) {
       setUsers(res.users);
-      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        users: res.users,
+        ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {})
+      };
+      if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
       persistCacheSnapshot();
     }
     return res.user;
@@ -2468,7 +2473,12 @@ export function DataProvider({ children }) {
     const res = await mutateCloud({ action: 'user_update', email, updates });
     if (Array.isArray(res.users)) {
       setUsers(res.users);
-      cacheSnapshotRef.current.governance = { ...cacheSnapshotRef.current.governance, users: res.users };
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        users: res.users,
+        ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {})
+      };
+      if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
       persistCacheSnapshot();
     }
     if (currentUser && (currentUser.email || '').toLowerCase() === (email || '').toLowerCase() && res.user) {

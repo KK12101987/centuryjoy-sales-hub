@@ -339,8 +339,27 @@ export default function UserManagement() {
 
   // Active & Inactive RMs
   const activeRms = useMemo(() => {
-    return (rmDirectory || []).filter((r) => r.status !== 'inactive');
-  }, [rmDirectory]);
+    const dirActive = (rmDirectory || []).filter((r) => r.status !== 'inactive');
+    const seenNames = new Set(dirActive.map((r) => (r.rm_name || '').toLowerCase().trim()));
+    const seenDialers = new Set(dirActive.map((r) => (r.dialer_id || '').toLowerCase().trim()).filter(Boolean));
+    const fromUsers = (users || [])
+      .filter((u) => u.role === ROLES.RM && u.status !== 'suspended')
+      .filter((u) => {
+        const nm = (u.rmName || u.name || '').toLowerCase().trim();
+        const dl = (u.dialerId || '').toLowerCase().trim();
+        return nm && !seenNames.has(nm) && (!dl || !seenDialers.has(dl));
+      })
+      .map((u) => ({
+        rm_name: u.rmName || u.name,
+        dialer_id: u.dialerId || '',
+        team_name: u.teamName || 'Digital Joy',
+        captain_name: u.captainKey || '—',
+        manager_name: u.managerKey && u.managerKey !== 'all' ? u.managerKey : '—',
+        email: u.email,
+        status: 'active',
+      }));
+    return [...dirActive, ...fromUsers];
+  }, [rmDirectory, users]);
 
   const inactiveRms = useMemo(() => {
     return (rmDirectory || []).filter((r) => r.status === 'inactive');
