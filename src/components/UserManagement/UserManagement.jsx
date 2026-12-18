@@ -126,6 +126,7 @@ export default function UserManagement() {
     currentUser, 
     users, 
     createUser,
+    syncMissingLogins,
     updateUser,
     deleteUser,
     toggleUserStatus,
@@ -321,6 +322,40 @@ export default function UserManagement() {
       .filter((t) => !removedList.some((rt) => rt.toLowerCase() === t.toLowerCase()))
       .sort();
   }, [rmDirectory, customTeams, removedTeams]);
+
+  // Active `rmDirectory` members without a matching login account in `users`
+  const missingLoginRms = useMemo(() => {
+    const userEmails = new Set((users || []).map((u) => String(u.email || '').trim().toLowerCase()).filter(Boolean));
+    const userNames = new Set((users || []).flatMap((u) => [u.rmName, u.name]).map((v) => String(v || '').trim().toLowerCase()).filter(Boolean));
+    const userDialers = new Set((users || []).map((u) => String(u.dialerId || '').trim().toLowerCase()).filter(Boolean));
+    return (rmDirectory || []).filter((r) => {
+      if (!r || r.status === 'inactive') return false;
+      const rn = String(r.rm_name || '').trim().toLowerCase();
+      const re = String(r.email || '').trim().toLowerCase();
+      const rd = String(r.dialer_id || '').trim().toLowerCase();
+      if (!rn) return false;
+      if ((re && userEmails.has(re)) || userNames.has(rn) || (rd && userDialers.has(rd))) return false;
+      return true;
+    });
+  }, [rmDirectory, users]);
+
+  const handleSyncMissingLogins = async (teamName = '') => {
+    if (!syncMissingLogins) return;
+    try {
+      const created = await syncMissingLogins(teamName);
+      if (created.length === 0) {
+        setAlertMsg({ type: 'success', text: 'All active directory members already have login accounts.' });
+      } else {
+        const preview = created.map((c) => `${c.name} (${c.email} / Temp Pass: ${c.temporaryPassword})`).join(', ');
+        setAlertMsg({
+          type: 'success',
+          text: `Provisioned ${created.length} missing login account(s): ${preview}`,
+        });
+      }
+    } catch (err) {
+      setAlertMsg({ type: 'error', text: err?.message || 'Failed to sync missing logins.' });
+    }
+  };
 
   // Filtered users for Tab 1 User Accounts
   const filteredUsers = useMemo(() => {
@@ -1108,13 +1143,26 @@ export default function UserManagement() {
               </select>
             </div>
 
-            <button
-              onClick={handleOpenCreate}
-              className="flex items-center space-x-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all self-start sm:self-auto"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Create New User</span>
-            </button>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {missingLoginRms.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSyncMissingLogins('')}
+                  className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+                  title="Create User Accounts for active RM Directory / Team members missing a login"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Sync Missing Logins ({missingLoginRms.length})</span>
+                </button>
+              )}
+              <button
+                onClick={handleOpenCreate}
+                className="flex items-center space-x-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/20 transition-all cursor-pointer"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Create New User</span>
+              </button>
+            </div>
           </div>
 
           {/* Users Table */}

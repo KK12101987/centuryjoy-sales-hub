@@ -1512,6 +1512,99 @@ export default async function handler(req, res) {
       });
     }
 
+    if (action === 'sync_missing_logins') {
+      if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
+      const filterTeam = String(body.teamName || '').trim().toLowerCase();
+      const createdAccounts = [];
+
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const list = [...(cur.users || [])];
+        const dir = cur.rmDirectory || [];
+        const existingEmails = new Set(list.map((u) => String(u.email || '').trim().toLowerCase()).filter(Boolean));
+        const existingNames = new Set(
+          list.flatMap((u) => [u.rmName, u.name]).map((v) => String(v || '').trim().toLowerCase()).filter(Boolean)
+        );
+        const existingDialers = new Set(list.map((u) => String(u.dialerId || '').trim().toLowerCase()).filter(Boolean));
+
+        for (const r of dir) {
+          if (!r || r.status === 'inactive') continue;
+          const rName = String(r.rm_name || '').trim();
+          const rTeam = String(r.team_name || '').trim();
+          if (!rName) continue;
+          if (filterTeam && rTeam.toLowerCase() !== filterTeam) continue;
+
+          const rEmail = String(r.email || '').trim().toLowerCase();
+          const rDialer = String(r.dialer_id || '').trim().toLowerCase();
+          if (
+            (rEmail && existingEmails.has(rEmail)) ||
+            existingNames.has(rName.toLowerCase()) ||
+            (rDialer && existingDialers.has(rDialer))
+          ) {
+            continue;
+          }
+
+          let genEmail = rEmail;
+          if (!genEmail || !EMAIL_REGEX.test(genEmail)) {
+            const slug = rName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'rm';
+            genEmail = `${slug}@centuryply.com`;
+            let suffix = 2;
+            while (existingEmails.has(genEmail)) {
+              genEmail = `${slug}${suffix}@centuryply.com`;
+              suffix += 1;
+            }
+          }
+
+          const isCap = String(r.designation || '').toLowerCase().includes('captain') ||
+            String(r.captain_name || '').trim().toLowerCase() === rName.toLowerCase();
+          const role = isCap ? 'captain' : 'rm';
+          const rawPwd = generateTemporaryPassword();
+          const cred = hashPassword(rawPwd);
+
+          const newUser = {
+            name: escapeHtml(rName.slice(0, 100)),
+            email: genEmail,
+            role,
+            rmName: rName.slice(0, 100),
+            dialerId: r.dialer_id || null,
+            mobile: r.mobile_number || '',
+            managerKey: r.manager_name || 'all',
+            captainKey: isCap ? rName : (r.captain_name || null),
+            teamName: rTeam || 'Digital Joy',
+            qaScope: 'self',
+            canUploadQA: false,
+            canUploadTelephony: false,
+            canUploadL2: false,
+            permittedModules: role === 'captain' ? ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] : ['l2', 'productivity', 'qa'],
+            designation: r.designation || (isCap ? `Pod Captain (${rTeam || 'Digital Joy'})` : `Relationship Manager (${rTeam || 'Digital Joy'})`),
+            isPhysicalOnly: false,
+            mustChangePassword: true,
+            passwordChanged: false,
+            passwordSalt: cred.salt,
+            passwordHash: cred.hash,
+            status: 'active',
+            isProtected: false,
+            createdAt: new Date().toISOString(),
+            temporaryPassword: rawPwd
+          };
+
+          list.push(newUser);
+          existingEmails.add(genEmail);
+          existingNames.add(rName.toLowerCase());
+          if (rDialer) existingDialers.add(rDialer);
+          createdAccounts.push({ name: rName, email: genEmail, role, teamName: rTeam, temporaryPassword: rawPwd });
+        }
+
+        return { ...cur, users: list };
+      });
+
+      return res.status(200).json({
+        success: true,
+        createdAccounts,
+        users: (gov.users || []).map(sanitizeUserForClient),
+        versions: manifest.versions
+      });
+    }
+
     if (action === 'user_update') {
       if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
       const targetEmail = String(body.email || '').trim().toLowerCase();

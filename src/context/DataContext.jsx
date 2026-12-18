@@ -2517,6 +2517,19 @@ export function DataProvider({ children }) {
     return res.user;
   };
 
+  const syncMissingLogins = async (teamName = '') => {
+    const res = await mutateCloud({ action: 'sync_missing_logins', teamName });
+    if (Array.isArray(res.users)) {
+      setUsers(res.users);
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        users: res.users
+      };
+      persistCacheSnapshot();
+    }
+    return res.createdAccounts || [];
+  };
+
   const updateUser = async (email, updates) => {
     const res = await mutateCloud({ action: 'user_update', email, updates });
     if (Array.isArray(res.users)) {
@@ -2583,6 +2596,7 @@ export function DataProvider({ children }) {
     logout,
     refreshUsers,
     createUser,
+    syncMissingLogins,
     updateUser,
     deleteUser,
     toggleUserStatus,
