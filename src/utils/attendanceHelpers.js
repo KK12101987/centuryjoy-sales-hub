@@ -28,7 +28,16 @@ export function canonicalNameKey(str) {
 }
 
 export function parseDmyDate(raw) {
+  if (typeof raw === 'number' && raw > 20000 && raw < 100000) {
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(raw) * 86400000).toISOString().slice(0, 10);
+  }
   const s = String(raw || '').trim();
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const n = Number(s);
+    if (n > 20000 && n < 100000) {
+      return new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000).toISOString().slice(0, 10);
+    }
+  }
   const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
   if (dmy) {
     const [, dd, mm, yyyy] = dmy;
@@ -40,6 +49,27 @@ export function parseDmyDate(raw) {
     return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
   }
   return '';
+}
+
+export function formatExcelTime(raw) {
+  if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') return '00:00';
+  if (typeof raw === 'number' && raw >= 0 && raw < 1) {
+    const totalMins = Math.round(raw * 1440);
+    const hh = Math.floor(totalMins / 60) % 24;
+    const mm = totalMins % 60;
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+  const s = String(raw).trim();
+  if (/^0(\.\d+)?$/.test(s)) {
+    const n = Number(s);
+    if (!isNaN(n) && n >= 0 && n < 1) {
+      const totalMins = Math.round(n * 1440);
+      const hh = Math.floor(totalMins / 60) % 24;
+      const mm = totalMins % 60;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+  }
+  return s || '00:00';
 }
 
 export function parseCsvRecords(csvText) {
@@ -181,9 +211,7 @@ export function classifyAttendanceStatus(rawStatus, durationMins = 0) {
 
 const ALLOWED_VIBRANT_FIRST_NAMES = ['silpa', 'chandrima', 'debaroti'];
 
-export function parseDailyAttendanceCsv(csvText, rmDirectory = []) {
-  const rawRows = parseCsvRecords(csvText);
-
+export function parseDailyAttendanceRows(rawRows = [], rmDirectory = []) {
   const byEmpId = new Map();
   const byName = new Map();
   for (const rm of rmDirectory) {
@@ -255,10 +283,10 @@ export function parseDailyAttendanceCsv(csvText, rmDirectory = []) {
       managerName: dirMatch.manager_name || '',
       date,
       dayOfWeek: String(row['Day Of Week'] || '').trim(),
-      actualIntime: String(row['Actual Intime'] || '').trim(),
-      intime: String(row['Intime'] || '').trim(),
-      actualOuttime: String(row['Actual Outtime'] || '').trim(),
-      outtime: String(row['Outtime'] || '').trim(),
+      actualIntime: formatExcelTime(row['Actual Intime']),
+      intime: formatExcelTime(row['Intime']),
+      actualOuttime: formatExcelTime(row['Actual Outtime']),
+      outtime: formatExcelTime(row['Outtime']),
       durationMins,
       rawStatus: String(row['Status'] || '').trim(),
       ...statusInfo
@@ -273,4 +301,8 @@ export function parseDailyAttendanceCsv(csvText, rmDirectory = []) {
     skippedUnmatched,
     totalParsedRows: rawRows.length
   };
+}
+
+export function parseDailyAttendanceCsv(csvText, rmDirectory = []) {
+  return parseDailyAttendanceRows(parseCsvRecords(csvText), rmDirectory);
 }

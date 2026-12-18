@@ -28,7 +28,7 @@ import {
 import { useData } from '../../context/DataContext';
 import { normalizeRecordingUrl, normalizeTeamName } from '../../utils/formatters';
 import { countWorkingDays } from '../../utils/telephonyHelpers';
-import { parseDailyAttendanceCsv } from '../../utils/attendanceHelpers';
+import { parseDailyAttendanceCsv, parseDailyAttendanceRows } from '../../utils/attendanceHelpers';
 import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog, isDeveloperUser } from '../../utils/auth';
 import rosterSeed from '../../data/rosterSeed.json';
 
@@ -581,13 +581,21 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     setStatusMsg(null);
     setIsProcessing(true);
     try {
-      const text = await selectedFile.text();
-      const parsed = parseDailyAttendanceCsv(text, rmDirectory || []);
+      let parsed;
+      if (/\.(xlsx|xls)$/i.test(selectedFile.name || '')) {
+        const buf = await selectedFile.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        parsed = parseDailyAttendanceRows(rows, rmDirectory || []);
+      } else {
+        const text = await selectedFile.text();
+        parsed = parseDailyAttendanceCsv(text, rmDirectory || []);
+      }
       setAttPreview(parsed);
       setIsProcessing(false);
     } catch (err) {
       setIsProcessing(false);
-      setStatusMsg({ type: 'error', text: `Failed to parse attendance CSV: ${err.message}` });
+      setStatusMsg({ type: 'error', text: `Failed to parse attendance file: ${err.message}` });
     }
   };
 
@@ -1646,14 +1654,14 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv"
+                    accept=".csv,.xlsx,.xls"
                     onChange={handleGenericFileChange}
                     className="hidden"
                   />
                   <div className="w-14 h-14 bg-slate-800 group-hover:bg-brand-500/20 text-slate-400 group-hover:text-brand-400 rounded-2xl flex items-center justify-center mx-auto mb-3 transition-colors">
                     <UploadCloud className="w-7 h-7" />
                   </div>
-                  <h4 className="text-sm font-bold text-white mb-1">Upload Daily Attendance Report (.csv)</h4>
+                  <h4 className="text-sm font-bold text-white mb-1">Upload Daily Attendance Report (.xlsx / .csv)</h4>
                   <p className="text-xs text-slate-400 max-w-md mx-auto">
                     Parses DD-MM-YYYY dates, applies =TRIM(PROPER()) names, uses Employee Code as Emp ID, excludes Soul (Golpark), and includes only Silpa, Chandrima &amp; Debaroti for Vibrant.
                   </p>

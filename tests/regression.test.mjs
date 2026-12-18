@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import * as XLSX from 'xlsx';
 import { countWorkingDays, aggregateTelephonyRows } from '../src/utils/telephonyHelpers.js';
 import {
   toTrimProper,
   parseDmyDate,
+  formatExcelTime,
   classifyAttendanceStatus,
-  parseDailyAttendanceCsv
+  parseDailyAttendanceCsv,
+  parseDailyAttendanceRows
 } from '../src/utils/attendanceHelpers.js';
 
 test('countWorkingDays excludes Sundays between 2026-12-01 and 2026-12-17', () => {
@@ -134,4 +137,30 @@ test('Real Dailyattendancereport CSV parses cleanly if present on disk', (t) => 
   assert.ok(parsed.skippedVibrantExtra > 0);
   assert.ok(parsed.records.every((r) => !r.franchise.toLowerCase().includes('soul')));
   assert.ok(parsed.records.every((r) => ['Silpa Palchina', 'Chandrima Bhattyacharya', 'Debaroti Dutta'].includes(r.rmName)));
+});
+
+test('Excel serial dates/times and Daily Attendance Report_17122026.xlsx parse cleanly', (t) => {
+  assert.equal(parseDmyDate(46347), '2026-11-21');
+  assert.equal(formatExcelTime(0.4409722222222222), '10:35');
+  assert.equal(formatExcelTime(0), '00:00');
+
+  const xlsxPath = 'C:\\Users\\User\\Downloads\\Daily Attendance Report_17122026.xlsx';
+  if (!fs.existsSync(xlsxPath)) {
+    t.skip('Sample xlsx file not present');
+    return;
+  }
+  const xlsxMod = XLSX.read ? XLSX : XLSX.default;
+  const wb = xlsxMod.read(fs.readFileSync(xlsxPath), { type: 'buffer' });
+  const rows = xlsxMod.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  const dir = [
+    { id: 'v1', rm_name: 'Silpa Palchina', emp_id: '', team_name: 'Vibrant' },
+    { id: 'v2', rm_name: 'Chandrima Bhattyacharya', emp_id: '', team_name: 'Vibrant' },
+    { id: 'v3', rm_name: 'Debaroti Dutta', emp_id: '', team_name: 'Vibrant' },
+    { id: 'c1', rm_name: 'Abhishek Chatterjee', emp_id: 'H1HR202200333', team_name: 'Catlyst-I' }
+  ];
+  const parsed = parseDailyAttendanceRows(rows, dir);
+  assert.ok(parsed.skippedSoul > 0);
+  assert.ok(parsed.skippedVibrantExtra > 0);
+  assert.ok(parsed.records.some((r) => r.date === '2026-12-17'));
+  assert.ok(parsed.records.every((r) => !r.franchise.toLowerCase().includes('soul')));
 });
