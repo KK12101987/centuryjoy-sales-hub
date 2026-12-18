@@ -756,11 +756,12 @@ export function getAllowedUploadTabs(user, publicConfigOverride = null) {
       user.role === ROLES.ADMIN ||
       isDeveloperUser(user)
     ) {
-      return ['l2', 'telephony', 'qa', 'dialer'];
+      return ['l2', 'telephony', 'attendance', 'qa', 'dialer'];
     }
     const tabs = [];
     if (user.canUploadL2) tabs.push('l2');
-    if (user.canUploadTelephony || email === 'arindam.centuryply@gmail.com') tabs.push('telephony');
+    if (user.canUploadTelephony || email === 'arindam.centuryply@gmail.com') tabs.push('telephony', 'attendance');
+    else if (user.role === ROLES.HR_TRAINER || user.canUploadTraining) tabs.push('attendance');
     if (user.canUploadQA) tabs.push('qa', 'dialer');
     return tabs;
   }
@@ -774,7 +775,9 @@ export function getAllowedUploadTabs(user, publicConfigOverride = null) {
     allowed.push('l2');
   }
   if (publicConfig.productivity && (user.role === ROLES.ADMIN || isDeveloperUser(user) || user.canUploadTelephony || email === 'arindam.centuryply@gmail.com')) {
-    allowed.push('telephony');
+    allowed.push('telephony', 'attendance');
+  } else if (user.role === ROLES.HR_TRAINER || user.canUploadTraining) {
+    allowed.push('attendance');
   }
   if (publicConfig.qa && (user.role === ROLES.ADMIN || user.canUploadQA || isDeveloperUser(user))) {
     allowed.push('qa', 'dialer');

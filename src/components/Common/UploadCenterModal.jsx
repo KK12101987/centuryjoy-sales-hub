@@ -27,6 +27,8 @@ import {
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
 import { normalizeRecordingUrl, normalizeTeamName } from '../../utils/formatters';
+import { countWorkingDays } from '../../utils/telephonyHelpers';
+import { parseDailyAttendanceCsv } from '../../utils/attendanceHelpers';
 import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog, isDeveloperUser } from '../../utils/auth';
 import rosterSeed from '../../data/rosterSeed.json';
 
@@ -34,6 +36,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const { 
     importTickets, 
     addTelephonyRows, 
+    importDailyAttendance,
     archiveAprFile,
     addQaAuditsBulk, 
     addDialerCalls,
@@ -98,7 +101,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const [telMode, setTelMode] = useState('append');
   const [telHasDateCol, setTelHasDateCol] = useState(true);
   const [telReportDate, setTelReportDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [telIsCumulative, setTelIsCumulative] = useState(false);
+  const [telRangeStart, setTelRangeStart] = useState(() => `${new Date().toISOString().slice(0, 8)}01`);
+  const [telRangeEnd, setTelRangeEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [telWorkingDays, setTelWorkingDays] = useState(() => countWorkingDays(`${new Date().toISOString().slice(0, 8)}01`, new Date().toISOString().slice(0, 10)));
   const [missingRMs, setMissingRMs] = useState([]);
+
+  // Tab 2B: Daily Attendance Log State
+  const [attPreview, setAttPreview] = useState(null);
+  const [attMode, setAttMode] = useState('append');
   const [rmAssignments, setRmAssignments] = useState({});
 
   // Tab 3: QA Ingestion State
@@ -344,6 +355,11 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           defaultReportDate = `${fnameMatch[3]}-${fnameMatch[2]}-${fnameMatch[1]}`;
         }
         setTelReportDate(defaultReportDate);
+        const monthStart = `${defaultReportDate.slice(0, 8)}01`;
+        setTelRangeStart(monthStart);
+        setTelRangeEnd(defaultReportDate);
+        setTelWorkingDays(countWorkingDays(monthStart, defaultReportDate));
+        setTelIsCumulative(false);
 
         const missing = [];
         const initialAssignments = {};
@@ -507,7 +523,23 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     );
     const patchedTelRows = telRows.map((row) => {
       const match = assignByKey.get(normalizeAgentKey(row.r));
-      const datedRow = !telHasDateCol && telReportDate ? { ...row, d: telReportDate } : row;
+      let datedRow = row;
+      if (!telHasDateCol) {
+        if (telIsCumulative) {
+          const daysVal = Math.max(1, Number(telWorkingDays) || 1);
+          datedRow = {
+            ...row,
+            d: telRangeEnd || telReportDate,
+            x: 0,
+            isCumulative: true,
+            days: daysVal,
+            rangeStart: telRangeStart,
+            rangeEnd: telRangeEnd || telReportDate
+          };
+        } else if (telReportDate) {
+          datedRow = { ...row, d: telReportDate };
+        }
+      }
       return match ? { ...datedRow, c: match.captain, m: match.manager, a: match.teamName } : datedRow;
     });
 
@@ -541,6 +573,45 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     } catch (err) {
       setIsProcessing(false);
       setStatusMsg({ type: 'error', text: `Failed to sync telephony data: ${err.message}` });
+    }
+  };
+
+  const processAttendanceFile = async (selectedFile) => {
+    setFile(selectedFile);
+    setStatusMsg(null);
+    setIsProcessing(true);
+    try {
+      const text = await selectedFile.text();
+      const parsed = parseDailyAttendanceCsv(text, rmDirectory || []);
+      setAttPreview(parsed);
+      setIsProcessing(false);
+    } catch (err) {
+      setIsProcessing(false);
+      setStatusMsg({ type: 'error', text: `Failed to parse attendance CSV: ${err.message}` });
+    }
+  };
+
+  const handleConfirmAttendanceImport = async () => {
+    if (isProcessing || !attPreview || attPreview.records.length === 0) return;
+    try {
+      setIsProcessing(true);
+      await importDailyAttendance(
+        attPreview.records,
+        attPreview.backfillEmpIds,
+        attMode,
+        { fileName: file?.name || 'Dailyattendancereport.csv' }
+      );
+      setIsProcessing(false);
+      setStatusMsg({
+        type: 'success',
+        text: `Synced ${attPreview.records.length.toLocaleString()} attendance records${attPreview.backfillEmpIds.length ? ` & backfilled ${attPreview.backfillEmpIds.length} Employee IDs` : ''}.`
+      });
+      setTimeout(() => {
+        onClose();
+      }, 1400);
+    } catch (err) {
+      setIsProcessing(false);
+      setStatusMsg({ type: 'error', text: `Failed to sync attendance data: ${err.message}` });
     }
   };
 
@@ -950,6 +1021,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     if (!selected) return;
     if (activeTab === 'l2') processL2File(selected);
     else if (activeTab === 'telephony') processTelephonyFile(selected);
+    else if (activeTab === 'attendance') processAttendanceFile(selected);
     else if (activeTab === 'qa') processQaFile(selected);
     else if (activeTab === 'dialer') processDialerFile(selected);
   };
@@ -960,6 +1032,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     if (!dropped) return;
     if (activeTab === 'l2') processL2File(dropped);
     else if (activeTab === 'telephony') processTelephonyFile(dropped);
+    else if (activeTab === 'attendance') processAttendanceFile(dropped);
     else if (activeTab === 'qa') processQaFile(dropped);
     else if (activeTab === 'dialer') processDialerFile(dropped);
   };
@@ -1024,6 +1097,20 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             </button>
           )}
 
+          {allowedTabs.includes('attendance') && (
+            <button
+              onClick={() => handleTabSwitch('attendance')}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'attendance'
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Daily Attendance Log</span>
+            </button>
+          )}
+
           {allowedTabs.includes('qa') && (
             <button
               onClick={() => handleTabSwitch('qa')}
@@ -1079,7 +1166,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           
           {/* Status Alert */}
-          {statusMsg.text && (
+          {statusMsg?.text && (
             <div className={`p-3.5 rounded-xl text-xs flex items-center gap-2.5 ${
               statusMsg.type === 'error'
                 ? 'bg-rose-500/10 border border-rose-500/20 text-rose-300'
@@ -1398,21 +1485,89 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                     </div>
                   )}
 
-                  {/* Report Date Selector when CSV/XLSX has no DATE column */}
+                  {/* Report Date / Cumulative Range Selector when CSV/XLSX has no DATE column */}
                   {!telHasDateCol && (
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                      <div>
-                        <span className="font-bold text-amber-300">Report Date (No DATE column in file):</span>
-                        <p className="text-[11px] text-slate-300">
-                          Choose the date this APR represents so multiple daily APRs don&apos;t overwrite each other.
-                        </p>
+                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3 text-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-amber-300">Report Date Mode (No DATE column in file):</span>
+                          <p className="text-[11px] text-slate-300">
+                            {telIsCumulative
+                              ? 'Multi-day cumulative summary: bypasses the 16h single-day open-session cap and divides averages by working days.'
+                              : 'Single-day APR: choose the exact date this report represents.'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setTelIsCumulative(false)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                              !telIsCumulative ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                            }`}
+                          >
+                            Single Day
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTelIsCumulative(true)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                              telIsCumulative ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                            }`}
+                          >
+                            Multi-Day Cumulative
+                          </button>
+                        </div>
                       </div>
-                      <input
-                        type="date"
-                        value={telReportDate}
-                        onChange={(e) => setTelReportDate(e.target.value)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs font-mono text-white shrink-0"
-                      />
+                      {!telIsCumulative ? (
+                        <div className="flex items-center justify-end">
+                          <input
+                            type="date"
+                            value={telReportDate}
+                            onChange={(e) => setTelReportDate(e.target.value)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs font-mono text-white"
+                          />
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                          <div>
+                            <label className="block text-[10px] font-semibold text-amber-200 mb-1">From Date</label>
+                            <input
+                              type="date"
+                              value={telRangeStart}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setTelRangeStart(val);
+                                setTelWorkingDays(countWorkingDays(val, telRangeEnd));
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs font-mono text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-amber-200 mb-1">To Date</label>
+                            <input
+                              type="date"
+                              value={telRangeEnd}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setTelRangeEnd(val);
+                                setTelWorkingDays(countWorkingDays(telRangeStart, val));
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs font-mono text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-amber-200 mb-1">Working Days (excl. Sun)</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={31}
+                              value={telWorkingDays}
+                              onChange={(e) => setTelWorkingDays(Math.max(1, Number(e.target.value) || 1))}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs font-mono text-white"
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1471,6 +1626,117 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                       <span>Confirm &amp; Ingest Telephony Data</span>
                     </button>
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ==================================================== */}
+          {/* TAB 2B: DAILY BIOMETRIC / HRMS ATTENDANCE LOG */}
+          {/* ==================================================== */}
+          {activeTab === 'attendance' && (
+            <div className="space-y-4">
+              {!file ? (
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleGenericDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-slate-700 hover:border-brand-500 bg-slate-900/40 hover:bg-slate-900/80 rounded-2xl p-10 text-center cursor-pointer transition-all group"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv"
+                    onChange={handleGenericFileChange}
+                    className="hidden"
+                  />
+                  <div className="w-14 h-14 bg-slate-800 group-hover:bg-brand-500/20 text-slate-400 group-hover:text-brand-400 rounded-2xl flex items-center justify-center mx-auto mb-3 transition-colors">
+                    <UploadCloud className="w-7 h-7" />
+                  </div>
+                  <h4 className="text-sm font-bold text-white mb-1">Upload Daily Attendance Report (.csv)</h4>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Parses DD-MM-YYYY dates, applies =TRIM(PROPER()) names, uses Employee Code as Emp ID, excludes Soul (Golpark), and includes only Silpa, Chandrima &amp; Debaroti for Vibrant.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
+                      <div>
+                        <p className="text-xs font-bold text-white">{file.name}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {attPreview ? `${attPreview.records.length.toLocaleString()} matched attendance rows ready` : 'Parsing...'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => { setFile(null); setAttPreview(null); }}
+                      className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+                    >
+                      Change File
+                    </button>
+                  </div>
+
+                  {attPreview && (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                          <div className="text-[10px] text-emerald-300 font-semibold">Matched Rows</div>
+                          <div className="text-lg font-bold text-white">{attPreview.records.length}</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                          <div className="text-[10px] text-indigo-300 font-semibold">Emp IDs Backfilled</div>
+                          <div className="text-lg font-bold text-white">{attPreview.backfillEmpIds.length}</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+                          <div className="text-[10px] text-slate-300 font-semibold">Soul / Vibrant Extra Skipped</div>
+                          <div className="text-lg font-bold text-white">{attPreview.skippedSoul + attPreview.skippedVibrantExtra}</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                          <div className="text-[10px] text-amber-300 font-semibold">Unmatched Skipped</div>
+                          <div className="text-lg font-bold text-white">{attPreview.skippedUnmatched}</div>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between text-xs">
+                        <span className="font-bold text-white">Ingestion Mode:</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAttMode('append')}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold ${attMode === 'append' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400'}`}
+                          >
+                            Append / Upsert
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAttMode('replace')}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold ${attMode === 'replace' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-400'}`}
+                          >
+                            Replace Dates
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          onClick={onClose}
+                          className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={handleConfirmAttendanceImport}
+                          disabled={isProcessing || attPreview.records.length === 0}
+                          className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-md shadow-emerald-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Sync Daily Attendance ({attPreview.records.length})</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>

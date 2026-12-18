@@ -321,7 +321,8 @@ function createSeedQaOps() {
     },
     mailChainHistory: [],
     coachingLogs: [],
-    trainingBatches: []
+    trainingBatches: [],
+    dailyAttendance: []
   };
 }
 
@@ -765,7 +766,22 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
           return false;
         });
         return { ...batch, records: recs };
-      }).filter((b) => role === 'admin' || role === 'hr_trainer' || sessionUser?.managerKey === 'all' || (b.records && b.records.length > 0))
+      }).filter((b) => role === 'admin' || role === 'hr_trainer' || sessionUser?.managerKey === 'all' || (b.records && b.records.length > 0)),
+      dailyAttendance: (domainBlobs.qaOps.dailyAttendance || []).filter((r) => {
+        if (role === 'admin' || role === 'hr_trainer' || role === 'qa' || sessionUser?.managerKey === 'all') return true;
+        if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
+          return (r.managerName || '').toLowerCase() === effectiveMgr.toLowerCase();
+        }
+        if (role === 'captain') {
+          const capMatch = effectiveCap && (r.captainName || '').toLowerCase() === effectiveCap.toLowerCase();
+          const teamMatch = sessionUser?.teamName && (r.teamName || '').toLowerCase() === sessionUser.teamName.toLowerCase();
+          return capMatch || teamMatch;
+        }
+        if (role === 'rm' && rmMatchSet) {
+          return rmMatchSet.has((r.rmName || '').toLowerCase().trim());
+        }
+        return false;
+      })
     };
   }
   if (domainBlobs.governance !== undefined) {
@@ -853,6 +869,7 @@ export async function createFullBackupSnapshot({ trigger = 'manual', createdBy =
       dialerCalls: Array.isArray(qaOpsDom.data?.dialerCalls) ? qaOpsDom.data.dialerCalls.length : 0,
       coachingLogs: Array.isArray(qaOpsDom.data?.coachingLogs) ? qaOpsDom.data.coachingLogs.length : 0,
       trainingBatches: Array.isArray(qaOpsDom.data?.trainingBatches) ? qaOpsDom.data.trainingBatches.length : 0,
+      dailyAttendance: Array.isArray(qaOpsDom.data?.dailyAttendance) ? qaOpsDom.data.dailyAttendance.length : 0,
       users: Array.isArray(governanceDom.data?.users) ? governanceDom.data.users.length : 0,
       rmDirectory: Array.isArray(governanceDom.data?.rmDirectory) ? governanceDom.data.rmDirectory.length : 0,
       loginLogs: Array.isArray(governanceDom.data?.loginLogs) ? governanceDom.data.loginLogs.length : 0

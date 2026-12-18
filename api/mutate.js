@@ -465,6 +465,77 @@ export default async function handler(req, res) {
     }
 
     // ------------------------------------------------------------------------
+    // 2B. DAILY BIOMETRIC / HRMS ATTENDANCE LOG INGESTION
+    // ------------------------------------------------------------------------
+    if (action === 'import_daily_attendance') {
+      const canUploadAtt = isAdmin || actor.role === 'hr_trainer' || actor.canUploadTelephony || actor.canUploadTraining;
+      if (!canUploadAtt) {
+        return sendSanitizedError(res, 403, 'You do not have permission to upload attendance logs.');
+      }
+      const newRecords = Array.isArray(body.records) ? body.records : [];
+      if (newRecords.length > 50000) {
+        return sendSanitizedError(res, 413, 'Attendance batch exceeds 50,000 rows limit.');
+      }
+      const mode = body.mode === 'replace' ? 'replace' : 'append';
+      const uploadDates = new Set(newRecords.map((r) => r.date).filter(Boolean));
+
+      const logEntry = buildUploadLogEntry(
+        { ...body.uploadMeta, domain: 'attendance', systemName: 'HR & Floor Daily Attendance Log', recordsCount: newRecords.length, recordsUnit: 'records', mode },
+        actor
+      );
+
+      const qaRes = await updateDomain('qaOps', (cur) => {
+        const prev = Array.isArray(cur.dailyAttendance) ? cur.dailyAttendance : [];
+        let base = mode === 'replace' ? prev.filter((r) => !uploadDates.has(r.date)) : [...prev];
+        const map = new Map();
+        for (const r of base) {
+          if (r && r.id) map.set(r.id, r);
+        }
+        for (const r of newRecords) {
+          if (r && r.id) map.set(r.id, r);
+        }
+        return {
+          ...cur,
+          dailyAttendance: Array.from(map.values()),
+          uploadHistory: [logEntry, ...(cur.uploadHistory || [])].slice(0, 500)
+        };
+      });
+
+      let latestManifest = qaRes.manifest;
+      let updatedGov = null;
+      const backfills = Array.isArray(body.backfillEmpIds) ? body.backfillEmpIds : [];
+      if (backfills.length > 0) {
+        const backfillByRm = new Map(
+          backfills
+            .filter((b) => b && b.rm_name && b.emp_id)
+            .map((b) => [String(b.rm_name).trim().toLowerCase(), String(b.emp_id).trim().toUpperCase()])
+        );
+        const govRes = await updateDomain('governance', (cur) => {
+          const dir = Array.isArray(cur.rmDirectory) ? cur.rmDirectory : [];
+          let changed = false;
+          const nextDir = dir.map((rm) => {
+            if (rm.emp_id) return rm;
+            const code = backfillByRm.get(String(rm.rm_name || '').trim().toLowerCase());
+            if (!code) return rm;
+            changed = true;
+            return { ...rm, emp_id: code };
+          });
+          return changed ? { ...cur, rmDirectory: nextDir } : cur;
+        });
+        latestManifest = govRes.manifest;
+        updatedGov = { rmDirectory: govRes.data.rmDirectory };
+      }
+
+      return res.status(200).json({
+        success: true,
+        versions: latestManifest.versions,
+        dailyAttendance: qaRes.data.dailyAttendance || [],
+        uploadEntry: logEntry,
+        ...(updatedGov ? { governancePatch: updatedGov } : {})
+      });
+    }
+
+    // ------------------------------------------------------------------------
     // 3. QA AUDITS & DIALER OPERATIONS
     // ------------------------------------------------------------------------
     if (action === 'add_qa_audit') {

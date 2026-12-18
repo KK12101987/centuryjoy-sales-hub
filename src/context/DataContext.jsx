@@ -92,6 +92,7 @@ export function DataProvider({ children }) {
   const [mailChainHistory, setMailChainHistory] = useState([]);
   const [coachingLogs, setCoachingLogs] = useState([]);
   const [trainingBatches, setTrainingBatches] = useState([]);
+  const [dailyAttendance, setDailyAttendance] = useState([]);
   const [customTeams, setCustomTeams] = useState([]);
   const [removedTeams, setRemovedTeams] = useState([]);
   const [lastOffboardAction, setLastOffboardAction] = useState(null);
@@ -266,6 +267,7 @@ export function DataProvider({ children }) {
       setMailChainHistory(Array.isArray(q.mailChainHistory) ? q.mailChainHistory : []);
       setCoachingLogs(Array.isArray(q.coachingLogs) ? q.coachingLogs : []);
       setTrainingBatches(Array.isArray(q.trainingBatches) ? q.trainingBatches : []);
+      setDailyAttendance(Array.isArray(q.dailyAttendance) ? q.dailyAttendance : []);
     }
     if (domainData.governance !== undefined) {
       const g = domainData.governance || {};
@@ -1023,6 +1025,38 @@ export function DataProvider({ children }) {
       }
     }
 
+    if (res.uploadEntry) {
+      const nextHistory = [res.uploadEntry, ...(cacheSnapshotRef.current.qaOps?.uploadHistory || uploadHistory || [])];
+      cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: nextHistory };
+      setUploadHistory(nextHistory);
+    }
+    persistCacheSnapshot();
+    return res;
+  };
+
+  const importDailyAttendance = async (records, backfillEmpIds = [], mode = 'append', uploadMeta = {}) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({
+      action: 'import_daily_attendance',
+      records,
+      backfillEmpIds,
+      mode,
+      uploadMeta
+    });
+    if (Array.isArray(res.dailyAttendance)) {
+      setDailyAttendance(res.dailyAttendance);
+      cacheSnapshotRef.current.qaOps = {
+        ...cacheSnapshotRef.current.qaOps,
+        dailyAttendance: res.dailyAttendance
+      };
+    }
+    if (res.governancePatch?.rmDirectory) {
+      setRmDirectory(res.governancePatch.rmDirectory);
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        rmDirectory: res.governancePatch.rmDirectory
+      };
+    }
     if (res.uploadEntry) {
       const nextHistory = [res.uploadEntry, ...(cacheSnapshotRef.current.qaOps?.uploadHistory || uploadHistory || [])];
       cacheSnapshotRef.current.qaOps = { ...cacheSnapshotRef.current.qaOps, uploadHistory: nextHistory };
@@ -2717,6 +2751,8 @@ export function DataProvider({ children }) {
     signOffCoachingTicket,
     closeCoachingTicket,
     trainingBatches,
+    dailyAttendance,
+    importDailyAttendance,
     saveTrainingBatch,
     deleteTrainingBatch,
     inductNewRm,

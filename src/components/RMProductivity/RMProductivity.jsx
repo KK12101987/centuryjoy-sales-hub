@@ -3,6 +3,8 @@ import { useData } from '../../context/DataContext';
 import { getAllowedUploadTabs, canViewUploadLog, isDeveloperUser } from '../../utils/auth';
 import { verifyWatermarkIntegrity } from '../../utils/integrity';
 import { exportToCsv } from '../../utils/exportCsv';
+import { aggregateTelephonyRows } from '../../utils/telephonyHelpers';
+import { canonicalNameKey } from '../../utils/attendanceHelpers';
 import { 
   Search, 
   ChevronRight, 
@@ -76,46 +78,7 @@ const M = {
   brkp: { t: 'Non-Prod. Break %', get: (a) => (a.l ? (a.bnp / a.l) * 100 : null), fmt: fmtP }
 };
 
-function agg(rs, incx = false) {
-  const a = { avg: true, n: 0, k: 0, nc: 0, h: 0, l: 0, i: 0, b: 0, bp: 0, bnp: 0, tp: 0, rd: 0, vd: 0 };
-  const rm = new Set(), dd = new Set(), dv = new Set();
-  for (const r of rs) {
-    const n = r.n !== undefined ? r.n : (r.t || 0);
-    const k = r.k !== undefined ? r.k : (r.conn || 0);
-    const nc = r.nc !== undefined ? r.nc : Math.max(0, n - k);
-    const h = r.h !== undefined ? r.h : (r.dur || 0);
-
-    a.n += n;
-    a.k += k;
-    a.nc += nc;
-    a.h += h;
-    a.rd++;
-    rm.add(r.r);
-    dd.add(r.d);
-
-    if (r.x && !incx) continue;
-
-    const l = r.l || 0;
-    const i = r.i || 0;
-    const b = r.b || 0;
-    const bp = r.bp || 0;
-    const bnp = r.bnp || 0;
-    const tp = r.tp || 0;
-
-    a.l += l;
-    a.i += i;
-    a.b += b;
-    a.bp += bp;
-    a.bnp += bnp;
-    a.tp += tp;
-    a.vd++;
-    dv.add(r.d);
-  }
-  a.rms = rm.size;
-  a.nd = dd.size;
-  a.nv = dv.size;
-  return a;
-}
+const agg = aggregateTelephonyRows;
 
 function buildTree(rs, keys, lv = 0, path = '', incx = false) {
   const g = new Map();
@@ -188,6 +151,7 @@ export default function RMProductivity() {
     scopeFilter,
     latestUploaders,
     rmDirectory,
+    dailyAttendance,
     publicModulesConfig,
     purgeAllTelephony,
     aprArchives,
@@ -297,6 +261,16 @@ export default function RMProductivity() {
     return map;
   }, [rmDirectory]);
 
+  const attByRmDate = useMemo(() => {
+    const map = new Map();
+    for (const a of dailyAttendance || []) {
+      if (a?.rmName && a?.date) {
+        map.set(`${canonicalNameKey(a.rmName)}__${a.date}`, a);
+      }
+    }
+    return map;
+  }, [dailyAttendance]);
+
   // Base raw records filtered by month and supervisory scope, normalized against live rmDirectory
   const monthFiltered = useMemo(() => {
     const base = userScopedTelephony || scopedTelephony || telephony || [];
@@ -306,14 +280,22 @@ export default function RMProductivity() {
         const rawR = String(r.r || '').toLowerCase().trim();
         const rawAg = String(r.agentId || '').toLowerCase().trim();
         const live = (rawAg ? (liveDirLookup.get(rawAg) || liveDirLookup.get(normKey(rawAg))) : null) || liveDirLookup.get(rawR) || liveDirLookup.get(normKey(rawR));
-        if (!live) return r;
-        return {
+        const mapped = !live ? r : {
           ...r,
           r: live.rm_name || r.r,
           c: live.captain_name || r.c,
           m: live.manager_name || r.m,
           a: live.team_name || r.a,
         };
+        const isSingleDay = !mapped.isCumulative && !(Number(mapped.days) > 1);
+        const callCount = mapped.n !== undefined ? mapped.n : (mapped.t || 0);
+        if (isSingleDay && callCount === 0 && mapped.d) {
+          const att = attByRmDate.get(`${canonicalNameKey(mapped.r)}__${mapped.d}`);
+          if (att && !att.isCallingDay) {
+            return { ...mapped, excludeNonCalling: true };
+          }
+        }
+        return mapped;
       })
       .filter((r) => {
         if (r.r && inactiveRmSet.has(String(r.r).trim().toLowerCase())) return false;
@@ -322,7 +304,7 @@ export default function RMProductivity() {
         if (currentMonth === 'all') return true;
         return r.d && r.d.startsWith(currentMonth);
       });
-  }, [userScopedTelephony, scopedTelephony, telephony, liveDirLookup, inactiveRmSet, scopeFilter, currentMonth]);
+  }, [userScopedTelephony, scopedTelephony, telephony, liveDirLookup, attByRmDate, inactiveRmSet, scopeFilter, currentMonth]);
 
   // Available unique dates in the current scoped month
   const availableDates = useMemo(() => {
