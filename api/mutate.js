@@ -1605,6 +1605,87 @@ export default async function handler(req, res) {
       });
     }
 
+    if (action === 'deduplicate_rm_directory') {
+      if (!isAdmin && sessionUser?.role !== 'hr_trainer') return sendSanitizedError(res, 403, 'Admin or HR / Trainer privileges required.');
+      let removedCount = 0;
+
+      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+        const rawDir = cur.rmDirectory || [];
+        const userList = cur.users || [];
+
+        // Build authoritative dialer_id -> owner name map from users & unique rmDirectory entries
+        const userByName = new Map();
+        const dialerOwnerFromUsers = new Map();
+        for (const u of userList) {
+          const nm = String(u.rmName || u.name || '').trim().toLowerCase();
+          if (nm) userByName.set(nm, u);
+          if (u.dialerId && nm) dialerOwnerFromUsers.set(String(u.dialerId).trim().toLowerCase(), nm);
+        }
+
+        const groups = new Map();
+        for (const r of rawDir) {
+          const key = String(r?.rm_name || '').trim().toLowerCase();
+          if (!key) continue;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(r);
+        }
+
+        const cleaned = [];
+        for (const [key, rows] of groups.entries()) {
+          if (rows.length === 1) {
+            cleaned.push(rows[0]);
+            continue;
+          }
+          removedCount += rows.length - 1;
+          const uMatch = userByName.get(key);
+          const uDialer = String(uMatch?.dialerId || '').trim();
+          const placeholderDialer = key.replace(/\s+/g, '_');
+
+          // Pick best dialer_id: 1) user account dialerId, 2) non-placeholder dialer not owned by someone else, 3) first non-empty
+          let bestDialer = uDialer;
+          if (!bestDialer) {
+            const candidate = rows.find((x) => {
+              const d = String(x.dialer_id || '').trim();
+              if (!d || d.toLowerCase() === placeholderDialer) return false;
+              const owner = dialerOwnerFromUsers.get(d.toLowerCase());
+              return !owner || owner === key;
+            });
+            bestDialer = candidate?.dialer_id || rows.find((x) => x.dialer_id)?.dialer_id || '';
+          }
+
+          // Merge non-empty fields across all duplicate rows (prefer latest/active values)
+          const merged = { ...rows[0] };
+          for (const r of rows) {
+            if (r.status === 'active') merged.status = 'active';
+            if (r.employee_id) merged.employee_id = r.employee_id;
+            if (r.dialer_number) merged.dialer_number = r.dialer_number;
+            if (r.mobile_number) merged.mobile_number = r.mobile_number;
+            if (r.joining_date) merged.joining_date = r.joining_date;
+            if (r.leaving_date) merged.leaving_date = r.leaving_date;
+            if (r.waba_status) merged.waba_status = r.waba_status;
+            if (r.email) merged.email = r.email;
+            if (r.team_name) merged.team_name = r.team_name;
+            if (r.captain_name) merged.captain_name = r.captain_name;
+            if (r.manager_name) merged.manager_name = r.manager_name;
+            if (r.designation) merged.designation = r.designation;
+          }
+          if (bestDialer) merged.dialer_id = bestDialer;
+          if (uMatch?.teamName) merged.team_name = uMatch.teamName;
+          if (uMatch?.email) merged.email = uMatch.email;
+          cleaned.push(merged);
+        }
+
+        return { ...cur, rmDirectory: cleaned };
+      });
+
+      return res.status(200).json({
+        success: true,
+        removedCount,
+        rmDirectory: gov.rmDirectory || [],
+        versions: manifest.versions
+      });
+    }
+
     if (action === 'user_update') {
       if (!isAdmin) return sendSanitizedError(res, 403, 'Super Admin privileges required.');
       const targetEmail = String(body.email || '').trim().toLowerCase();

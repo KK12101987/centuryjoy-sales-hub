@@ -60,6 +60,7 @@ export default function TrainingDashboard() {
     deleteTrainingBatch,
     inductNewRm,
     updateEmployeeLifecycle,
+    deduplicateRmDirectory,
     rmDirectory,
     hierarchy,
   } = useData();
@@ -200,6 +201,18 @@ export default function TrainingDashboard() {
         return new Date(b.createdAt || b.startDate) - new Date(a.createdAt || a.startDate);
       });
   }, [normalizedBatches, filterStatus, searchQuery]);
+
+  const duplicateDirCount = useMemo(() => {
+    const seen = new Set();
+    let dups = 0;
+    for (const r of rmDirectory || []) {
+      const k = String(r?.rm_name || '').trim().toLowerCase();
+      if (!k) continue;
+      if (seen.has(k)) dups += 1;
+      else seen.add(k);
+    }
+    return dups;
+  }, [rmDirectory]);
 
   const filteredEmployees = useMemo(() => {
     const q = empSearch.toLowerCase().trim();
@@ -1171,9 +1184,28 @@ export default function TrainingDashboard() {
             </div>
 
             <div className="space-y-3">
-              <div className="relative max-w-sm">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input type="text" value={empSearch} onChange={(e) => setEmpSearch(e.target.value)} placeholder="Search employee directory..." className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs" />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative max-w-sm flex-1 min-w-[220px]">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input type="text" value={empSearch} onChange={(e) => setEmpSearch(e.target.value)} placeholder="Search employee directory..." className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs" />
+                </div>
+                {canManageHr && duplicateDirCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!deduplicateRmDirectory) return;
+                      try {
+                        const removed = await deduplicateRmDirectory();
+                        setFeedback({ type: 'success', text: `Cleaned ${removed} duplicate employee row(s) from the directory.` });
+                      } catch (err) {
+                        setFeedback({ type: 'error', text: err?.message || 'Failed to clean duplicate rows.' });
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                  >
+                    Clean Duplicate Rows ({duplicateDirCount})
+                  </button>
+                )}
               </div>
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                 <table className="w-full text-xs">

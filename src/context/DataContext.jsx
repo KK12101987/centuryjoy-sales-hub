@@ -2530,6 +2530,19 @@ export function DataProvider({ children }) {
     return res.createdAccounts || [];
   };
 
+  const deduplicateRmDirectory = async () => {
+    const res = await mutateCloud({ action: 'deduplicate_rm_directory' });
+    if (Array.isArray(res.rmDirectory)) {
+      setRmDirectory(res.rmDirectory);
+      cacheSnapshotRef.current.governance = {
+        ...cacheSnapshotRef.current.governance,
+        rmDirectory: res.rmDirectory
+      };
+      persistCacheSnapshot();
+    }
+    return res.removedCount || 0;
+  };
+
   const updateUser = async (email, updates) => {
     const res = await mutateCloud({ action: 'user_update', email, updates });
     if (Array.isArray(res.users)) {
@@ -2597,6 +2610,7 @@ export function DataProvider({ children }) {
     refreshUsers,
     createUser,
     syncMissingLogins,
+    deduplicateRmDirectory,
     updateUser,
     deleteUser,
     toggleUserStatus,
