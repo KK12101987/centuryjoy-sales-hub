@@ -271,6 +271,38 @@ export default function RMProductivity() {
     return map;
   }, [dailyAttendance]);
 
+  const filteredDailyAtt = useMemo(() => {
+    return (dailyAttendance || []).filter((a) => {
+      if (currentMonth !== 'all' && a.date && !a.date.startsWith(currentMonth)) return false;
+      if (selectedPeriods.length > 0 && !selectedPeriods.includes('ALL') && !selectedPeriods.includes(a.date)) return false;
+      return true;
+    });
+  }, [dailyAttendance, currentMonth, selectedPeriods]);
+
+  const getAttStatsForRecs = (recs) => {
+    if (!filteredDailyAtt.length || !recs || !recs.length) return { p: 0, ooo: 0, ab: 0 };
+    const rmKeys = new Set(recs.map((r) => canonicalNameKey(r.r)));
+    let p = 0, ooo = 0, ab = 0;
+    for (const a of filteredDailyAtt) {
+      if (!rmKeys.has(canonicalNameKey(a.rmName))) continue;
+      if (a.code === 'P') p++;
+      else if (a.code === 'OOO') ooo++;
+      else if (a.code === 'A' || a.code === 'L') ab++;
+    }
+    return { p, ooo, ab };
+  };
+
+  const renderAttBadge = (stats) => {
+    if (!stats || stats.p + stats.ooo + stats.ab === 0) return <span className="text-slate-400">—</span>;
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span className="font-semibold text-emerald-600 dark:text-emerald-400">{stats.p}P</span>
+        {stats.ooo > 0 && <span className="font-semibold text-sky-600 dark:text-sky-400">· {stats.ooo} OOO</span>}
+        {stats.ab > 0 && <span className="font-semibold text-rose-500">· {stats.ab}A</span>}
+      </span>
+    );
+  };
+
   // Base raw records filtered by month and supervisory scope, normalized against live rmDirectory
   const monthFiltered = useMemo(() => {
     const base = userScopedTelephony || scopedTelephony || telephony || [];
@@ -671,6 +703,11 @@ export default function RMProductivity() {
           {/* HEAD COUNT */}
           <td className="py-2.5 px-3 text-right text-xs text-slate-700 dark:text-slate-300">
             {isLeaf ? '' : a.rms}
+          </td>
+
+          {/* ATTENDANCE */}
+          <td className="py-2.5 px-3 text-right text-xs">
+            {renderAttBadge(getAttStatsForRecs(node.recs))}
           </td>
 
           {/* TOTAL CALLS */}
@@ -1274,6 +1311,9 @@ export default function RMProductivity() {
                 <th onClick={() => handleSort('rms')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
                   HEAD COUNT
                 </th>
+                <th className="py-2.5 px-3 text-right" title="Present (Calling) · Out Of Office · Absent/Leave from Daily Attendance Log">
+                  ATTENDANCE
+                </th>
                 <th onClick={() => handleSort('n')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
                   TOTAL CALLS
                 </th>
@@ -1320,6 +1360,9 @@ export default function RMProductivity() {
                 </td>
                 <td className="py-2.5 px-3 text-right text-xs text-slate-900 dark:text-slate-100">
                   {totalSummary.rms}
+                </td>
+                <td className="py-2.5 px-3 text-right text-xs">
+                  {renderAttBadge(getAttStatsForRecs(periodFiltered))}
                 </td>
                 <td className="py-2.5 px-3 text-right text-xs text-slate-900 dark:text-slate-100">
                   <b>{nf.format(totalSummary.n)}</b>{' '}
