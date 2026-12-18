@@ -41,6 +41,91 @@ function isDevUser(u) {
   return email === 'kushal.centuryply@gmail.com' || email.includes('kushal') || desig.includes('developer');
 }
 
+function normMobile10(val) {
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+}
+
+function dedupeRmDirectoryList(rawDir = [], userList = []) {
+  const userByName = new Map();
+  const userByMob = new Map();
+  const dialerOwnerFromUsers = new Map();
+
+  for (const u of userList || []) {
+    const nm = String(u.rmName || u.name || '').trim().toLowerCase();
+    const mob = normMobile10(u.mobile);
+    if (nm) userByName.set(nm, u);
+    if (mob) userByMob.set(mob, u);
+    if (u.dialerId && nm) dialerOwnerFromUsers.set(String(u.dialerId).trim().toLowerCase(), nm);
+  }
+
+  // Group by 10-digit mobile first (if available), otherwise by normalized rm_name
+  const groups = new Map();
+  const nameToGroupKey = new Map();
+
+  for (const r of rawDir || []) {
+    if (!r) continue;
+    const nm = String(r.rm_name || '').trim().toLowerCase();
+    const mob = normMobile10(r.mobile_number);
+    if (!nm && !mob) continue;
+
+    let gKey = mob ? `mob:${mob}` : `name:${nm}`;
+    if (nm && nameToGroupKey.has(nm)) {
+      gKey = nameToGroupKey.get(nm);
+    } else if (mob && groups.has(`mob:${mob}`)) {
+      gKey = `mob:${mob}`;
+    } else if (nm && groups.has(`name:${nm}`)) {
+      gKey = `name:${nm}`;
+    }
+    if (nm) nameToGroupKey.set(nm, gKey);
+    if (!groups.has(gKey)) groups.set(gKey, []);
+    groups.get(gKey).push(r);
+  }
+
+  const cleaned = [];
+  for (const rows of groups.values()) {
+    const first = rows[0];
+    const nm = String(first.rm_name || '').trim().toLowerCase();
+    const mob = normMobile10(first.mobile_number);
+    const uMatch = (mob && userByMob.get(mob)) || (nm && userByName.get(nm)) || null;
+    const uDialer = String(uMatch?.dialerId || '').trim();
+    const placeholderDialer = nm.replace(/\s+/g, '_');
+
+    let bestDialer = uDialer;
+    if (!bestDialer) {
+      const candidate = rows.find((x) => {
+        const d = String(x.dialer_id || '').trim();
+        if (!d || d.toLowerCase() === placeholderDialer) return false;
+        const owner = dialerOwnerFromUsers.get(d.toLowerCase());
+        return !owner || owner === nm;
+      });
+      bestDialer = candidate?.dialer_id || rows.find((x) => x.dialer_id)?.dialer_id || '';
+    }
+
+    const merged = { ...first };
+    for (const r of rows) {
+      if (r.status === 'active') merged.status = 'active';
+      if (r.rm_name) merged.rm_name = r.rm_name;
+      if (r.employee_id) merged.employee_id = r.employee_id;
+      if (r.dialer_number) merged.dialer_number = r.dialer_number;
+      if (r.mobile_number) merged.mobile_number = normMobile10(r.mobile_number) || r.mobile_number;
+      if (r.joining_date) merged.joining_date = r.joining_date;
+      if (r.leaving_date) merged.leaving_date = r.leaving_date;
+      if (r.waba_status) merged.waba_status = r.waba_status;
+      if (r.email) merged.email = r.email;
+      if (r.team_name) merged.team_name = r.team_name;
+      if (r.captain_name) merged.captain_name = r.captain_name;
+      if (r.manager_name) merged.manager_name = r.manager_name;
+      if (r.designation) merged.designation = r.designation;
+    }
+    if (bestDialer) merged.dialer_id = bestDialer;
+    if (uMatch?.teamName) merged.team_name = uMatch.teamName;
+    if (uMatch?.email) merged.email = uMatch.email;
+    cleaned.push(merged);
+  }
+  return cleaned;
+}
+
 function upsertUserIntoRmDirectory(cur, userObj) {
   const nextDir = [...(cur.rmDirectory || [])];
   if (!userObj || (userObj.role !== 'rm' && !(userObj.role === 'captain' && userObj.dialerId))) {
@@ -48,9 +133,10 @@ function upsertUserIntoRmDirectory(cur, userObj) {
   }
   const rmNameVal = String(userObj.rmName || userObj.name || '').trim();
   const dIdVal = String(userObj.dialerId || '').trim();
+  const mob10 = normMobile10(userObj.mobile);
   const dIdx = nextDir.findIndex((r) =>
+    (mob10 && normMobile10(r.mobile_number) === mob10) ||
     (userObj.email && (r.email || '').toLowerCase() === userObj.email.toLowerCase()) ||
-    (dIdVal && (r.dialer_id || '').toLowerCase() === dIdVal.toLowerCase()) ||
     (rmNameVal && (r.rm_name || '').toLowerCase() === rmNameVal.toLowerCase())
   );
   const prev = dIdx >= 0 ? nextDir[dIdx] : null;
@@ -62,13 +148,13 @@ function upsertUserIntoRmDirectory(cur, userObj) {
     captain_name: userObj.role === 'captain' ? userObj.name : (userObj.captainKey || prev?.captain_name || 'Direct Supervision'),
     manager_name: (userObj.managerKey && userObj.managerKey !== 'all') ? userObj.managerKey : (prev?.manager_name || 'Direct Supervision'),
     email: userObj.email,
-    mobile_number: userObj.mobile || prev?.mobile_number || '',
+    mobile_number: mob10 || prev?.mobile_number || '',
     designation: userObj.designation || (userObj.role === 'captain' ? 'Pod Captain' : 'Relationship Manager'),
     status: userObj.status === 'suspended' ? 'inactive' : 'active'
   };
   if (dIdx >= 0) nextDir[dIdx] = rec;
   else nextDir.push(rec);
-  return nextDir;
+  return dedupeRmDirectoryList(nextDir, cur.users);
 }
 
 function canConductAudits(u) {
@@ -1282,8 +1368,9 @@ export default async function handler(req, res) {
       const cred = hashPassword(rawTempPwd);
       const { data: gov, manifest } = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
-        if (dir.some((r) => (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase())) {
-          throw new Error(`RM "${rmName}" already exists in the directory.`);
+        const mob10 = normMobile10(mobile);
+        if (dir.some((r) => (mob10 && normMobile10(r.mobile_number) === mob10) || (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase())) {
+          throw new Error(`Employee "${rmName}" (or mobile ${mob10 || mobile}) already exists in the directory. Use Employee Lifecycle Edit instead.`);
         }
         const nextId = dir.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 300) + 1;
         dir.unshift({
@@ -1373,7 +1460,11 @@ export default async function handler(req, res) {
 
       const { data: gov, manifest } = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
-        const idx = dir.findIndex((r) => (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase());
+        const mobKey = normMobile10(body.mobile_number);
+        const idx = dir.findIndex((r) =>
+          (mobKey && normMobile10(r.mobile_number) === mobKey) ||
+          (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase()
+        );
         if (idx === -1) throw new Error(`Employee "${rmName}" not found.`);
 
         const nextRec = { ...dir[idx] };
@@ -1409,7 +1500,7 @@ export default async function handler(req, res) {
           return nextU;
         });
 
-        return { ...cur, rmDirectory: dir, users };
+        return { ...cur, rmDirectory: dedupeRmDirectoryList(dir, users), users };
       });
 
       return res.status(200).json({
@@ -1611,70 +1702,8 @@ export default async function handler(req, res) {
 
       const { data: gov, manifest } = await updateDomain('governance', (cur) => {
         const rawDir = cur.rmDirectory || [];
-        const userList = cur.users || [];
-
-        // Build authoritative dialer_id -> owner name map from users & unique rmDirectory entries
-        const userByName = new Map();
-        const dialerOwnerFromUsers = new Map();
-        for (const u of userList) {
-          const nm = String(u.rmName || u.name || '').trim().toLowerCase();
-          if (nm) userByName.set(nm, u);
-          if (u.dialerId && nm) dialerOwnerFromUsers.set(String(u.dialerId).trim().toLowerCase(), nm);
-        }
-
-        const groups = new Map();
-        for (const r of rawDir) {
-          const key = String(r?.rm_name || '').trim().toLowerCase();
-          if (!key) continue;
-          if (!groups.has(key)) groups.set(key, []);
-          groups.get(key).push(r);
-        }
-
-        const cleaned = [];
-        for (const [key, rows] of groups.entries()) {
-          if (rows.length === 1) {
-            cleaned.push(rows[0]);
-            continue;
-          }
-          removedCount += rows.length - 1;
-          const uMatch = userByName.get(key);
-          const uDialer = String(uMatch?.dialerId || '').trim();
-          const placeholderDialer = key.replace(/\s+/g, '_');
-
-          // Pick best dialer_id: 1) user account dialerId, 2) non-placeholder dialer not owned by someone else, 3) first non-empty
-          let bestDialer = uDialer;
-          if (!bestDialer) {
-            const candidate = rows.find((x) => {
-              const d = String(x.dialer_id || '').trim();
-              if (!d || d.toLowerCase() === placeholderDialer) return false;
-              const owner = dialerOwnerFromUsers.get(d.toLowerCase());
-              return !owner || owner === key;
-            });
-            bestDialer = candidate?.dialer_id || rows.find((x) => x.dialer_id)?.dialer_id || '';
-          }
-
-          // Merge non-empty fields across all duplicate rows (prefer latest/active values)
-          const merged = { ...rows[0] };
-          for (const r of rows) {
-            if (r.status === 'active') merged.status = 'active';
-            if (r.employee_id) merged.employee_id = r.employee_id;
-            if (r.dialer_number) merged.dialer_number = r.dialer_number;
-            if (r.mobile_number) merged.mobile_number = r.mobile_number;
-            if (r.joining_date) merged.joining_date = r.joining_date;
-            if (r.leaving_date) merged.leaving_date = r.leaving_date;
-            if (r.waba_status) merged.waba_status = r.waba_status;
-            if (r.email) merged.email = r.email;
-            if (r.team_name) merged.team_name = r.team_name;
-            if (r.captain_name) merged.captain_name = r.captain_name;
-            if (r.manager_name) merged.manager_name = r.manager_name;
-            if (r.designation) merged.designation = r.designation;
-          }
-          if (bestDialer) merged.dialer_id = bestDialer;
-          if (uMatch?.teamName) merged.team_name = uMatch.teamName;
-          if (uMatch?.email) merged.email = uMatch.email;
-          cleaned.push(merged);
-        }
-
+        const cleaned = dedupeRmDirectoryList(rawDir, cur.users || []);
+        removedCount = Math.max(0, rawDir.length - cleaned.length);
         return { ...cur, rmDirectory: cleaned };
       });
 
@@ -1951,7 +1980,7 @@ export default async function handler(req, res) {
       const { manifest } = await updateDomain('governance', (cur) => ({
         ...cur,
         ...(patch.hierarchy !== undefined ? { hierarchy: patch.hierarchy } : {}),
-        ...(patch.rmDirectory !== undefined ? { rmDirectory: patch.rmDirectory } : {}),
+        ...(patch.rmDirectory !== undefined ? { rmDirectory: dedupeRmDirectoryList(patch.rmDirectory, cur.users || []) } : {}),
         ...(patch.customTeams !== undefined ? { customTeams: patch.customTeams } : {}),
         ...(patch.removedTeams !== undefined ? { removedTeams: patch.removedTeams } : {}),
         ...(patch.lastOffboardAction !== undefined ? { lastOffboardAction: patch.lastOffboardAction } : {})

@@ -203,13 +203,20 @@ export default function TrainingDashboard() {
   }, [normalizedBatches, filterStatus, searchQuery]);
 
   const duplicateDirCount = useMemo(() => {
-    const seen = new Set();
+    const seenNames = new Set();
+    const seenMobs = new Set();
     let dups = 0;
     for (const r of rmDirectory || []) {
       const k = String(r?.rm_name || '').trim().toLowerCase();
-      if (!k) continue;
-      if (seen.has(k)) dups += 1;
-      else seen.add(k);
+      const mDigits = String(r?.mobile_number || '').replace(/\D/g, '');
+      const m = mDigits.length >= 10 ? mDigits.slice(-10) : '';
+      if (!k && !m) continue;
+      if ((k && seenNames.has(k)) || (m && seenMobs.has(m))) {
+        dups += 1;
+      } else {
+        if (k) seenNames.add(k);
+        if (m) seenMobs.add(m);
+      }
     }
     return dups;
   }, [rmDirectory]);

@@ -2206,8 +2206,16 @@ export function DataProvider({ children }) {
 
     const cleanCaptain = (captainName || '').trim();
     let updatedRms = [...rmDirectory];
+    const normMob10 = (v) => {
+      const d = String(v || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : '';
+    };
+    const capMob = normMob10(captainDetails?.mobileNumber);
     if (cleanCaptain) {
-      const idx = updatedRms.findIndex((r) => r.rm_name.toLowerCase() === cleanCaptain.toLowerCase());
+      const idx = updatedRms.findIndex((r) =>
+        (capMob && normMob10(r.mobile_number) === capMob) ||
+        r.rm_name.toLowerCase() === cleanCaptain.toLowerCase()
+      );
       if (idx >= 0) {
         updatedRms[idx] = {
           ...updatedRms[idx],
@@ -2285,7 +2293,13 @@ export function DataProvider({ children }) {
     const finalCaptain = captainName || 'Direct Supervision';
 
     const updatedRms = [...rmDirectory];
-    const existingIndex = updatedRms.findIndex((r) => r.rm_name.toLowerCase() === cleanName.toLowerCase());
+    const mDigits = String(mobileNumber || '').replace(/\D/g, '');
+    const m10 = mDigits.length >= 10 ? mDigits.slice(-10) : '';
+    const existingIndex = updatedRms.findIndex((r) => {
+      const rDigits = String(r.mobile_number || '').replace(/\D/g, '');
+      const r10 = rDigits.length >= 10 ? rDigits.slice(-10) : '';
+      return (m10 && r10 === m10) || r.rm_name.toLowerCase() === cleanName.toLowerCase();
+    });
     if (existingIndex >= 0) {
       updatedRms[existingIndex] = {
         ...updatedRms[existingIndex],
