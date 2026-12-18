@@ -498,7 +498,7 @@ export default function QaDashboard() {
     // 2. Pareto Analysis: Checkpoint Failures (80/20 Rule)
     const checkpointFails = [
       { checkpoint: "Century Promise QR Scanner Explanation", count: 76, category: "Product" },
-      { checkpoint: "Contractor Loyalty Points Mention", count: 63, category: "Marketing" },
+      { checkpoint: "AID Joy Point Mention", count: 63, category: "Marketing" },
       { checkpoint: "E-Warranty WhatsApp Dispatch Confirmation", count: 49, category: "Process" },
       { checkpoint: "TCW (Total Cover Warranty) Scheme Pitch", count: 28, category: "Marketing" },
       { checkpoint: "AID Club Benefits Pitch", count: 22, category: "Product" },
@@ -604,7 +604,7 @@ export default function QaDashboard() {
       headers: ["Checkpoint Description", "Joy Kolkata", "Joy Siliguri", "Joy Patna", "Joy Guwahati", "Joy Ranchi", "Total Defects"],
       rows: [
         { name: "Century Promise QR Scanner", kolkata: 22, siliguri: 18, patna: 16, guwahati: 12, ranchi: 8, total: 76 },
-        { name: "Contractor Loyalty Points", kolkata: 18, siliguri: 15, patna: 14, guwahati: 10, ranchi: 6, total: 63 },
+        { name: "AID Joy Point Mention", kolkata: 18, siliguri: 15, patna: 14, guwahati: 10, ranchi: 6, total: 63 },
         { name: "E-Warranty WhatsApp Confirmation", kolkata: 14, siliguri: 12, patna: 10, guwahati: 8, ranchi: 5, total: 49 },
         { name: "TCW (Total Cover Warranty) Scheme Pitch", kolkata: 8, siliguri: 7, patna: 6, guwahati: 4, ranchi: 3, total: 28 },
         { name: "AID Club Benefits Upgradation", kolkata: 6, siliguri: 5, patna: 5, guwahati: 4, ranchi: 2, total: 22 },

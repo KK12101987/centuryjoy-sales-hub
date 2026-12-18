@@ -100,7 +100,7 @@ export default function QcToolsSuite({
     const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
     const checkpointCatalog = [
       { key: 'qr', name: 'Century Promise QR Scanner Explanation', short1: 'Century', short2: 'Promise QR', match: ['qr', 'promise', 'scanner'], fishbone: 'materials', acpt: 'Agent' },
-      { key: 'loyalty', name: 'Contractor Loyalty Points Mention', short1: 'Contractor', short2: 'Points', match: ['loyalty', 'point', 'redemption', 'gratitude'], fishbone: 'materials', acpt: 'Agent' },
+      { key: 'loyalty', name: 'AID Joy Point Mention', short1: 'AID Joy', short2: 'Point', match: ['loyalty', 'point', 'redemption', 'gratitude', 'joy point'], fishbone: 'materials', acpt: 'Agent' },
       { key: 'warranty', name: 'E-Warranty WhatsApp Dispatch Confirmation', short1: 'WhatsApp', short2: 'Warranty', match: ['whatsapp', 'e-warranty', 'ewarranty'], fishbone: 'method', acpt: 'Process' },
       { key: 'tcw', name: 'TCW (Total Cover Warranty) Scheme Pitch', short1: 'TCW', short2: 'Pitch', match: ['tcw', 'upsell', 'scheme', 'century way', 'total cover warranty'], fishbone: 'method', acpt: 'Agent' },
       { key: 'aid', name: 'AID Club Benefits Pitch', short1: 'AID Club', short2: 'Benefits', match: ['aid', 'club', 'gtm', 'natural veneer', 'laminates'], fishbone: 'materials', acpt: 'Process' },
@@ -1568,7 +1568,7 @@ export default function QcToolsSuite({
                     • <span className="font-bold">Cumulative Percentage:</span> The magenta line tracks the cumulative penalty percentage (0% to 100%).
                   </div>
                   <div>
-                    • <span className="font-bold">80% Focus Threshold:</span> The top 3 checkpoints (Century Promise QR, Contractor Points, E-Warranty WhatsApp) account for ~66% of all defects, and adding TCW pitch achieves ~76% defect resolution.
+                    • <span className="font-bold">80% Focus Threshold:</span> The top 3 checkpoints (Century Promise QR, AID Joy Point, E-Warranty WhatsApp) account for ~66% of all defects, and adding TCW pitch achieves ~76% defect resolution.
                   </div>
                 </div>
               </div>

@@ -254,12 +254,12 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const parseExcelDuration = (val) => {
     if (val == null || val === '') return 0;
     if (typeof val === 'number') {
-      if (val > 0 && val <= 1.0) return Math.round(val * 86400); // Excel fraction of day
+      if (val > 0 && val < 100) return Math.round(val * 86400); // Excel fraction of day (including >24h multi-day sessions)
       return Math.round(val);
     }
     if (typeof val === 'string') {
       const trimmed = val.trim();
-      const hmsMatch = trimmed.match(/(\d{1,3}):(\d{2})(?::(\d{2}))?/);
+      const hmsMatch = trimmed.match(/(\d{1,5}):(\d{2})(?::(\d{2}))?/);
       if (hmsMatch) {
         const a = Number(hmsMatch[1]) || 0;
         const b = Number(hmsMatch[2]) || 0;
@@ -267,7 +267,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         return c !== null ? a * 3600 + b * 60 + c : a * 60 + b;
       }
       const num = Number(trimmed.replace(/,/g, ''));
-      if (!isNaN(num)) return num > 0 && num < 1 ? Math.round(num * 86400) : Math.round(num);
+      if (!isNaN(num)) return num > 0 && num < 100 ? Math.round(num * 86400) : Math.round(num);
     }
     return 0;
   };
@@ -327,6 +327,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           }
         }
         const rawData = XLSX.utils.sheet_to_json(ws, { range: headerRowIdx, defval: '' });
+        const fmtData = isCsv ? rawData : XLSX.utils.sheet_to_json(ws, { range: headerRowIdx, defval: '', raw: false });
 
         if (!rawData || rawData.length === 0) {
           setStatusMsg({ type: 'error', text: 'Spreadsheet has no rows.' });
@@ -349,6 +350,14 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         const parsedRows = [];
 
         rawData.forEach((row, idx) => {
+          const fmtRow = fmtData[idx] || row;
+          const durVal = (...keys) => {
+            for (const key of keys) {
+              if (fmtRow[key] !== undefined && fmtRow[key] !== '') return fmtRow[key];
+              if (row[key] !== undefined && row[key] !== '') return row[key];
+            }
+            return '';
+          };
           const agentId = String(row['AGENT ID'] || row['Agent ID'] || '').trim();
           const rawName = String(row['FULL NAME'] || row['Full Name'] || row['RM Name'] || row['Agent Name'] || '').trim();
           const rawProcess = String(row['PROCESS'] || row['Process'] || '').trim();
@@ -420,19 +429,19 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             ? toNum(rawNcVal)
             : Math.max(0, n - k);
 
-          // Durations & Productive Time
-          const l = parseExcelDuration(row['LOGGED IN DURATION'] || row['Logged In Duration'] || row['LOGGED IN TIME']);
-          const i = parseExcelDuration(row['IDLE TIME'] || row['Idle Time']);
-          const b = parseExcelDuration(row['BREAK TIME'] || row['Break Time']);
+          // Durations & Productive Time (use formatted HH:MM:SS text when available so >24h Excel cells never truncate)
+          const l = parseExcelDuration(durVal('LOGGED IN DURATION', 'Logged In Duration', 'LOGGED IN TIME'));
+          const i = parseExcelDuration(durVal('IDLE TIME', 'Idle Time'));
+          const b = parseExcelDuration(durVal('BREAK TIME', 'Break Time'));
 
-          const talk = parseExcelDuration(row['TALK TIME'] || row['Talk Time'] || row['Duration']);
-          const hold = parseExcelDuration(row['HOLD TIME'] || row['Hold Time']);
-          const wrap = parseExcelDuration(row['WRAP UP'] || row['Wrap Up']);
+          const talk = parseExcelDuration(durVal('TALK TIME', 'Talk Time', 'Duration'));
+          const hold = parseExcelDuration(durVal('HOLD TIME', 'Hold Time'));
+          const wrap = parseExcelDuration(durVal('WRAP UP', 'Wrap Up'));
           const h = talk + hold + wrap;
 
-          const lunch = parseExcelDuration(row['LUNCH'] || row['Lunch']);
-          const bio = parseExcelDuration(row['BIOBREAK'] || row['Biobreak']);
-          const tea = parseExcelDuration(row['TEA_BREAK'] || row['Tea Break']);
+          const lunch = parseExcelDuration(durVal('LUNCH', 'Lunch'));
+          const bio = parseExcelDuration(durVal('BIOBREAK', 'Biobreak'));
+          const tea = parseExcelDuration(durVal('TEA_BREAK', 'Tea Break'));
           const bnp = lunch + bio + tea;
           const bp = Math.max(0, b - bnp);
           const tp = h + bp;
