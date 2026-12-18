@@ -278,17 +278,51 @@ export default function RMProductivity() {
     return s;
   }, [rmDirectory]);
 
-  // Base raw records filtered by month and supervisory scope
+  const liveDirLookup = useMemo(() => {
+    const map = new Map();
+    const normKey = (v) => String(v || '').toLowerCase().trim().replace(/[\s_\-]+/g, '_');
+    for (const rm of rmDirectory || []) {
+      if (!rm || rm.status === 'inactive') continue;
+      if (rm.rm_name) {
+        map.set(rm.rm_name.toLowerCase().trim(), rm);
+        map.set(normKey(rm.rm_name), rm);
+      }
+      if (rm.dialer_id) {
+        map.set(rm.dialer_id.toLowerCase().trim(), rm);
+        map.set(normKey(rm.dialer_id), rm);
+      }
+    }
+    const swastika = map.get('swastika kolla');
+    if (swastika) map.set('swasitka kolla', swastika);
+    return map;
+  }, [rmDirectory]);
+
+  // Base raw records filtered by month and supervisory scope, normalized against live rmDirectory
   const monthFiltered = useMemo(() => {
     const base = userScopedTelephony || scopedTelephony || telephony || [];
-    return base.filter((r) => {
-      if (r.r && inactiveRmSet.has(String(r.r).trim().toLowerCase())) return false;
-      if (scopeFilter?.manager && scopeFilter.manager !== 'all' && r.m !== scopeFilter.manager) return false;
-      if (scopeFilter?.captain && scopeFilter.captain !== 'all' && r.c !== scopeFilter.captain && r.a !== scopeFilter.captain) return false;
-      if (currentMonth === 'all') return true;
-      return r.d && r.d.startsWith(currentMonth);
-    });
-  }, [userScopedTelephony, scopedTelephony, telephony, inactiveRmSet, scopeFilter, currentMonth]);
+    const normKey = (v) => String(v || '').toLowerCase().trim().replace(/[\s_\-]+/g, '_');
+    return base
+      .map((r) => {
+        const rawR = String(r.r || '').toLowerCase().trim();
+        const rawAg = String(r.agentId || '').toLowerCase().trim();
+        const live = liveDirLookup.get(rawR) || liveDirLookup.get(normKey(rawR)) || (rawAg ? (liveDirLookup.get(rawAg) || liveDirLookup.get(normKey(rawAg))) : null);
+        if (!live) return r;
+        return {
+          ...r,
+          r: live.rm_name || r.r,
+          c: live.captain_name || r.c,
+          m: live.manager_name || r.m,
+          a: live.team_name || r.a,
+        };
+      })
+      .filter((r) => {
+        if (r.r && inactiveRmSet.has(String(r.r).trim().toLowerCase())) return false;
+        if (scopeFilter?.manager && scopeFilter.manager !== 'all' && r.m !== scopeFilter.manager) return false;
+        if (scopeFilter?.captain && scopeFilter.captain !== 'all' && r.c !== scopeFilter.captain && r.a !== scopeFilter.captain) return false;
+        if (currentMonth === 'all') return true;
+        return r.d && r.d.startsWith(currentMonth);
+      });
+  }, [userScopedTelephony, scopedTelephony, telephony, liveDirLookup, inactiveRmSet, scopeFilter, currentMonth]);
 
   // Available unique dates in the current scoped month
   const availableDates = useMemo(() => {
