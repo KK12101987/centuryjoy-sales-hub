@@ -305,7 +305,7 @@ export default function RMProductivity() {
       .map((r) => {
         const rawR = String(r.r || '').toLowerCase().trim();
         const rawAg = String(r.agentId || '').toLowerCase().trim();
-        const live = liveDirLookup.get(rawR) || liveDirLookup.get(normKey(rawR)) || (rawAg ? (liveDirLookup.get(rawAg) || liveDirLookup.get(normKey(rawAg))) : null);
+        const live = (rawAg ? (liveDirLookup.get(rawAg) || liveDirLookup.get(normKey(rawAg))) : null) || liveDirLookup.get(rawR) || liveDirLookup.get(normKey(rawR));
         if (!live) return r;
         return {
           ...r,
