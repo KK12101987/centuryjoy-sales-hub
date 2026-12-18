@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../../context/DataContext';
 import { getAllowedUploadTabs, canViewUploadLog, isDeveloperUser } from '../../utils/auth';
 import { verifyWatermarkIntegrity } from '../../utils/integrity';
+import { exportToCsv } from '../../utils/exportCsv';
 import { 
   Search, 
   ChevronRight, 
@@ -14,7 +15,8 @@ import {
   Trash2,
   ShieldAlert,
   Check,
-  X
+  X,
+  FileSpreadsheet
 } from 'lucide-react';
 
 const nf = new Intl.NumberFormat('en-IN');
@@ -187,7 +189,10 @@ export default function RMProductivity() {
     latestUploaders,
     rmDirectory,
     publicModulesConfig,
-    purgeAllTelephony
+    purgeAllTelephony,
+    aprArchives,
+    listAprArchives,
+    downloadOriginalAprFile
   } = useData();
 
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
@@ -195,6 +200,9 @@ export default function RMProductivity() {
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
   const [purgeNotification, setPurgeNotification] = useState('');
   const [isPurging, setIsPurging] = useState(false);
+  const [showAprArchiveModal, setShowAprArchiveModal] = useState(false);
+  const [aprArchiveLoading, setAprArchiveLoading] = useState(false);
+  const [aprArchiveError, setAprArchiveError] = useState('');
 
   // Rule 22 Watermark Integrity Verification
   useEffect(() => {
@@ -446,6 +454,57 @@ export default function RMProductivity() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  // Download Raw APR Data (flat row-by-row raw fields + original spreadsheet columns if preserved)
+  const handleDownloadRawApr = () => {
+    if (!periodFiltered.length) {
+      alert('No raw APR records available for the selected filters.');
+      return;
+    }
+    const extraKeys = [];
+    const seenExtra = new Set();
+    periodFiltered.forEach((r) => {
+      if (r.rawRow && typeof r.rawRow === 'object') {
+        Object.keys(r.rawRow).forEach((k) => {
+          if (!seenExtra.has(k)) {
+            seenExtra.add(k);
+            extraKeys.push(k);
+          }
+        });
+      }
+    });
+    const rows = periodFiltered.map((r) => {
+      const base = {
+        'Date': r.d || '',
+        'Manager': r.m || '',
+        'Team / Process': r.a || '',
+        'RM Captain': r.c || '',
+        'RM Name': r.r || '',
+        'Agent ID': r.agentId || '',
+        'Total Calls': r.n ?? 0,
+        'Connected': r.k ?? 0,
+        'Not Connected': r.nc ?? 0,
+        'Logged-in Time': fmtT(r.l),
+        'Idle Time': fmtT(r.i),
+        'Total Break Time': fmtT(r.b),
+        'Productive Break': fmtT(r.bp),
+        'Non-Productive Break': fmtT(r.bnp),
+        'Talk Time': r.talk !== undefined ? fmtT(r.talk) : fmtT(r.h),
+        'Hold Time': r.hold !== undefined ? fmtT(r.hold) : '—',
+        'Wrap Up': r.wrap !== undefined ? fmtT(r.wrap) : '—',
+        'Lunch Break': r.lunch !== undefined ? fmtT(r.lunch) : '—',
+        'Biobreak': r.bio !== undefined ? fmtT(r.bio) : '—',
+        'Tea Break': r.tea !== undefined ? fmtT(r.tea) : '—',
+        'Handle Time': fmtT(r.h),
+        'Open Session (>16h)': r.x ? 'Yes' : 'No',
+      };
+      extraKeys.forEach((ek) => {
+        base[`APR Raw: ${ek}`] = r.rawRow?.[ek] ?? '';
+      });
+      return base;
+    });
+    exportToCsv(`RM_Raw_APR_${currentMonth}_${new Date().toISOString().slice(0, 10)}.csv`, rows);
   };
 
   // Dropdown Label
@@ -712,6 +771,26 @@ export default function RMProductivity() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={async () => {
+              setShowAprArchiveModal(true);
+              setAprArchiveError('');
+              setAprArchiveLoading(true);
+              try {
+                await listAprArchives();
+              } catch (err) {
+                setAprArchiveError(err?.message || 'Failed to load archived APR files.');
+              } finally {
+                setAprArchiveLoading(false);
+              }
+            }}
+            className="h-8 px-3 text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+            title="Download exact original APR files uploaded to the portal"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Original APR Files</span>
+          </button>
           {canUploadTelephony && (
             <button
               type="button"
@@ -1106,10 +1185,19 @@ export default function RMProductivity() {
             <button
               type="button"
               onClick={handleExportCSV}
-              className="px-2.5 py-1 text-xs font-medium border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md flex items-center gap-1.5 transition-colors"
+              className="px-2.5 py-1 text-xs font-medium border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadRawApr}
+              className="px-2.5 py-1 text-xs font-semibold border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Download flat row-by-row raw APR data for the current filter"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Download Raw APR</span>
             </button>
           </div>
         </div>
@@ -1263,6 +1351,93 @@ export default function RMProductivity() {
         </div>
 
       </div>
+
+      {/* Original Uploaded APR Files Modal */}
+      {showAprArchiveModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-8">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
+                  <span>Original Uploaded APR Files</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Re-download the exact APR spreadsheets uploaded via the Upload Center (archived on every upload).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAprArchiveModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {aprArchiveError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+                {aprArchiveError}
+              </div>
+            )}
+
+            <div className="max-h-[360px] overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-2.5 px-3">File Name</th>
+                    <th className="py-2.5 px-3">Uploaded By</th>
+                    <th className="py-2.5 px-3">Rows</th>
+                    <th className="py-2.5 px-3 text-right">Download</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {aprArchiveLoading ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-slate-400">Loading archived APR files...</td>
+                    </tr>
+                  ) : (!aprArchives || aprArchives.length === 0) ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-slate-400">
+                        No original APR files archived yet. Upload an APR file via <strong>Upload APR</strong> to archive it here, or use <strong>Download Raw APR</strong> for existing data.
+                      </td>
+                    </tr>
+                  ) : (
+                    aprArchives.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
+                        <td className="py-2.5 px-3">
+                          <div className="font-semibold text-slate-900 dark:text-white">{a.fileName}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(a.uploadedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })} IST
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{a.uploadedBy || '—'}</td>
+                        <td className="py-2.5 px-3 font-mono">{a.rowCount || 0}</td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await downloadOriginalAprFile(a.id);
+                              } catch (err) {
+                                setAprArchiveError(err?.message || 'Download failed.');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

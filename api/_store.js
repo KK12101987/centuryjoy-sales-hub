@@ -891,3 +891,63 @@ export async function restoreFullBackupSnapshot(backupId, restoredBy = 'admin') 
   return { restoredId: backupId, restoredAt: new Date().toISOString(), backups };
 }
 
+// ============================================================================
+// ORIGINAL APR FILE ARCHIVE (UPLOAD & DOWNLOAD EXACT UPLOADED FILES)
+// ============================================================================
+
+const APR_ARCHIVE_INDEX_PATH = 'apr_archives/index.json';
+const MAX_APR_ARCHIVES = 50;
+
+export async function listAprArchives() {
+  const idxObj = await readRawObject(APR_ARCHIVE_INDEX_PATH);
+  const items = Array.isArray(idxObj?.data?.archives) ? idxObj.data.archives : [];
+  return [...items].sort((a, b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')));
+}
+
+export async function saveAprArchive({ fileName, mimeType = 'text/csv', base64Content, uploadedBy = 'system', rowCount = 0 } = {}) {
+  if (!fileName || !base64Content) {
+    throw new Error('Missing fileName or base64Content.');
+  }
+  if (String(base64Content).length > 6 * 1024 * 1024) {
+    throw new Error('APR archive file exceeds 6MB limit.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const id = `apr-${nowIso.slice(0, 10)}-${Date.now()}`;
+  const blobPath = `apr_archives/${id}.json.gz`;
+
+  await writeRawObject(blobPath, {
+    id,
+    fileName: String(fileName).slice(0, 200),
+    mimeType: String(mimeType || 'text/csv').slice(0, 120),
+    base64Content,
+    uploadedAt: nowIso,
+    uploadedBy,
+    rowCount: Number(rowCount) || 0
+  });
+
+  const existing = await listAprArchives();
+  const summary = {
+    id,
+    blobPath,
+    fileName: String(fileName).slice(0, 200),
+    mimeType: String(mimeType || 'text/csv').slice(0, 120),
+    uploadedAt: nowIso,
+    uploadedBy,
+    rowCount: Number(rowCount) || 0,
+    sizeBytes: Math.round((String(base64Content).length * 3) / 4)
+  };
+  const nextArchives = [summary, ...existing].slice(0, MAX_APR_ARCHIVES);
+  await writeRawObject(APR_ARCHIVE_INDEX_PATH, { updatedAt: nowIso, archives: nextArchives });
+  return { archive: summary, archives: nextArchives };
+}
+
+export async function getAprArchive(archiveId) {
+  const archives = await listAprArchives();
+  const target = archives.find((a) => a.id === archiveId);
+  if (!target) return null;
+  const obj = await readRawObject(target.blobPath);
+  return obj?.data || null;
+}
+
+

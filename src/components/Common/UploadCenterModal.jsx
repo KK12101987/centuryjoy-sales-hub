@@ -34,6 +34,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const { 
     importTickets, 
     addTelephonyRows, 
+    archiveAprFile,
     addQaAuditsBulk, 
     addDialerCalls,
     rmDirectory,
@@ -93,6 +94,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
 
   // Tab 2: Telephony Ingestion State
   const [telRows, setTelRows] = useState([]);
+  const [telRawArchive, setTelRawArchive] = useState(null);
   const [telMode, setTelMode] = useState('append');
   const [telHasDateCol, setTelHasDateCol] = useState(true);
   const [telReportDate, setTelReportDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -154,6 +156,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
+        try {
+          setTelRawArchive({
+            fileName: uploadedFile?.name || 'Agent_Performance_Report.csv',
+            mimeType: uploadedFile?.type || (String(uploadedFile?.name || '').endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv'),
+            base64Content: btoa(bstr)
+          });
+        } catch {
+          setTelRawArchive(null);
+        }
         const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
         const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const firstSheetName = wb.SheetNames[0];
@@ -290,6 +301,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
+        try {
+          setTelRawArchive({
+            fileName: uploadedFile?.name || 'Agent_Performance_Report.csv',
+            mimeType: uploadedFile?.type || (String(uploadedFile?.name || '').endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv'),
+            base64Content: btoa(bstr)
+          });
+        } catch {
+          setTelRawArchive(null);
+        }
         const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
         const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
@@ -424,6 +444,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             c: captain,
             m: manager,
             a: process,
+            agentId,
             n,
             k,
             nc,
@@ -433,11 +454,18 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             bp,
             bnp,
             h,
+            talk,
+            hold,
+            wrap,
+            lunch,
+            bio,
+            tea,
             tp,
             x,
             t: n,
             conn: k,
-            dur: h
+            dur: h,
+            rawRow: { ...row }
           });
         });
 
@@ -487,6 +515,12 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         },
         rmMappings
       );
+      if (telRawArchive?.base64Content && archiveAprFile) {
+        await archiveAprFile({
+          ...telRawArchive,
+          rowCount: patchedTelRows.length
+        }).catch(() => {});
+      }
       setIsProcessing(false);
       setStatusMsg({
         type: 'success',
@@ -513,6 +547,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
+        try {
+          setTelRawArchive({
+            fileName: uploadedFile?.name || 'Agent_Performance_Report.csv',
+            mimeType: uploadedFile?.type || (String(uploadedFile?.name || '').endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv'),
+            base64Content: btoa(bstr)
+          });
+        } catch {
+          setTelRawArchive(null);
+        }
         const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
         const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];
@@ -777,6 +820,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
+        try {
+          setTelRawArchive({
+            fileName: uploadedFile?.name || 'Agent_Performance_Report.csv',
+            mimeType: uploadedFile?.type || (String(uploadedFile?.name || '').endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv'),
+            base64Content: btoa(bstr)
+          });
+        } catch {
+          setTelRawArchive(null);
+        }
         const isCsv = String(uploadedFile?.name || '').toLowerCase().endsWith('.csv');
         const wb = XLSX.read(bstr, { type: 'binary', raw: isCsv, cellDates: false });
         const ws = wb.Sheets[wb.SheetNames[0]];

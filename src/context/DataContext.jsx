@@ -448,6 +448,46 @@ export function DataProvider({ children }) {
   }, []);
 
   const [backups, setBackups] = useState([]);
+  const [aprArchives, setAprArchives] = useState([]);
+
+  const listAprArchives = async () => {
+    const res = await secureFetch('/api/apr-archive', { method: 'GET' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to load APR archives.');
+    setAprArchives(Array.isArray(data.archives) ? data.archives : []);
+    return data.archives || [];
+  };
+
+  const archiveAprFile = async ({ fileName, mimeType, base64Content, rowCount }) => {
+    verifyWatermarkIntegrity();
+    const res = await secureFetch('/api/apr-archive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileName, mimeType, base64Content, rowCount }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to archive APR file.');
+    if (Array.isArray(data.archives)) setAprArchives(data.archives);
+    return data.archive;
+  };
+
+  const downloadOriginalAprFile = async (archiveId) => {
+    const res = await secureFetch(`/api/apr-archive?action=download&id=${encodeURIComponent(archiveId)}`, { method: 'GET' });
+    const data = await res.json();
+    if (!res.ok || !data.archive?.base64Content) throw new Error(data.error || 'Failed to download original APR file.');
+    const binStr = atob(data.archive.base64Content);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    const blob = new Blob([bytes], { type: data.archive.mimeType || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = data.archive.fileName || `${archiveId}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const listCloudBackups = async () => {
     const res = await secureFetch('/api/backup', { method: 'GET' });
@@ -2655,6 +2695,10 @@ export function DataProvider({ children }) {
     createCloudBackup,
     downloadCloudBackup,
     restoreCloudBackup,
+    aprArchives,
+    listAprArchives,
+    archiveAprFile,
+    downloadOriginalAprFile,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
