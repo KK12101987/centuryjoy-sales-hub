@@ -252,12 +252,23 @@ export default function RMProductivity() {
         map.set(normKey(rm.rm_name), rm);
       }
       if (rm.dialer_id) {
-        map.set(rm.dialer_id.toLowerCase().trim(), rm);
-        map.set(normKey(rm.dialer_id), rm);
+        String(rm.dialer_id)
+          .split(/[,;|]+/)
+          .map((d) => d.trim())
+          .filter(Boolean)
+          .forEach((d) => {
+            map.set(d.toLowerCase(), rm);
+            map.set(normKey(d), rm);
+          });
       }
     }
     const swastika = map.get('swastika kolla');
     if (swastika) map.set('swasitka kolla', swastika);
+    const ashwani = map.get('ashwani kumar mahato');
+    if (ashwani) {
+      map.set('ashwani', ashwani);
+      map.set('amahato', ashwani);
+    }
     return map;
   }, [rmDirectory]);
 

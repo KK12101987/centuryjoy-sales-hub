@@ -398,12 +398,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             rosterSeed[k2] ||
             rosterSeed[agentId.toLowerCase()] ||
             rosterSeed[rawName.toLowerCase()];
-          const dirMatch = (rmDirectory || []).find(
-            (r) =>
-              normalizeAgentKey(r.rm_name) === k1 ||
-              normalizeAgentKey(r.rm_name) === k2 ||
-              (r.dialer_id && (normalizeAgentKey(r.dialer_id) === k1 || normalizeAgentKey(r.dialer_id) === k2))
-          );
+          const dirMatch = (rmDirectory || []).find((r) => {
+            if (normalizeAgentKey(r.rm_name) === k1 || normalizeAgentKey(r.rm_name) === k2) return true;
+            if (r.dialer_id) {
+              const ids = String(r.dialer_id).split(/[,;|]+/).map((d) => normalizeAgentKey(d.trim())).filter(Boolean);
+              if (ids.includes(k1) || ids.includes(k2)) return true;
+            }
+            if ((k1 === 'ashwani' || k1 === 'amahato') && normalizeAgentKey(r.rm_name) === 'ashwanikumarmahato') return true;
+            return false;
+          });
 
           // Priority 1: Live Cloud rmDirectory, Priority 2: Explicit spreadsheet columns, Priority 3: Static seed
           const hasRowHierarchy =
