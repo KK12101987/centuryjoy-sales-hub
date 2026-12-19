@@ -20,6 +20,7 @@ import {
 import {
   readDomain,
   updateDomain,
+  bumpManifestVersions,
   decompressGzipJson,
   sanitizeUserForClient
 } from './_store.js';
@@ -402,7 +403,7 @@ export default async function handler(req, res) {
       }
       const mode = (body.mode === 'replace' && isPrimarySuperAdmin) ? 'replace' : 'append';
 
-      const { data: updatedTel, manifest } = await updateDomain('telephony', (prev) => {
+      const { data: updatedTel } = await updateDomain('telephony', (prev) => {
         const list = Array.isArray(prev) ? prev : [];
         if (mode === 'replace') {
           const uploadDates = new Set(newRows.map((r) => r.d));
@@ -410,63 +411,76 @@ export default async function handler(req, res) {
         }
         const newKeys = new Set(newRows.map((r) => `${r.r}__${r.d}`));
         return [...newRows, ...list.filter((r) => !newKeys.has(`${r.r}__${r.d}`))];
-      });
+      }, { bumpManifest: false });
 
-      let latestManifest = manifest;
       let logEntry = null;
+      const sideUpdates = [];
+      const bumpedDomains = ['telephony'];
+
       if (body.uploadMeta) {
         logEntry = buildUploadLogEntry(
           { ...body.uploadMeta, domain: 'telephony', recordsCount: newRows.length, mode },
           actor
         );
-        const qaRes = await updateDomain('qaOps', (cur) => ({
-          ...cur,
-          uploadHistory: [logEntry, ...(cur.uploadHistory || [])]
-        }));
-        latestManifest = qaRes.manifest;
+        bumpedDomains.push('qaOps');
+        sideUpdates.push(
+          updateDomain('qaOps', (cur) => ({
+            ...cur,
+            uploadHistory: [logEntry, ...(cur.uploadHistory || [])]
+          }), { bumpManifest: false })
+        );
       }
 
       // Optionally upsert newly mapped RMs into rmDirectory + hierarchy atomically
       let updatedGov = null;
       if (Array.isArray(body.rmMappings) && body.rmMappings.length > 0) {
-        const govRes = await updateDomain('governance', (cur) => {
-          const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
-          const tree = JSON.parse(JSON.stringify(cur.hierarchy?.tree || {}));
-          for (const m of body.rmMappings) {
-            const rmName = String(m?.rmName || '').trim();
-            if (!rmName) continue;
-            const cap = String(m?.captain || 'Direct Supervision').trim();
-            const mgr = String(m?.manager || 'Surajit Laha').trim();
-            const team = normalizeTeamName(String(m?.teamName || 'Telephony').trim());
-            const idx = dir.findIndex((r) => (r.rm_name || '').toLowerCase() === rmName.toLowerCase());
-            if (idx >= 0) {
-              dir[idx] = { ...dir[idx], captain_name: cap, manager_name: mgr, team_name: team, status: 'active' };
-            } else {
-              dir.push({
-                id: Date.now() + Math.floor(Math.random() * 10000),
-                rm_name: rmName,
-                team_name: team,
-                captain_name: cap,
-                manager_name: mgr,
-                dialer_id: rmName.replace(/\s+/g, '_'),
-                designation: 'Relationship Manager',
-                status: 'active'
-              });
-            }
-            for (const mk in tree) {
-              for (const ck in tree[mk]) {
-                tree[mk][ck] = (tree[mk][ck] || []).filter((ag) => ag.toLowerCase() !== rmName.toLowerCase());
+        bumpedDomains.push('governance');
+        sideUpdates.push(
+          updateDomain('governance', (cur) => {
+            const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+            const tree = JSON.parse(JSON.stringify(cur.hierarchy?.tree || {}));
+            for (const m of body.rmMappings) {
+              const rmName = String(m?.rmName || '').trim();
+              if (!rmName) continue;
+              const cap = String(m?.captain || 'Direct Supervision').trim();
+              const mgr = String(m?.manager || 'Surajit Laha').trim();
+              const team = normalizeTeamName(String(m?.teamName || 'Telephony').trim());
+              const idx = dir.findIndex((r) => (r.rm_name || '').toLowerCase() === rmName.toLowerCase());
+              if (idx >= 0) {
+                dir[idx] = { ...dir[idx], captain_name: cap, manager_name: mgr, team_name: team, status: 'active' };
+              } else {
+                dir.push({
+                  id: Date.now() + Math.floor(Math.random() * 10000),
+                  rm_name: rmName,
+                  team_name: team,
+                  captain_name: cap,
+                  manager_name: mgr,
+                  dialer_id: rmName.replace(/\s+/g, '_'),
+                  designation: 'Relationship Manager',
+                  status: 'active'
+                });
               }
+              for (const mk in tree) {
+                for (const ck in tree[mk]) {
+                  tree[mk][ck] = (tree[mk][ck] || []).filter((ag) => ag.toLowerCase() !== rmName.toLowerCase());
+                }
+              }
+              if (!tree[mgr]) tree[mgr] = {};
+              if (!tree[mgr][cap]) tree[mgr][cap] = [];
+              if (!tree[mgr][cap].includes(rmName)) tree[mgr][cap].push(rmName);
             }
-            if (!tree[mgr]) tree[mgr] = {};
-            if (!tree[mgr][cap]) tree[mgr][cap] = [];
-            if (!tree[mgr][cap].includes(rmName)) tree[mgr][cap].push(rmName);
-          }
-          return { ...cur, rmDirectory: dir, hierarchy: { ...(cur.hierarchy || {}), tree } };
-        });
-        latestManifest = govRes.manifest;
-        updatedGov = { rmDirectory: govRes.data.rmDirectory, hierarchy: govRes.data.hierarchy };
+            return { ...cur, rmDirectory: dir, hierarchy: { ...(cur.hierarchy || {}), tree } };
+          }, { bumpManifest: false }).then((govRes) => {
+            updatedGov = { rmDirectory: govRes.data.rmDirectory, hierarchy: govRes.data.hierarchy };
+            return govRes;
+          })
+        );
       }
+
+      if (sideUpdates.length > 0) {
+        await Promise.all(sideUpdates);
+      }
+      const latestManifest = await bumpManifestVersions(bumpedDomains);
 
       return res.status(200).json({
         success: true,

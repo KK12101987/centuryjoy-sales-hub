@@ -436,16 +436,18 @@ async function readOrInitManifest() {
   return { data: initialManifest, etag };
 }
 
-async function bumpManifestVersion(domainKey) {
+export async function bumpManifestVersions(domainKeys) {
+  const keys = Array.isArray(domainKeys) ? domainKeys : [domainKeys];
   const newVer = `v-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
   for (let attempt = 0; attempt < 5; attempt++) {
     const cur = await readOrInitManifest();
+    const nextVersions = { ...cur.data.versions };
+    for (const k of keys) {
+      if (k) nextVersions[k] = newVer;
+    }
     const nextManifest = {
       ...cur.data,
-      versions: {
-        ...cur.data.versions,
-        [domainKey]: newVer
-      },
+      versions: nextVersions,
       updatedAt: new Date().toISOString()
     };
     try {
@@ -460,6 +462,10 @@ async function bumpManifestVersion(domainKey) {
     }
   }
   throw new Error('Manifest concurrency conflict.');
+}
+
+async function bumpManifestVersion(domainKey) {
+  return bumpManifestVersions([domainKey]);
 }
 
 export async function getManifest() {
@@ -574,7 +580,8 @@ export async function readDomain(domainKey) {
   return { data: seedPayload, etag };
 }
 
-export async function updateDomain(domainKey, mutatorFn) {
+export async function updateDomain(domainKey, mutatorFn, options = {}) {
+  const { bumpManifest = true } = options;
   const pathname = BLOB_PATHS[domainKey];
   if (!pathname) throw new Error(`Invalid domain key: ${domainKey}`);
 
@@ -583,7 +590,7 @@ export async function updateDomain(domainKey, mutatorFn) {
     const nextData = await mutatorFn(current.data);
     try {
       const { etag } = await writeRawObject(pathname, nextData, current.etag);
-      const manifest = await bumpManifestVersion(domainKey);
+      const manifest = bumpManifest ? await bumpManifestVersion(domainKey) : null;
       return { data: nextData, etag, manifest };
     } catch (err) {
       if (err instanceof BlobPreconditionFailedError || err?.status === 412) {

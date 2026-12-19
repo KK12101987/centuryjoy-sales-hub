@@ -6,7 +6,7 @@
   "functions": {
     "api/**": {
       "includeFiles": "src/data/*.json",
-      "maxDuration": 30
+      "maxDuration": 60
     }
   },
   "headers": [
