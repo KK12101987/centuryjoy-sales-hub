@@ -386,12 +386,16 @@ export default function RMProductivity() {
       if (rm?.dialer_id && rm?.rm_name) canonMap.set(rm.dialer_id.toLowerCase().trim(), rm.rm_name);
     }
     return periodFiltered
-      .filter((r) => (r.l || 0) > 0 && (r.bnp || 0) > (r.l || 0))
+      .filter((r) => {
+        const isOpenSingleDay = Boolean(r.x) && !r.isCumulative && !(Number(r.days) > 1);
+        if (isOpenSingleDay && !includeOpenSessions) return false;
+        return (r.l || 0) >= 60 && (r.bnp || 0) > (r.l || 0);
+      })
       .map((r) => ({
         ...r,
         r: canonMap.get(String(r.r || '').toLowerCase().trim()) || r.r
       }));
-  }, [periodFiltered, rmDirectory]);
+  }, [periodFiltered, rmDirectory, includeOpenSessions]);
 
   const anomalyRmSet = useMemo(() => {
     return new Set(breakOverLoginAnomalies.map((r) => r.r));

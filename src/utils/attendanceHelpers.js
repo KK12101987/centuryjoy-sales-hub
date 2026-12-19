@@ -19,7 +19,10 @@ export function normalizeNameKey(str) {
 const KNOWN_NAME_ALIASES = {
   jutimaimojumder: 'jutirmoymazumder',
   arunrajsinghrahel: 'arunrajsinghrehal',
-  swasitkakolla: 'swastikakolla'
+  swasitkakolla: 'swastikakolla',
+  riamajumder: 'riamajumdar',
+  chnagasindhuja: 'nagasindhuja',
+  srabanichakrabarti: 'srabanichakraborti'
 };
 
 export function canonicalNameKey(str) {
