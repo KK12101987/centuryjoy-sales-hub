@@ -33,16 +33,44 @@ function loadSeedJson(fileName) {
   }
 }
 
+function isGdriveBridgeConfigured() {
+  return Boolean(process.env.GDRIVE_BRIDGE_URL && process.env.GDRIVE_BRIDGE_SECRET);
+}
+
 function isVercelBlobConfigured() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN || (process.env.VERCEL_OIDC_TOKEN && process.env.BLOB_STORE_ID));
 }
 
-function assertStorageAvailable() {
-  if (isVercelBlobConfigured()) return true;
+function getStorageBackend() {
+  if (isGdriveBridgeConfigured()) return 'gdrive';
+  if (isVercelBlobConfigured()) return 'blob';
   if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
     throw new Error('Cloud storage configuration missing in production environment.');
   }
-  return false;
+  return 'local';
+}
+
+async function callGdriveBridge(payload) {
+  const res = await fetch(process.env.GDRIVE_BRIDGE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, secret: process.env.GDRIVE_BRIDGE_SECRET }),
+    redirect: 'follow'
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`Google Drive bridge returned non-JSON (${res.status}).`);
+  }
+  if (!res.ok || !json.ok) {
+    if (json.code === 'PRECONDITION_FAILED') {
+      throw new BlobPreconditionFailedError();
+    }
+    throw new Error(json.error || `Google Drive bridge error (${res.status}).`);
+  }
+  return json;
 }
 
 async function streamToBuffer(readableStream) {
@@ -61,9 +89,17 @@ async function streamToBuffer(readableStream) {
 // ============================================================================
 
 async function readRawObject(pathname) {
-  const useCloud = assertStorageAvailable();
+  const backend = getStorageBackend();
 
-  if (useCloud) {
+  if (backend === 'gdrive') {
+    const res = await callGdriveBridge({ action: 'read', pathname });
+    if (!res.exists) return null;
+    const rawBuf = Buffer.from(String(res.base64 || ''), 'base64');
+    const jsonText = pathname.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8');
+    return { data: JSON.parse(jsonText), etag: res.etag };
+  }
+
+  if (backend === 'blob') {
     const result = await get(pathname, { access: 'private', useCache: false });
     if (!result || result.statusCode !== 200) return null;
     const rawBuf = await streamToBuffer(result.stream);
@@ -81,12 +117,23 @@ async function readRawObject(pathname) {
 }
 
 async function writeRawObject(pathname, payload, expectedEtag = null) {
-  const useCloud = assertStorageAvailable();
+  const backend = getStorageBackend();
   const jsonBuf = Buffer.from(JSON.stringify(payload), 'utf8');
   const bodyBuf = pathname.endsWith('.gz') ? zlib.gzipSync(jsonBuf, { level: 6 }) : jsonBuf;
   const contentType = pathname.endsWith('.gz') ? 'application/gzip' : 'application/json';
 
-  if (useCloud) {
+  if (backend === 'gdrive') {
+    const res = await callGdriveBridge({
+      action: 'write',
+      pathname,
+      base64: bodyBuf.toString('base64'),
+      contentType,
+      expectedEtag
+    });
+    return { etag: res.etag };
+  }
+
+  if (backend === 'blob') {
     const putOpts = {
       access: 'private',
       addRandomSuffix: false,

@@ -10,6 +10,7 @@ import {
 import { exportToCsv } from '../../utils/exportCsv';
 import {
   Users,
+  UploadCloud,
   UserPlus,
   ShieldCheck,
   Search,
@@ -157,6 +158,8 @@ export default function UserManagement() {
     backups,
     listCloudBackups,
     createCloudBackup,
+    exportBrowserCacheSnapshot,
+    restoreBrowserCacheToCloud,
     downloadCloudBackup,
     restoreCloudBackup
   } = useData();
@@ -2746,7 +2749,44 @@ export default function UserManagement() {
                 Automatically captures a complete daily snapshot (L2 Approvals, Telephony, QA Audits, Dialer Calls, Coaching, Training, Users, RM Directory &amp; Login Logs). Retains up to 30 snapshots.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {exportBrowserCacheSnapshot && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportBrowserCacheSnapshot();
+                    setAlertMsg({ type: 'success', text: 'Downloaded local browser cache snapshot (.json).' });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export Local Cache (.json)</span>
+                </button>
+              )}
+              {restoreBrowserCacheToCloud && (
+                <button
+                  type="button"
+                  disabled={backupBusy}
+                  onClick={async () => {
+                    setBackupBusy(true);
+                    try {
+                      const stats = await restoreBrowserCacheToCloud();
+                      setAlertMsg({
+                        type: 'success',
+                        text: `Migrated browser cache to cloud: ${stats.tickets} tickets, ${stats.telephony} telephony rows, ${stats.qaAudits} QA audits, ${stats.dailyAttendance} attendance logs.`
+                      });
+                    } catch (err) {
+                      setAlertMsg({ type: 'error', text: err?.message || 'Cache migration failed.' });
+                    } finally {
+                      setBackupBusy(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>{backupBusy ? 'Syncing...' : 'Push Local Cache → Cloud'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={backupBusy}

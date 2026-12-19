@@ -512,6 +512,84 @@ export function DataProvider({ children }) {
     return data;
   };
 
+  const exportBrowserCacheSnapshot = () => {
+    const snap = {
+      exportedAt: new Date().toISOString(),
+      tickets: cacheSnapshotRef.current.tickets || tickets || [],
+      telephony: cacheSnapshotRef.current.telephony || telephony || [],
+      qaOps: cacheSnapshotRef.current.qaOps || {
+        qaAudits,
+        dialerCalls,
+        uploadHistory,
+        teamEmailChains,
+        mailChainHistory,
+        coachingLogs,
+        trainingBatches,
+        dailyAttendance
+      },
+      governance: {
+        hierarchy,
+        rmDirectory,
+        customTeams,
+        removedTeams,
+        publicModulesConfig
+      }
+    };
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `CenturyJoy_Cache_Snapshot_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    return snap;
+  };
+
+  const restoreBrowserCacheToCloud = async (customSnapshot = null) => {
+    verifyWatermarkIntegrity();
+    const snap = customSnapshot || {
+      tickets: cacheSnapshotRef.current.tickets || tickets || [],
+      telephony: cacheSnapshotRef.current.telephony || telephony || [],
+      qaOps: cacheSnapshotRef.current.qaOps || {
+        qaAudits,
+        dialerCalls,
+        uploadHistory,
+        teamEmailChains,
+        mailChainHistory,
+        coachingLogs,
+        trainingBatches,
+        dailyAttendance
+      },
+      governance: {
+        hierarchy,
+        rmDirectory,
+        customTeams,
+        removedTeams,
+        publicModulesConfig
+      }
+    };
+    const sendDomain = async (domain, dataObj) => {
+      const packed = await compressPayloadForUpload(dataObj);
+      return mutateCloud({
+        action: 'restore_domain_snapshot',
+        domain,
+        ...(packed.gzRows ? { gzRows: packed.gzRows } : { payload: dataObj })
+      });
+    };
+    await sendDomain('governance', snap.governance || {});
+    await sendDomain('tickets', snap.tickets || []);
+    await sendDomain('telephony', snap.telephony || []);
+    await sendDomain('qaOps', snap.qaOps || {});
+    return {
+      tickets: (snap.tickets || []).length,
+      telephony: (snap.telephony || []).length,
+      qaAudits: (snap.qaOps?.qaAudits || []).length,
+      dailyAttendance: (snap.qaOps?.dailyAttendance || []).length
+    };
+  };
+
   const downloadCloudBackup = async (backupId) => {
     const res = await secureFetch(`/api/backup?action=download&id=${encodeURIComponent(backupId)}`, { method: 'GET' });
     const data = await res.json();
@@ -2781,6 +2859,8 @@ export function DataProvider({ children }) {
     backups,
     listCloudBackups,
     createCloudBackup,
+    exportBrowserCacheSnapshot,
+    restoreBrowserCacheToCloud,
     downloadCloudBackup,
     restoreCloudBackup,
     aprArchives,

@@ -2094,6 +2094,56 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, versions: latestManifest.versions });
     }
 
+    // ------------------------------------------------------------------------
+    // ADMIN: RESTORE SINGLE DOMAIN FROM BROWSER CACHE / BACKUP SNAPSHOT
+    // ------------------------------------------------------------------------
+    if (action === 'restore_domain_snapshot') {
+      if (!isAdmin) {
+        return sendSanitizedError(res, 403, 'Only Super Admin can restore domain snapshots.');
+      }
+      const domain = String(body.domain || '');
+      if (!['tickets', 'telephony', 'qaOps', 'governance'].includes(domain)) {
+        return sendSanitizedError(res, 400, 'Invalid snapshot domain.');
+      }
+      let snap = body.payload;
+      if (body.gzRows) {
+        const zlib = await import('zlib');
+        const buf = Buffer.from(body.gzRows, 'base64');
+        snap = JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
+      }
+      if (!snap || (typeof snap !== 'object')) {
+        return sendSanitizedError(res, 400, 'Snapshot payload missing.');
+      }
+      if (domain === 'tickets' || domain === 'telephony') {
+        const arr = Array.isArray(snap) ? snap : [];
+        const { manifest } = await updateDomain(domain, () => arr);
+        return res.status(200).json({ success: true, domain, count: arr.length, versions: manifest.versions });
+      }
+      if (domain === 'qaOps') {
+        const { manifest } = await updateDomain('qaOps', (cur) => ({
+          ...cur,
+          ...snap,
+          qaAudits: Array.isArray(snap.qaAudits) ? snap.qaAudits : (cur.qaAudits || []),
+          dialerCalls: Array.isArray(snap.dialerCalls) ? snap.dialerCalls : (cur.dialerCalls || []),
+          uploadHistory: Array.isArray(snap.uploadHistory) ? snap.uploadHistory : (cur.uploadHistory || []),
+          coachingLogs: Array.isArray(snap.coachingLogs) ? snap.coachingLogs : (cur.coachingLogs || []),
+          trainingBatches: Array.isArray(snap.trainingBatches) ? snap.trainingBatches : (cur.trainingBatches || []),
+          dailyAttendance: Array.isArray(snap.dailyAttendance) ? snap.dailyAttendance : (cur.dailyAttendance || [])
+        }));
+        return res.status(200).json({ success: true, domain, versions: manifest.versions });
+      }
+      // governance: preserve existing server-side password hashes while restoring directory/hierarchy/teams
+      const { manifest } = await updateDomain('governance', (cur) => ({
+        ...cur,
+        ...(snap.hierarchy ? { hierarchy: snap.hierarchy } : {}),
+        ...(Array.isArray(snap.rmDirectory) ? { rmDirectory: dedupeRmDirectoryList(snap.rmDirectory, cur.users) } : {}),
+        ...(Array.isArray(snap.customTeams) ? { customTeams: snap.customTeams } : {}),
+        ...(Array.isArray(snap.removedTeams) ? { removedTeams: snap.removedTeams } : {}),
+        ...(snap.publicModulesConfig ? { publicModulesConfig: snap.publicModulesConfig } : {})
+      }));
+      return res.status(200).json({ success: true, domain, versions: manifest.versions });
+    }
+
     return sendSanitizedError(res, 400, `Unrecognized mutation action: ${escapeHtml(action)}`);
   } catch (err) {
     if (err.message && /already exists|not found|Protected|Cannot downgrade|Maximum|Expected/i.test(err.message)) {
