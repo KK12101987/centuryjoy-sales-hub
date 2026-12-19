@@ -578,7 +578,17 @@ export function DataProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bodyPayload),
     });
-    const data = await res.json();
+    const rawText = await res.text();
+    let data = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      throw new Error(
+        res.status >= 500
+          ? `Server error (${res.status}): Cloud database request failed. Please retry or check Vercel Blob storage.`
+          : `Unexpected server response (${res.status}).`
+      );
+    }
     if (!res.ok || data.success === false) {
       throw new Error(data.error || data.message || 'Cloud persistence operation failed.');
     }

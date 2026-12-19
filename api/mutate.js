@@ -267,7 +267,20 @@ export default async function handler(req, res) {
   const hasAdminKey = verifyAdminAuthorization(req);
 
   let actor = null;
-  const { data: govInitial } = await readDomain('governance');
+  let govInitial;
+  try {
+    ({ data: govInitial } = await readDomain('governance'));
+  } catch (err) {
+    const isBlob403 = /403|Forbidden|BlobError/i.test(err?.message || err?.name || '');
+    return sendSanitizedError(
+      res,
+      isBlob403 ? 503 : 500,
+      isBlob403
+        ? 'Cloud storage access denied (Vercel Blob 403 Forbidden — check Vercel Blob quota/billing or token).'
+        : 'Failed to read governance directory from cloud storage.',
+      err
+    );
+  }
 
   if (session && session.purpose === 'session' && session.email) {
     actor = (govInitial.users || []).find(
