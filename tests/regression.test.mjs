@@ -84,6 +84,11 @@ test('classifyAttendanceStatus distinguishes OOO, Regularized, Present, and Abse
   assert.equal(ooo.isPresent, true);
   assert.equal(ooo.isCallingDay, false);
 
+  const oooApplied = classifyAttendanceStatus('Out Of Office Work - Applied', 0);
+  assert.equal(oooApplied.code, 'P');
+  assert.equal(oooApplied.isPresent, true);
+  assert.equal(oooApplied.isCallingDay, true);
+
   const reg = classifyAttendanceStatus('Late Coming Regularization - Approved', 510);
   assert.equal(reg.code, 'P');
   assert.equal(reg.isPresent, true);

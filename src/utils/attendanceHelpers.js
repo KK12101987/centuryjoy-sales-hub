@@ -119,6 +119,16 @@ export function parseCsvRecords(csvText) {
 export function classifyAttendanceStatus(rawStatus, durationMins = 0) {
   const s = String(rawStatus || '').trim().toLowerCase();
 
+  if (s.includes('out of office') && s.includes('applied')) {
+    return {
+      code: 'P',
+      label: 'Present (OOO Applied)',
+      isPresent: true,
+      isCallingDay: true,
+      isRegularized: false,
+      regPending: true
+    };
+  }
   if (s.includes('out of office')) {
     return {
       code: 'OOO',
