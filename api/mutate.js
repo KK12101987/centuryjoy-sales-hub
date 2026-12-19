@@ -1337,11 +1337,15 @@ export default async function handler(req, res) {
             const rmName = String(rec.rmName || '').trim();
             if (!rmName) continue;
             const empId = String(rec.employeeId || '').trim();
+            const isPhysical = Boolean(rec.isPhysical) || String(rec.pool || '').toLowerCase().includes('physical');
+            const pool = isPhysical ? 'Physical Joy' : (String(rec.pool || '').trim() || 'Digital Joy');
             const rawCap = String(rec.captain || '').trim();
-            const meta = rawCap ? capMeta.get(rawCap.toLowerCase()) : null;
-            const captainName = meta?.captain || rawCap;
-            const teamName = meta?.team || String(rec.team || '').trim() || 'CenturyJoy';
+            const meta = (!isPhysical && rawCap) ? capMeta.get(rawCap.toLowerCase()) : null;
             const managerName = meta?.manager || String(rec.manager || '').trim() || 'Executive';
+            const captainName = isPhysical ? '— (Physical)' : (meta?.captain || rawCap);
+            const teamName = isPhysical
+              ? (managerName ? `${managerName} - Physical Team` : 'Physical Team')
+              : (meta?.team || String(rec.team || '').trim() || 'CenturyJoy');
             const joiningDate = String(rec.joiningDate || '').trim();
             const email = String(rec.email || '').trim().toLowerCase();
             const mobile = String(rec.mobile || '').trim();
@@ -1361,7 +1365,9 @@ export default async function handler(req, res) {
                 mobile_number: curRec.mobile_number || mobile,
                 team_name: (curRec.team_name && curRec.team_name.toLowerCase() !== 'unity') ? curRec.team_name : teamName,
                 captain_name: curRec.captain_name || captainName,
-                manager_name: curRec.manager_name || managerName
+                manager_name: curRec.manager_name || managerName,
+                isPhysical: Boolean(curRec.isPhysical || isPhysical),
+                pool: curRec.pool || pool
               };
               if (JSON.stringify(nextRec) !== JSON.stringify(curRec)) {
                 dir[idx] = nextRec;
@@ -1382,7 +1388,9 @@ export default async function handler(req, res) {
                 joining_date: joiningDate || startDate,
                 leaving_date: '',
                 emp_status: 'ACTIVE',
-                status: 'active'
+                status: 'active',
+                isPhysical,
+                pool
               });
               const capKey = captainName || teamName;
               hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
@@ -1432,6 +1440,9 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can induct new RMs.');
       }
       const rm = body.rm || {};
+      const isPhysical = Boolean(rm.isPhysical) || String(rm.pool || '').toLowerCase().includes('physical');
+      const pool = isPhysical ? 'Physical Joy' : 'Digital Joy';
+      const skipUserAccount = isPhysical || Boolean(rm.skipUserAccount);
       const rmName = String(rm.rm_name || '').trim();
       const email = String(rm.email || '').trim().toLowerCase();
       const mobile = String(rm.mobile_number || '').trim();
@@ -1439,17 +1450,21 @@ export default async function handler(req, res) {
       const dialerId = String(rm.dialer_id || '').trim(); // Optional
       const dialerNumber = String(rm.dialer_number || '').replace(/\D/g, '').slice(-10); // Optional Soft Phone
       const wabaStatus = ['Connected', 'Not Connected', 'Pending'].includes(rm.waba_status) ? rm.waba_status : 'Pending'; // Optional
-      const teamName = String(rm.team_name || '').trim();
-      const captainName = String(rm.captain_name || '').trim();
       const managerName = String(rm.manager_name || '').trim();
+      const teamName = isPhysical
+        ? (String(rm.team_name || '').trim() || (managerName ? `${managerName} - Physical Team` : 'Physical Team'))
+        : String(rm.team_name || '').trim();
+      const captainName = isPhysical
+        ? '— (Physical)'
+        : String(rm.captain_name || '').trim();
       const joiningDate = String(rm.joining_date || '').trim();
 
-      if (!rmName || !employeeId || !EMAIL_REGEX.test(email) || !mobile || !teamName || !captainName || !managerName || !joiningDate) {
-        return sendSanitizedError(res, 400, 'RM Full Name, Employee ID, Joining Date, valid Email, Mobile, Team, Captain, and Senior Manager are required. (Dialer ID, Soft Phone, and WABA are optional)');
+      if (!rmName || !employeeId || (!skipUserAccount && !EMAIL_REGEX.test(email)) || !mobile || !teamName || (!isPhysical && !captainName) || !managerName || !joiningDate) {
+        return sendSanitizedError(res, 400, 'RM Full Name, Employee ID, Joining Date, Mobile, Team, and Senior Manager are required (plus Email & Captain for Digital Joy RMs).');
       }
 
-      const rawTempPwd = generateTemporaryPassword();
-      const cred = hashPassword(rawTempPwd);
+      const rawTempPwd = skipUserAccount ? null : generateTemporaryPassword();
+      const cred = skipUserAccount ? null : hashPassword(rawTempPwd);
       const { data: gov, manifest } = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
         const mob10 = normMobile10(mobile);
@@ -1472,22 +1487,27 @@ export default async function handler(req, res) {
           joining_date: joiningDate,
           leaving_date: '',
           emp_status: 'ACTIVE',
-          status: 'active'
+          status: 'active',
+          isPhysical,
+          pool
         });
 
         const hierarchy = cur.hierarchy ? JSON.parse(JSON.stringify(cur.hierarchy)) : { tree: {}, lookup: {}, aliases: {} };
-        hierarchy.tree = hierarchy.tree || {};
-        hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
-        const capKey = captainName || teamName;
-        hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
-        if (!hierarchy.tree[managerName][capKey].includes(rmName)) {
-          hierarchy.tree[managerName][capKey].push(rmName);
+        if (!isPhysical) {
+          hierarchy.tree = hierarchy.tree || {};
+          hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
+          const capKey = captainName || teamName;
+          hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
+          if (!hierarchy.tree[managerName][capKey].includes(rmName)) {
+            hierarchy.tree[managerName][capKey].push(rmName);
+          }
+          hierarchy.lookup = hierarchy.lookup || {};
+          hierarchy.lookup[rmName.toLowerCase()] = { manager: managerName, captain: capKey, member: rmName, team: teamName };
         }
-        hierarchy.lookup = hierarchy.lookup || {};
-        hierarchy.lookup[rmName.toLowerCase()] = { manager: managerName, captain: capKey, member: rmName, team: teamName };
 
         const users = Array.isArray(cur.users) ? [...cur.users] : [];
-        if (!users.some((u) => (u.email || '').toLowerCase() === email)) {
+        if (!skipUserAccount && cred && !users.some((u) => (u.email || '').toLowerCase() === email)) {
+          const capKey = captainName || teamName;
           users.push({
             name: escapeHtml(rmName.slice(0, 100)),
             email,

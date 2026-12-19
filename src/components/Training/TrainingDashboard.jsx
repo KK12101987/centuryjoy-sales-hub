@@ -142,6 +142,7 @@ export default function TrainingDashboard() {
   });
 
   const [inductForm, setInductForm] = useState(() => ({
+    pool: 'Digital Joy',
     rmName: '',
     employeeId: '',
     dialerId: '',
@@ -595,41 +596,50 @@ export default function TrainingDashboard() {
   };
 
   const handleInductRM = async () => {
+    const isPhysical = inductForm.pool === 'Physical Joy';
     if (
       !inductForm.rmName.trim() ||
       !inductForm.employeeId.trim() ||
       !inductForm.joiningDate ||
-      !inductForm.email.trim() ||
+      (!isPhysical && !inductForm.email.trim()) ||
       !inductForm.mobile.trim() ||
-      !inductForm.teamName ||
-      !inductForm.captainName ||
+      (!isPhysical && (!inductForm.teamName || !inductForm.captainName)) ||
       !inductForm.managerName
     ) {
       setFeedback({
         type: 'error',
-        text: 'RM Name, Employee ID, Joining Date, Official Email, Mobile, Team, Captain, and Senior Manager are mandatory. (Dialer ID, Soft Phone, and WABA are optional)',
+        text: isPhysical
+          ? 'RM Name, Employee ID, Joining Date, Mobile, and Senior Manager are mandatory for Physical Joy.'
+          : 'RM Name, Employee ID, Joining Date, Official Email, Mobile, Team, Captain, and Senior Manager are mandatory. (Dialer ID, Soft Phone, and WABA are optional)',
       });
       return;
     }
     try {
+      const resolvedTeam = isPhysical ? `${inductForm.managerName} - Physical Team` : inductForm.teamName;
       const res = await inductNewRm({
+        pool: inductForm.pool,
+        isPhysical,
+        skipUserAccount: isPhysical,
         rm_name: inductForm.rmName.trim(),
         employee_id: inductForm.employeeId.trim(),
-        dialer_id: inductForm.dialerId.trim(),
-        dialer_number: inductForm.dialerNumber.trim(),
-        waba_status: inductForm.wabaStatus || 'Pending',
+        dialer_id: isPhysical ? '' : inductForm.dialerId.trim(),
+        dialer_number: isPhysical ? '' : inductForm.dialerNumber.trim(),
+        waba_status: isPhysical ? 'Pending' : (inductForm.wabaStatus || 'Pending'),
         email: inductForm.email.trim(),
         mobile_number: inductForm.mobile.trim(),
-        team_name: inductForm.teamName,
-        captain_name: inductForm.captainName,
+        team_name: resolvedTeam,
+        captain_name: isPhysical ? '— (Physical)' : inductForm.captainName,
         manager_name: inductForm.managerName,
         joining_date: inductForm.joiningDate,
       });
       setFeedback({
         type: 'success',
-        text: `Inducted ${inductForm.rmName.trim()} successfully! Temporary login password: ${res?.temporaryPassword || 'generated'}`,
+        text: isPhysical
+          ? `Inducted Physical RM ${inductForm.rmName.trim()} (${resolvedTeam}) without creating a login account.`
+          : `Inducted ${inductForm.rmName.trim()} successfully! Temporary login password: ${res?.temporaryPassword || 'generated'}`,
       });
       setInductForm({
+        pool: 'Digital Joy',
         rmName: '',
         employeeId: '',
         dialerId: '',
@@ -1067,6 +1077,35 @@ export default function TrainingDashboard() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pool *</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {['Digital Joy', 'Physical Joy'].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setInductForm((prev) => ({
+                        ...prev,
+                        pool: p,
+                        teamName: p === 'Physical Joy' ? (prev.managerName ? `${prev.managerName} - Physical Team` : 'Physical Team') : '',
+                        captainName: p === 'Physical Joy' ? '— (Physical)' : '',
+                      }))}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        inductForm.pool === p
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                          : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                  {inductForm.pool === 'Physical Joy' && (
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                      Physical Team — No Pod Captain or Portal Login Account required (L2 Financial Reconciliation only).
+                    </span>
+                  )}
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">RM Full Name *</label>
                 <input type="text" value={inductForm.rmName} onChange={(e) => setInductForm({ ...inductForm, rmName: e.target.value })} placeholder="e.g., Rahul Sharma" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
@@ -1080,55 +1119,69 @@ export default function TrainingDashboard() {
                 <input type="date" value={inductForm.joiningDate} onChange={(e) => setInductForm({ ...inductForm, joiningDate: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Official Email {inductForm.pool === 'Physical Joy' ? '(Optional)' : '*'}
+                </label>
                 <input type="email" value={inductForm.email} onChange={(e) => setInductForm({ ...inductForm, email: e.target.value })} placeholder="rahul.sharma@centuryply.com" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Number *</label>
                 <input type="tel" value={inductForm.mobile} onChange={(e) => setInductForm({ ...inductForm, mobile: e.target.value })} placeholder="9876543210" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Team *</label>
-                <select value={inductForm.teamName} onChange={(e) => handleTeamChangeInInduct(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
-                  <option value="">Select Team</option>
-                  {teamsList.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain *</label>
-                <select value={inductForm.captainName} onChange={(e) => setInductForm({ ...inductForm, captainName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
-                  <option value="">Select Captain</option>
-                  {captainsList.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
+              {inductForm.pool !== 'Physical Joy' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Team *</label>
+                    <select value={inductForm.teamName} onChange={(e) => handleTeamChangeInInduct(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                      <option value="">Select Team</option>
+                      {teamsList.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain *</label>
+                    <select value={inductForm.captainName} onChange={(e) => setInductForm({ ...inductForm, captainName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                      <option value="">Select Captain</option>
+                      {captainsList.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Senior Manager *</label>
-                <select value={inductForm.managerName} onChange={(e) => setInductForm({ ...inductForm, managerName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                <select value={inductForm.managerName} onChange={(e) => setInductForm((prev) => ({
+                  ...prev,
+                  managerName: e.target.value,
+                  teamName: prev.pool === 'Physical Joy' && e.target.value ? `${e.target.value} - Physical Team` : prev.teamName,
+                }))} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
                   <option value="">Select Senior Manager</option>
                   {managersList.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
-                <input type="text" value={inductForm.dialerId} onChange={(e) => setInductForm({ ...inductForm, dialerId: e.target.value })} placeholder="Can be updated later" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Soft Phone No. (Optional)</label>
-                <input type="tel" value={inductForm.dialerNumber} onChange={(e) => setInductForm({ ...inductForm, dialerNumber: e.target.value })} placeholder="e.g., 8069155662" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">WhatsApp (WABA) Connection (Optional)</label>
-                <select value={inductForm.wabaStatus} onChange={(e) => setInductForm({ ...inductForm, wabaStatus: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
-                  <option value="Pending">Pending</option>
-                  <option value="Connected">Connected</option>
-                  <option value="Not Connected">Not Connected</option>
-                </select>
-              </div>
+              {inductForm.pool !== 'Physical Joy' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
+                    <input type="text" value={inductForm.dialerId} onChange={(e) => setInductForm({ ...inductForm, dialerId: e.target.value })} placeholder="Can be updated later" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Soft Phone No. (Optional)</label>
+                    <input type="tel" value={inductForm.dialerNumber} onChange={(e) => setInductForm({ ...inductForm, dialerNumber: e.target.value })} placeholder="e.g., 8069155662" className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">WhatsApp (WABA) Connection (Optional)</label>
+                    <select value={inductForm.wabaStatus} onChange={(e) => setInductForm({ ...inductForm, wabaStatus: e.target.value })} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                      <option value="Pending">Pending</option>
+                      <option value="Connected">Connected</option>
+                      <option value="Not Connected">Not Connected</option>
+                    </select>
+                  </div>
+                </>
+              )}
             </div>
 
             <button onClick={handleInductRM} className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer">
               <UserPlus className="w-4 h-4" />
-              <span>Induct RM &amp; Provision Account</span>
+              <span>{inductForm.pool === 'Physical Joy' ? 'Induct Physical RM (No Login Account)' : 'Induct RM & Provision Account'}</span>
             </button>
           </div>
         )}

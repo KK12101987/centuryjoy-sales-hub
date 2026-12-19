@@ -11,6 +11,7 @@ import {
   parseDailyAttendanceCsv,
   parseDailyAttendanceRows
 } from '../src/utils/attendanceHelpers.js';
+import { parseHistoricalAttendanceFile } from '../src/utils/trainingHelpers.js';
 
 test('countWorkingDays excludes Sundays between 2026-12-01 and 2026-12-17', () => {
   assert.equal(countWorkingDays('2026-12-01', '2026-12-17'), 15);
@@ -163,4 +164,22 @@ test('Excel serial dates/times and Daily Attendance Report_17122026.xlsx parse c
   assert.ok(parsed.skippedVibrantExtra > 0);
   assert.ok(parsed.records.some((r) => r.date === '2026-12-17'));
   assert.ok(parsed.records.every((r) => !r.franchise.toLowerCase().includes('soul')));
+});
+
+test('parseHistoricalAttendanceFile detects Physical Joy pool with missing Team Captain', (t) => {
+  const xlsxPath = 'C:\\Users\\User\\Downloads\\Batch Attendance Nov 2026_Batch 2.xlsx';
+  if (!fs.existsSync(xlsxPath)) {
+    t.skip('Batch 2 xlsx file not present');
+    return;
+  }
+  const buf = fs.readFileSync(xlsxPath);
+  const res = parseHistoricalAttendanceFile(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), [], 'topic', 'NHTB Batch 2');
+  const allRecs = (res.batches || []).flatMap((b) => b.records || []);
+  const prasad = allRecs.find((r) => r.rmName === 'Prasad Pawar');
+  assert.ok(prasad);
+  assert.equal(prasad.isPhysical, true);
+  assert.equal(prasad.pool, 'Physical Joy');
+  assert.equal(prasad.manager, 'Niladri Bhadra');
+  assert.equal(prasad.team, 'Niladri Bhadra - Physical Team');
+  assert.equal(prasad.captain, '— (Physical)');
 });

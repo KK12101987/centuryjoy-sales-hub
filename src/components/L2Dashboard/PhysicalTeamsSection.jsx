@@ -9,7 +9,7 @@ function formatINR(val) {
 }
 
 export default function PhysicalTeamsSection() {
-  const { filteredTickets, selectedCaptain, setSelectedCaptain, currentUser, hierarchy } = useData();
+  const { filteredTickets, selectedCaptain, setSelectedCaptain, currentUser, hierarchy, rmDirectory } = useData();
   const [expandedTeam, setExpandedTeam] = useState(null);
 
   const physicalTeams = React.useMemo(() => {
@@ -22,6 +22,7 @@ export default function PhysicalTeamsSection() {
       : seedManagers;
 
     const map = {};
+    const physicalRmByName = new Map();
 
     for (const m of managers) {
       map[m] = {
@@ -37,10 +38,44 @@ export default function PhysicalTeamsSection() {
       };
     }
 
-    for (const t of filteredTickets) {
-      if (!t.isPhysical) continue; // Only Physical Teams
+    for (const r of rmDirectory || []) {
+      const isPhys = Boolean(r.isPhysical) || String(r.pool || '').toLowerCase().includes('physical');
+      if (!isPhys || r.status === 'inactive') continue;
+      const m = r.manager_name || 'Unassigned';
+      if (currentUser?.role === 'manager' && currentUser?.managerKey && m !== currentUser.managerKey) continue;
+      physicalRmByName.set(String(r.rm_name || '').trim().toLowerCase(), { rmName: r.rm_name, manager: m });
+      if (!map[m]) {
+        map[m] = {
+          name: `${m} - Physical Team`,
+          manager: m,
+          count: 0,
+          amount: 0,
+          auditableAmount: 0,
+          auditableCount: 0,
+          nonAuditableAmount: 0,
+          nonAuditableCount: 0,
+          rms: {}
+        };
+      }
+      if (!map[m].rms[r.rm_name]) {
+        map[m].rms[r.rm_name] = {
+          name: r.rm_name,
+          count: 0,
+          amount: 0,
+          auditableAmount: 0,
+          auditableCount: 0,
+          nonAuditableAmount: 0,
+          nonAuditableCount: 0
+        };
+      }
+    }
 
-      const m = t.manager || 'Unassigned';
+    for (const t of filteredTickets) {
+      const rmKey = String(t.relationshipManager || '').trim().toLowerCase();
+      const physMeta = physicalRmByName.get(rmKey);
+      if (!t.isPhysical && !physMeta) continue; // Only Physical Teams
+
+      const m = physMeta?.manager || t.manager || 'Unassigned';
       if (!map[m]) {
         if (currentUser?.role === 'manager') continue;
         map[m] = {
@@ -92,7 +127,7 @@ export default function PhysicalTeamsSection() {
     }
 
     return Object.values(map)
-      .filter(pt => pt.count > 0)
+      .filter(pt => pt.count > 0 || Object.keys(pt.rms).length > 0)
       .map(pt => {
         const audShare = pt.amount > 0 ? (pt.auditableAmount / pt.amount) * 100 : 0;
         const nonAudShare = pt.amount > 0 ? (pt.nonAuditableAmount / pt.amount) * 100 : 0;

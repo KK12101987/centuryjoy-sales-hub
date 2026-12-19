@@ -238,14 +238,14 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
     });
 
     const rawEmpId = String(normRow['employee id'] || normRow['employee_id'] || normRow['emp id'] || '').trim();
-    const rawName = String(normRow['rm name'] || normRow['rm_name'] || normRow['name'] || normRow['trainee'] || '').trim();
+    const rawName = String(normRow['employee name'] || normRow['rm name'] || normRow['rm_name'] || normRow['name'] || normRow['trainee'] || '').trim();
     const dirMatch = (rawEmpId && rmByEmpId.get(rawEmpId.toLowerCase())) || (rawName && rmByName.get(rawName.toLowerCase()));
     const rmName = dirMatch?.rm_name || toTitleCaseName(rawName);
     if (!rmName) continue;
     if (!dirMatch) unmatchedSet.add(rmName);
 
     const rowTopic = String(
-      normRow['batch name'] || normRow['batch_name'] || normRow['topic'] || ''
+      normRow['batch name'] || normRow['batch_name'] || normRow['topic'] || normRow['training type'] || ''
     ).trim();
     const rowTrainer = String(normRow['trainer'] || normRow['trainer name'] || normRow['conducted by'] || '').trim();
 
@@ -259,20 +259,33 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
 
       const rmKey = rmName.toLowerCase();
       if (!grp.recordsMap.has(rmKey)) {
-        const rawCap = String(normRow['captain'] || normRow['captain_name'] || normRow['reporting'] || '').trim();
+        const rawCapRaw = String(normRow['team captain'] || normRow['captain'] || normRow['captain_name'] || normRow['reporting'] || '').trim();
+        const rawCap = /^[-—]+$/.test(rawCapRaw) ? '' : rawCapRaw;
         const capMeta = rawCap ? captainMetaMap.get(rawCap.toLowerCase()) : null;
         const rawTeam = String(normRow['team'] || normRow['team_name'] || normRow['franchisee'] || normRow['franchise'] || '').trim();
-        const rawMgr = String(normRow['manager'] || normRow['manager_name'] || '').trim();
+        const rawMgrRaw = String(normRow['manager'] || normRow['manager_name'] || '').trim();
+        const normMgr = (() => {
+          const t = toTitleCaseName(rawMgrRaw);
+          if (t.toLowerCase() === 'arjit nath') return 'Arijit Nath';
+          return t;
+        })();
+        const rawPool = String(normRow['pool'] || '').trim();
+        const isPhysical = rawPool.toLowerCase().includes('physical') || (!rawCap && !capMeta && Boolean(normMgr) && !dirMatch);
+        const resolvedMgr = dirMatch?.manager_name || capMeta?.manager || normMgr;
+        const resolvedCap = dirMatch?.captain_name || capMeta?.captain || (isPhysical ? '— (Physical)' : rawCap);
+        const resolvedTeam = dirMatch?.team_name || capMeta?.team || (isPhysical ? (resolvedMgr ? `${resolvedMgr} - Physical Team` : 'Physical Team') : rawTeam);
         const rawEmail = String(normRow['email id'] || normRow['email'] || '').trim().toLowerCase();
-        const rawMobile = String(normRow['ph no.'] || normRow['ph no'] || normRow['mobile'] || normRow['mobile_number'] || normRow['phone'] || '').replace(/\D/g, '').slice(-10);
+        const rawMobile = String(normRow['mobile number'] || normRow['ph no.'] || normRow['ph no'] || normRow['mobile'] || normRow['mobile_number'] || normRow['phone'] || '').replace(/\D/g, '').slice(-10);
         const rawDoj = normalizeDateToken(normRow['doj'] || normRow['joining date'] || normRow['joining_date'] || '') || '';
 
         grp.recordsMap.set(rmKey, {
           rmName,
           employeeId: dirMatch?.employee_id || rawEmpId,
-          team: dirMatch?.team_name || capMeta?.team || rawTeam,
-          captain: dirMatch?.captain_name || capMeta?.captain || rawCap,
-          manager: dirMatch?.manager_name || capMeta?.manager || rawMgr,
+          team: resolvedTeam,
+          captain: resolvedCap,
+          manager: resolvedMgr,
+          pool: isPhysical ? 'Physical Joy' : (rawPool || 'Digital Joy'),
+          isPhysical,
           email: dirMatch?.email || rawEmail,
           mobile: dirMatch?.mobile_number || rawMobile,
           joiningDate: dirMatch?.joining_date || rawDoj,
