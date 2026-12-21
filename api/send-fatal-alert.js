@@ -81,6 +81,7 @@ export default async function handler(req, res) {
     auditDate,
     callDate,
     duration,
+    mobileNumber,
     pdfBase64,
     replyTo
   } = sanitizedBody;
@@ -110,6 +111,7 @@ export default async function handler(req, res) {
   const safeDuration = escapeHtml(String(duration || 'N/A').slice(0, 30));
   const safeAuditDate = escapeHtml(String(auditDate || 'N/A').slice(0, 30));
   const safeCallDate = escapeHtml(String(callDate || 'N/A').slice(0, 30));
+  const safeMobileNumber = escapeHtml(String(mobileNumber || 'N/A').slice(0, 30));
 
   const safeBreachedList = Array.isArray(breachedParams)
     ? breachedParams.map(p => escapeHtml(String(p).slice(0, 100)))
@@ -215,6 +217,10 @@ export default async function handler(req, res) {
             <tr style="background-color: #f8fafc;">
               <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Quality Auditor</td>
               <td style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #0f172a;">${safeAuditorName}</td>
+            </tr>
+            <tr style="background-color: #f8fafc;">
+              <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Customer Mobile No.</td>
+              <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; font-family: monospace;">${safeMobileNumber}</td>
             </tr>
             <tr>
               <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Call Date & Duration</td>

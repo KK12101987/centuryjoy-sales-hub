@@ -1326,8 +1326,8 @@ export default function RMProductivity() {
                 <th onClick={() => handleSort('rms')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
                   HEAD COUNT
                 </th>
-                <th className="py-2.5 px-3 text-right" title="Present (Calling) · Out Of Office · Absent/Leave from Daily Attendance Log">
-                  ATTENDANCE
+                <th className="py-2.5 px-3 text-right" title="Present (Calling) · Out Of Office · Absent/Leave from Daily Attendance Log for selected month">
+                  ATTENDANCE ({currentMonth === 'all' ? 'ALL' : currentMonth})
                 </th>
                 <th onClick={() => handleSort('n')} className="py-2.5 px-3 text-right cursor-pointer hover:text-blue-500">
                   TOTAL CALLS

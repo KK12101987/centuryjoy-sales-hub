@@ -1016,6 +1016,7 @@ Confidential • Century Joy Quality Assurance Division`;
           auditDate: pendingPayload.audit_date,
           callDate: pendingPayload.call_date,
           duration: pendingPayload.call_duration,
+          mobileNumber: pendingPayload.mobile_number,
           pdfBase64: pdfBase64 || null,
           replyTo: currentUser?.email || undefined
         })
