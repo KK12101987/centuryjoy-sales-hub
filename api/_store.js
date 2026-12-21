@@ -917,8 +917,8 @@ export async function createFullBackupSnapshot({ trigger = 'manual', createdBy =
     trigger,
     createdBy,
     counts: {
-      tickets: Array.isArray(ticketsDom.data?.tickets) ? ticketsDom.data.tickets.length : 0,
-      telephony: Array.isArray(telephonyDom.data?.telephony) ? telephonyDom.data.telephony.length : 0,
+      tickets: Array.isArray(ticketsDom.data) ? ticketsDom.data.length : (Array.isArray(ticketsDom.data?.tickets) ? ticketsDom.data.tickets.length : 0),
+      telephony: Array.isArray(telephonyDom.data) ? telephonyDom.data.length : (Array.isArray(telephonyDom.data?.telephony) ? telephonyDom.data.telephony.length : 0),
       qaAudits: Array.isArray(qaOpsDom.data?.qaAudits) ? qaOpsDom.data.qaAudits.length : 0,
       dialerCalls: Array.isArray(qaOpsDom.data?.dialerCalls) ? qaOpsDom.data.dialerCalls.length : 0,
       coachingLogs: Array.isArray(qaOpsDom.data?.coachingLogs) ? qaOpsDom.data.coachingLogs.length : 0,
