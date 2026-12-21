@@ -1101,7 +1101,7 @@ export default function TrainingDashboard() {
                   ))}
                   {inductForm.pool === 'Physical Joy' && (
                     <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                      Physical Team — No Pod Captain or Portal Login Account required (L2 Financial Reconciliation only).
+                      Physical Team — No Team Captain or Portal Login Account required (L2 Financial Reconciliation only).
                     </span>
                   )}
                 </div>

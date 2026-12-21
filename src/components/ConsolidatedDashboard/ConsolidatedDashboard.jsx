@@ -287,7 +287,7 @@ export default function ConsolidatedDashboard() {
                 {currentUser?.role === 'manager'
                   ? `${currentUser.managerKey} Division Overview`
                   : currentUser?.role === 'captain'
-                  ? `${currentUser.teamName || currentUser.captainKey} Pod Overview`
+                  ? `${currentUser.teamName || currentUser.captainKey} Team Overview`
                   : 'Consolidated Enterprise Command Center'}
               </span>
             </div>
@@ -298,7 +298,7 @@ export default function ConsolidatedDashboard() {
               {currentUser?.role === 'manager'
                 ? `Executive synthesis for ${currentUser.managerKey} Division, reconciling L2 financial disbursements, agent dialer productivity, and QA compliance.`
                 : currentUser?.role === 'captain'
-                ? `Operational pod performance for ${currentUser.teamName || currentUser.captainKey} Pod, tracking disbursements, talk time, and QA audits.`
+                ? `Operational team performance for ${currentUser.teamName || currentUser.captainKey} Team, tracking disbursements, talk time, and QA audits.`
                 : `Cross-functional synthesis reconciling ${formatINR(totalAmount)} in L2 financial disbursements with ${nf.format(totalDials)} agent dials and 41-checkpoint quality audits.`}
             </p>
           </div>
@@ -322,7 +322,7 @@ export default function ConsolidatedDashboard() {
                   scopeFilter?.stream === 'digital' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                Digital Pods
+                Digital Teams
               </button>
               <button
                 onClick={() => setScopeFilter((prev) => ({ ...prev, stream: 'physical' }))}
@@ -342,7 +342,7 @@ export default function ConsolidatedDashboard() {
               </div>
             ) : currentUser?.role === 'captain' ? (
               <div className="bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs">
-                Pod: {currentUser.teamName || currentUser.captainKey}
+                Team: {currentUser.teamName || currentUser.captainKey}
               </div>
             ) : (
               <select
@@ -576,7 +576,7 @@ export default function ConsolidatedDashboard() {
             {currentUser?.role === 'manager'
               ? `${currentUser.managerKey} Division`
               : currentUser?.role === 'captain'
-              ? `${currentUser.teamName || currentUser.captainKey} Pod`
+              ? `${currentUser.teamName || currentUser.captainKey} Team`
               : `${managerComparison.length} Senior Leadership Executives`}
           </span>
         </div>
@@ -585,7 +585,7 @@ export default function ConsolidatedDashboard() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">{currentUser?.role === 'captain' ? 'Pod / Team' : 'Senior Manager'}</th>
+                <th className="py-3 px-4">{currentUser?.role === 'captain' ? 'Team' : 'Senior Manager'}</th>
                 <th className="py-3 px-4">L2 Financial Vol</th>
                 <th className="py-3 px-4">Tickets</th>
                 <th className="py-3 px-4">Total Dials</th>

@@ -15,7 +15,7 @@ export const CANONICAL_FIELDS = [
   { key: 'l1ApprovedUser', label: 'L1 Approver User', required: false, aliases: ['l1 approved user', 'l1 user', 'l1 approver', 'l1 reviewer'] },
   { key: 'isAuditable', label: 'Is Auditable (Disregarded for Audit Status)', required: false, aliases: ['is auditable', 'is_auditable', 'audit status'] },
   { key: 'invType', label: 'Invoice Type (Audit Compliance Driver)', required: false, aliases: ['inv type', 'invoice type', 'inv_type', 'invoice_type', 'type of invoice', 'invoice category', 'audit type', 'audit category', 'auditable type', 'bill type'] },
-  { key: 'team', label: 'Team / Pod', required: false, aliases: ['team', 'team name', 'pod', 'pod name', 'team pod', 'franchise', 'division', 'group', 'branch', 'cluster'] }
+  { key: 'team', label: 'Team', required: false, aliases: ['team', 'team name', 'pod', 'pod name', 'team pod', 'franchise', 'division', 'group', 'branch', 'cluster'] }
 ];
 
 const cleanToken = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -253,7 +253,7 @@ export function transformUploadedData(rows, mapping, govContext = {}) {
     const tLow = rawTeam.toLowerCase();
 
     let isPhysical = false;
-    let stream = 'Digital Pod';
+    let stream = 'Digital Team';
 
     if (
       srcLow.includes('centuryjoyapp') ||
@@ -267,7 +267,7 @@ export function transformUploadedData(rows, mapping, govContext = {}) {
       /\b(web|digital)\b/.test(srcLow)
     ) {
       isPhysical = false;
-      stream = 'Digital Pod';
+      stream = 'Digital Team';
     } else if (
       tLow.includes('physical') ||
       tLow.includes('gujrat') ||

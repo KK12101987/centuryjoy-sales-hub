@@ -52,14 +52,14 @@ export default function DevModuleControlModal({ isOpen, onClose }) {
     },
     {
       key: 'divisions',
-      name: 'Divisions & Pods Operations Hub',
-      shortName: 'Divisions & Pods',
+      name: 'Divisions & Teams Operations Hub',
+      shortName: 'Divisions & Teams',
       icon: Layers,
       iconColor: 'text-blue-500',
       bgLight: 'bg-blue-50 dark:bg-blue-950/40',
       borderLight: 'border-blue-200 dark:border-blue-800',
-      badge: '4 Division Managers • 11 Pods',
-      description: 'Detailed division hubs for Senior Managers (Niladri, Surajit, Arijit, Amit Singal) and Pod Captain breakdown.'
+      badge: '4 Division Managers • 11 Teams',
+      description: 'Detailed division hubs for Senior Managers (Niladri, Surajit, Arijit, Amit Singal) and Team Captain breakdown.'
     },
     {
       key: 'l2',

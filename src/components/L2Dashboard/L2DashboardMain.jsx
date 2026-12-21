@@ -160,10 +160,10 @@ export default function L2DashboardMain() {
       {/* Senior Management Leadership View */}
       <ManagerBreakdown />
 
-      {/* Dedicated Invoice Audit Compliance PODs */}
+      {/* Dedicated Invoice Audit Compliance Teams */}
       <AuditPodsSection />
 
-      {/* Dual Stream Presentation: Digital Pods & Physical Teams */}
+      {/* Dual Stream Presentation: Digital Teams & Physical Teams */}
       <div className="space-y-6">
         <DigitalPodsSection />
         <PhysicalTeamsSection />

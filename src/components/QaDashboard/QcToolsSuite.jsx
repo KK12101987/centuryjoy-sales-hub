@@ -408,7 +408,7 @@ export default function QcToolsSuite({
       },
       stratification: {
         pods,
-        pointsByPod: podPointMap,
+        pointsByTeam: podPointMap,
         observation: pods.length > 0
           ? `${monthLabel} Pod Variance: ${pods[0].name} leads volume with ${pods[0].calls} calls (${pods[0].avg} avg, ${pods[0].fatals} fatal${pods[0].fatals === 1 ? '' : 's'}).`
           : `No pod data available for ${monthLabel}.`

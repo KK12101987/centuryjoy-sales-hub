@@ -67,14 +67,14 @@ const OPERATIONAL_MODULES = [
   },
   {
     key: 'divisions',
-    name: 'Divisions & Pods Operations Hub',
-    shortName: 'Divisions & Pods',
+    name: 'Divisions & Teams Operations Hub',
+    shortName: 'Divisions & Teams',
     icon: Layers,
     iconColor: 'text-blue-500',
     bgLight: 'bg-blue-50 dark:bg-blue-950/40',
     borderLight: 'border-blue-200 dark:border-blue-800',
-    badge: '4 Managers • 11 Pods',
-    description: 'Divisional governance hierarchies for Senior Managers and Pod Captains.'
+    badge: '4 Managers • 11 Teams',
+    description: 'Divisional governance hierarchies for Senior Managers and Team Captains.'
   },
   {
     key: 'l2',
@@ -554,7 +554,7 @@ export default function UserManagement() {
 
       setAlertMsg({
         type: 'success',
-        text: `Successfully created team "${team}" under Senior Manager "${createTeamData.seniorManager}" with Pod Captain "${capName || 'Interim'}" and ${members.length} members!`,
+        text: `Successfully created team "${team}" under Senior Manager "${createTeamData.seniorManager}" with Team Captain "${capName || 'Interim'}" and ${members.length} members!`,
         canRevert: false,
         revertTarget: '',
       });
@@ -671,7 +671,7 @@ export default function UserManagement() {
       );
       setAlertMsg({
         type: 'success',
-        text: `Successfully promoted "${promotionData.candidateName}" to ${promotionData.targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain'} (${cleanEmail})! Full team scope & Fatal Alert mail chain updated.`,
+        text: `Successfully promoted "${promotionData.candidateName}" to ${promotionData.targetRole === 'manager' ? 'Senior Manager' : 'Team Captain'} (${cleanEmail})! Full team scope & Fatal Alert mail chain updated.`,
         canRevert: false,
         revertTarget: '',
       });
@@ -791,7 +791,7 @@ export default function UserManagement() {
   const handleExecuteCaptainResignation = (captainNameToResign) => {
     const targetName = captainNameToResign || resigningCaptainName;
     if (!targetName) {
-      alert('Please select a Pod Captain to process resignation.');
+      alert('Please select a Team Captain to process resignation.');
       return;
     }
     const captainObj = activeRms.find((r) => r.rm_name.toLowerCase() === targetName.toLowerCase());
@@ -807,7 +807,7 @@ export default function UserManagement() {
       deactivateRm(targetName, fullReason);
       setAlertMsg({
         type: 'success',
-        text: `Successfully processed resignation for Pod Captain "${targetName}". All ${subRms.length} subordinates now report temporarily to Senior Manager "${mgr}". Zero data loss!`,
+        text: `Successfully processed resignation for Team Captain "${targetName}". All ${subRms.length} subordinates now report temporarily to Senior Manager "${mgr}". Zero data loss!`,
         canRevert: true,
         revertTarget: targetName,
       });
@@ -1137,7 +1137,7 @@ export default function UserManagement() {
                 <option value="all">All Roles</option>
                 <option value={ROLES.ADMIN}>Super Admin</option>
                 <option value={ROLES.MANAGER}>Senior Manager</option>
-                <option value={ROLES.CAPTAIN}>Pod Captain</option>
+                <option value={ROLES.CAPTAIN}>Team Captain</option>
                 <option value={ROLES.RM}>Relationship Manager (RM)</option>
                 <option value={ROLES.AUDITOR}>QA Auditor</option>
                 <option value={ROLES.HR_TRAINER}>HR / Trainer</option>
@@ -1215,7 +1215,7 @@ export default function UserManagement() {
                         ) : user.role === ROLES.CAPTAIN ? (
                           <div>
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                              Pod: {user.teamName || user.captainKey} {user.dialerId ? `• ${user.dialerId}` : ''}
+                              Team: {user.teamName || user.captainKey} {user.dialerId ? `• ${user.dialerId}` : ''}
                             </span>
                             <div className="text-[10px] text-slate-400 mt-0.5">Mgr: {user.managerKey}</div>
                           </div>
@@ -1316,7 +1316,7 @@ export default function UserManagement() {
                 <span>Supervisory Scope Assignment</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Reassign an active Relationship Manager / Agent to a new Pod Captain or Senior Manager.
+                Reassign an active Relationship Manager / Agent to a new Team Captain or Senior Manager.
               </p>
             </div>
 
@@ -1382,7 +1382,7 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Target Pod Captain
+                  Target Team Captain
                 </label>
                 <select
                   value={scopeTransfer.targetCaptain}
@@ -1426,7 +1426,7 @@ export default function UserManagement() {
                   <span>Live Supervisory Hierarchy Tree</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Senior Managers › Pod Captains › Assigned Relationship Managers
+                  Senior Managers › Team Captains › Assigned Relationship Managers
                 </p>
               </div>
               <span className="text-xs font-semibold text-purple-600 dark:text-purple-400 font-mono">
@@ -1501,7 +1501,7 @@ export default function UserManagement() {
                   <ShieldAlert className="w-5 h-5" />
                 </span>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  Pod Captain Resignation & Succession Protocol
+                  Team Captain Resignation & Succession Protocol
                 </h2>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 flex items-center space-x-1">
                   <Sparkles className="w-3 h-3" />
@@ -1509,7 +1509,7 @@ export default function UserManagement() {
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                When a Pod Captain resigns, their subordinate agents <strong>automatically and temporarily report directly to their immediate Senior Manager</strong> so operations, call queues, and L2 audits continue without interruption. Once leadership selects a successor, promote that employee to Captain to re-establish the pod.
+                When a Team Captain resigns, their subordinate agents <strong>automatically and temporarily report directly to their immediate Senior Manager</strong> so operations, call queues, and L2 audits continue without interruption. Once leadership selects a successor, promote that employee to Captain to re-establish the pod.
               </p>
             </div>
 
@@ -1524,7 +1524,7 @@ export default function UserManagement() {
                 <div className="text-lg font-black text-rose-600 dark:text-rose-400">{failoverAgents.length}</div>
               </div>
               <div className="text-center px-3">
-                <div className="text-[10px] text-slate-400 font-semibold uppercase">Active Pods</div>
+                <div className="text-[10px] text-slate-400 font-semibold uppercase">Active Teams</div>
                 <div className="text-lg font-black text-purple-600 dark:text-purple-400">{podsOverview.length}</div>
               </div>
             </div>
@@ -1547,7 +1547,7 @@ export default function UserManagement() {
                   className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-600/20 transition-all flex items-center space-x-1.5 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Create New Team / Pod</span>
+                  <span>+ Create New Team</span>
                 </button>
                 <button
                   type="button"
@@ -1574,7 +1574,7 @@ export default function UserManagement() {
                       <div className="flex items-center space-x-1.5">
                         <span className="font-bold text-slate-900 dark:text-white text-sm">{pod.teamName}</span>
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-mono">
-                          Digital Pod
+                          Digital Team
                         </span>
                       </div>
                       <div className="flex items-center space-x-1.5">
@@ -1600,7 +1600,7 @@ export default function UserManagement() {
                           className={`w-2.5 h-2.5 rounded-full ${
                             pod.isFailover ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
                           }`}
-                          title={pod.isFailover ? 'Captain resigned - Under Senior Manager failover' : 'Active Pod'}
+                          title={pod.isFailover ? 'Captain resigned - Under Senior Manager failover' : 'Active Team'}
                         />
                       </div>
                     </div>
@@ -1673,7 +1673,7 @@ export default function UserManagement() {
                 </div>
               ))}
 
-              {/* + Create New Digital Pod Dashed Card */}
+              {/* + Create New Digital Team Dashed Card */}
               <button
                 type="button"
                 onClick={() => setCreateTeamModalOpen(true)}
@@ -1684,7 +1684,7 @@ export default function UserManagement() {
                 </div>
                 <div>
                   <span className="font-bold text-xs text-slate-800 dark:text-slate-200 block">
-                    + Create New Digital Pod
+                    + Create New Digital Team
                   </span>
                   <span className="text-[10px] text-slate-400">
                     Designate Captain & Add Members
@@ -1708,7 +1708,7 @@ export default function UserManagement() {
                     Step 1: Process Captain Resignation
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Safely separate a Pod Captain and auto-route their team to the Senior Manager.
+                    Safely separate a Team Captain and auto-route their team to the Senior Manager.
                   </p>
                 </div>
               </div>
@@ -1717,7 +1717,7 @@ export default function UserManagement() {
               <div className="space-y-4 pt-1">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Select Pod Captain
+                    Select Team Captain
                   </label>
                   <select
                     value={resigningCaptainName}
@@ -1889,7 +1889,7 @@ export default function UserManagement() {
                       }
                       className="w-full p-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white font-medium"
                     >
-                      <option value="captain">Pod Captain (Leads a Pod)</option>
+                      <option value="captain">Team Captain (Leads a Pod)</option>
                       <option value="manager">Senior Manager (Executive)</option>
                     </select>
                   </div>
@@ -2040,7 +2040,7 @@ export default function UserManagement() {
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             rm.wasCaptain ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                           }`}>
-                            {rm.wasCaptain ? 'Pod Captain' : rm.designation || 'Relationship Manager'}
+                            {rm.wasCaptain ? 'Team Captain' : rm.designation || 'Relationship Manager'}
                           </span>
                           <div className="text-[11px] text-slate-500 mt-0.5">{rm.team_name} • Sup: {rm.captain_name || 'Direct'}</div>
                         </td>
@@ -2066,7 +2066,7 @@ export default function UserManagement() {
               <div className="p-8 text-center bg-slate-50/50 dark:bg-slate-900/20 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
                 <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  All Staff & Pod Captains are Active
+                  All Staff & Team Captains are Active
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1 max-w-md mx-auto">
                   There are no separated or offboarded employees requiring restoration. If an employee is offboarded by mistake in the future, their restoration card will appear here for 1-click reinstatement.
@@ -2086,7 +2086,7 @@ export default function UserManagement() {
           <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <div className="flex items-center space-x-2 text-amber-900 dark:text-amber-200 font-medium">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Looking to process a Pod Captain's resignation with auto-failover to Senior Manager?</span>
+              <span>Looking to process a Team Captain's resignation with auto-failover to Senior Manager?</span>
             </div>
             <button
               onClick={() => setActiveTab('captain-resignation')}
@@ -2151,7 +2151,7 @@ export default function UserManagement() {
                   <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                     Recently offboarded <strong>{lastOffboardAction.rmName}</strong>
                     {lastOffboardAction.wasCaptain
-                      ? ` (Pod Captain — ${lastOffboardAction.affectedSubordinateNames?.length || 0} agents temporarily reporting to Senior Manager ${lastOffboardAction.immediateManager})`
+                      ? ` (Team Captain — ${lastOffboardAction.affectedSubordinateNames?.length || 0} agents temporarily reporting to Senior Manager ${lastOffboardAction.immediateManager})`
                       : ''}. Offboarded by mistake?
                   </div>
                 </div>
@@ -2249,7 +2249,7 @@ export default function UserManagement() {
                     <tr>
                       <th className="py-3 px-4">Employee / RM Name</th>
                       <th className="py-3 px-4">Franchise / Team</th>
-                      <th className="py-3 px-4">Pod Captain & Senior Manager</th>
+                      <th className="py-3 px-4">Team Captain & Senior Manager</th>
                       <th className="py-3 px-4">Historical Data Protection</th>
                       <th className="py-3 px-4 text-right">Operational Action</th>
                     </tr>
@@ -2589,7 +2589,7 @@ export default function UserManagement() {
                   <option value="all">All Roles</option>
                   <option value={ROLES.ADMIN}>Super Admin</option>
                   <option value={ROLES.MANAGER}>Senior Manager</option>
-                  <option value={ROLES.CAPTAIN}>Pod Captain</option>
+                  <option value={ROLES.CAPTAIN}>Team Captain</option>
                   <option value={ROLES.RM}>Relationship Manager (RM)</option>
                   <option value={ROLES.AUDITOR}>QA Auditor</option>
                   <option value={ROLES.HR_TRAINER}>HR / Trainer</option>
@@ -3021,7 +3021,7 @@ export default function UserManagement() {
               },
               {
                 key: 'divisions',
-                name: 'Divisions & Pods Operations',
+                name: 'Divisions & Teams Operations',
                 icon: Layers,
                 iconColor: 'text-blue-500',
                 badge: 'Division & Pod Hubs',
@@ -3239,7 +3239,7 @@ export default function UserManagement() {
                   <option value={ROLES.VIEWER}>Executive Viewer</option>
                   <option value={ROLES.RM}>Relationship Manager (RM)</option>
                   <option value={ROLES.AUDITOR}>Quality Auditor</option>
-                  <option value={ROLES.CAPTAIN}>Pod Captain</option>
+                  <option value={ROLES.CAPTAIN}>Team Captain</option>
                   <option value={ROLES.MANAGER}>Senior Manager</option>
                   <option value={ROLES.HR_TRAINER}>HR / Trainer</option>
                   <option value={ROLES.ADMIN}>Super Admin</option>
@@ -3404,7 +3404,7 @@ export default function UserManagement() {
                 <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 rounded-xl space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-300">
                     <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Pod Captain Governance</span>
+                    <span>Team Captain Governance</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -3527,7 +3527,7 @@ export default function UserManagement() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Assigned Team / Pod</label>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Assigned Team</label>
                       <select
                         value={formData.teamName || ''}
                         onChange={(e) => setFormData((prev) => ({ ...prev, teamName: e.target.value }))}
@@ -3691,7 +3691,7 @@ export default function UserManagement() {
                 <span className="font-semibold text-purple-600 dark:text-purple-400">{deactivatingRm.team_name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Pod Captain:</span>
+                <span className="text-slate-400">Team Captain:</span>
                 <span className="font-medium text-slate-700 dark:text-slate-300">{deactivatingRm.captain_name}</span>
               </div>
             </div>
@@ -3704,10 +3704,10 @@ export default function UserManagement() {
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs space-y-1.5">
                   <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center space-x-1.5">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Pod Captain Resignation Protocol</span>
+                    <span>Team Captain Resignation Protocol</span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
-                    This employee is a Pod Captain supervising <strong>{subRms.length} active Relationship Managers</strong> under Senior Manager <strong>{deactivatingRm.manager_name || 'Arijit Nath'}</strong>.
+                    This employee is a Team Captain supervising <strong>{subRms.length} active Relationship Managers</strong> under Senior Manager <strong>{deactivatingRm.manager_name || 'Arijit Nath'}</strong>.
                   </p>
                   <div className="p-2 rounded-lg bg-amber-100/70 dark:bg-amber-900/40 text-[11px] text-amber-900 dark:text-amber-200 font-semibold flex items-center space-x-1.5">
                     <span>⚡</span>
@@ -3800,7 +3800,7 @@ export default function UserManagement() {
                   Pod Succession & Role Promotion
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Promote an employee to Pod Captain or Senior Manager and assign subordinate teams.
+                  Promote an employee to Team Captain or Senior Manager and assign subordinate teams.
                 </p>
               </div>
             </div>
@@ -3847,7 +3847,7 @@ export default function UserManagement() {
                     onChange={(e) => setPromotionData((prev) => ({ ...prev, targetRole: e.target.value }))}
                     className="w-full p-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-medium"
                   >
-                    <option value="captain">Promote to Pod Captain</option>
+                    <option value="captain">Promote to Team Captain</option>
                     <option value="manager">Promote to Senior Manager</option>
                   </select>
                 </div>
@@ -3958,7 +3958,7 @@ export default function UserManagement() {
         </div>
       )}
 
-      {/* MODAL: Create New Digital Team / Pod */}
+      {/* MODAL: Create New Digital Team */}
       {createTeamModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
@@ -3970,10 +3970,10 @@ export default function UserManagement() {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                    Create New Digital Team / Pod
+                    Create New Digital Team
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Establish a new operational pod, designate its Pod Captain, and set initial team members.
+                    Establish a new operational pod, designate its Team Captain, and set initial team members.
                   </p>
                 </div>
               </div>
@@ -3989,7 +3989,7 @@ export default function UserManagement() {
             <form onSubmit={handleCreateTeamSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
-                  Team / Pod Name *
+                  Team Name *
                 </label>
                 <input
                   type="text"
@@ -4018,7 +4018,7 @@ export default function UserManagement() {
 
               <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-800 dark:text-slate-200">Pod Captain Assignment</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">Team Captain Assignment</span>
                   <div className="flex items-center space-x-2 text-[11px]">
                     <label className="flex items-center space-x-1 cursor-pointer">
                       <input
@@ -4253,7 +4253,7 @@ export default function UserManagement() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
-                    Assigned Pod Captain
+                    Assigned Team Captain
                   </label>
                   <select
                     value={addMemberData.captainName}
@@ -4347,7 +4347,7 @@ export default function UserManagement() {
         </div>
       )}
 
-      {/* MODAL: Remove / Dissolve Digital Pod */}
+      {/* MODAL: Remove / Dissolve Digital Team */}
       {removeTeamModalOpen && removingPod && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
@@ -4359,7 +4359,7 @@ export default function UserManagement() {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900 dark:text-white">
-                    Remove / Dissolve Digital Pod
+                    Remove / Dissolve Digital Team
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Decommission team "{removingPod.teamName}" with zero database data loss.
@@ -4377,7 +4377,7 @@ export default function UserManagement() {
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-400">Pod Name:</span>
+                <span className="text-slate-400">Team Name:</span>
                 <span className="font-bold text-slate-900 dark:text-white">{removingPod.teamName}</span>
               </div>
               <div className="flex justify-between">
@@ -4385,7 +4385,7 @@ export default function UserManagement() {
                 <span className="font-semibold text-slate-700 dark:text-slate-300">{removingPod.seniorManager}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Pod Captain:</span>
+                <span className="text-slate-400">Team Captain:</span>
                 <span className="font-medium text-slate-700 dark:text-slate-300">{removingPod.captainName || 'None'}</span>
               </div>
               <div className="flex justify-between">
@@ -4423,7 +4423,7 @@ export default function UserManagement() {
                     {removeTeamData.action === 'reassign' && (
                       <div className="pt-2 pl-5">
                         <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                          Select Target Team / Pod:
+                          Select Target Team:
                         </label>
                         <select
                           value={removeTeamData.targetTeam}

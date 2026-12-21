@@ -441,8 +441,8 @@ export default function QaDashboard() {
       { key: 'id', label: 'Audit ID' },
       { key: 'date', label: 'Audit Date' },
       { key: 'rm_name', label: 'RM Agent' },
-      { key: 'team_name', label: 'Pod Team' },
-      { key: 'captain_name', label: 'Pod Captain' },
+      { key: 'team_name', label: 'Team' },
+      { key: 'captain_name', label: 'Team Captain' },
       { key: 'manager_name', label: 'Senior Manager' },
       { key: 'scoreFormatted', label: 'QA Score %' },
       { key: 'status', label: 'Compliance Status' },
@@ -1467,7 +1467,7 @@ export default function QaDashboard() {
                     <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider">
                       <th className="py-2.5 px-3">Audit ID / Date</th>
                       <th className="py-2.5 px-3">RM Name</th>
-                      <th className="py-2.5 px-3">Franchise Pod</th>
+                      <th className="py-2.5 px-3">Team</th>
                       <th className="py-2.5 px-3">Duration</th>
                       <th className="py-2.5 px-3">Score %</th>
                       <th className="py-2.5 px-3">Missed Checkpoints / Feedback</th>

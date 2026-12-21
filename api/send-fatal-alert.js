@@ -203,11 +203,11 @@ export default async function handler(req, res) {
               <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 800; color: #0f172a;">${safeRmName}</td>
             </tr>
             <tr>
-              <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Calling Pod / Team</td>
+              <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Calling Team</td>
               <td style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #0f172a;">${safeTeamName}</td>
             </tr>
             <tr style="background-color: #f8fafc;">
-              <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Assigned Pod Captain</td>
+              <td style="padding: 8px 12px; border: 1px solid #e2e8f0; font-weight: 600; color: #64748b;">Assigned Team Captain</td>
               <td style="padding: 8px 12px; border: 1px solid #e2e8f0; color: #0f172a;">${safeCaptainName}</td>
             </tr>
             <tr>

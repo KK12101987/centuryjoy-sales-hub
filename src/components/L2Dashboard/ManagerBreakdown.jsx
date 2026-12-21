@@ -111,7 +111,7 @@ export default function ManagerBreakdown() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {currentUser?.role === 'manager' || currentUser?.role === 'captain'
               ? `Operational performance and revenue breakdown for ${currentUser.managerKey || currentUser.name}'s division.`
-              : 'Executive supervisors overseeing both Digital Pods (Captain-Led) and Physical Teams (Direct Supervision).'}
+              : 'Executive supervisors overseeing both Digital Teams (Captain-Led) and Physical Teams (Direct Supervision).'}
           </p>
         </div>
 

@@ -180,7 +180,7 @@ export default function KPICards() {
           <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-red-50/90 dark:bg-red-950/40 border border-red-200/80 dark:border-red-900/50 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs">
             <div className="flex items-center gap-1.5 text-red-700 dark:text-red-400 font-extrabold">
               <Smartphone className="w-3.5 h-3.5 text-[#e31e24]" />
-              <span>Digital Pods</span>
+              <span>Digital Teams</span>
             </div>
             <span className="font-black text-slate-900 dark:text-white">
               {metrics.digitalCount.toLocaleString()} <span className="font-semibold text-slate-500 dark:text-slate-400 text-[11px]">({digitalVolumeShare.toFixed(1)}%)</span>

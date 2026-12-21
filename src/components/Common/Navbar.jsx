@@ -500,8 +500,8 @@ export default function Navbar() {
                 {currentUser.role === ROLES.MANAGER
                   ? 'My Division'
                   : currentUser.role === ROLES.CAPTAIN
-                  ? 'My Pod'
-                  : 'Divisions & Pods'}
+                  ? 'My Team'
+                  : 'Divisions & Teams'}
               </span>
             </button>
           )}

@@ -15,7 +15,7 @@ export default function DigitalPodsSection() {
   const digitalPods = React.useMemo(() => {
     const map = {};
     for (const t of filteredTickets) {
-      if (t.isPhysical) continue; // Only Digital Pods
+      if (t.isPhysical) continue; // Only Digital Teams
 
       const cap = t.captain || 'Unassigned';
       if (!map[cap]) {
@@ -104,14 +104,14 @@ export default function DigitalPodsSection() {
             <span className="w-2.5 h-2.5 rounded-full bg-[#e31e24]"></span>
             <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-[#e31e24]" />
-              Digital Teams • Captain-Led Pods
+              Digital Teams • Captain-Led Teams
             </h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#e31e24] dark:bg-red-950/50 dark:text-red-400 border border-red-200 dark:border-red-900/60">
-              {digitalPods.length} Dedicated Pod {digitalPods.length === 1 ? 'Captain' : 'Captains'}
+              {digitalPods.length} Dedicated Team {digitalPods.length === 1 ? 'Captain' : 'Captains'}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Digital stream operations managed by dedicated Pod Captains under each Senior Manager.
+            Digital stream operations managed by dedicated Team Captains under each Senior Manager.
           </p>
         </div>
         {selectedCaptain !== 'all' && (
@@ -119,7 +119,7 @@ export default function DigitalPodsSection() {
             onClick={() => setSelectedCaptain('all')}
             className="text-xs text-[#e31e24] dark:text-red-400 font-bold hover:underline cursor-pointer"
           >
-            Clear Pod Filter
+            Clear Team Filter
           </button>
         )}
       </div>

@@ -85,7 +85,7 @@ export default function TrainingAttendanceSummary({ scopedManager = '', scopedPo
               </span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Per-day training attendance marked by HR / Trainer for your division &amp; calling pod
+              Per-day training attendance marked by HR / Trainer for your division &amp; calling team
             </p>
           </div>
         </div>

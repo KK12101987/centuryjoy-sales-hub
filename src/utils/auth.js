@@ -38,8 +38,8 @@ export const ROLE_DEFINITIONS = {
     canConductAudits: false,
   },
   [ROLES.CAPTAIN]: {
-    label: 'Pod Captain',
-    description: 'Directly oversees assigned pod metrics and call history in read-only review; no direct call scoring or uploads',
+    label: 'Team Captain',
+    description: 'Directly oversees assigned team metrics and call history in read-only review; no direct call scoring or uploads',
     badgeColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
     canManageUsers: false,
     canAssignScope: false,
@@ -197,7 +197,7 @@ export const SEED_USERS = [
     managerKey: 'Arijit Nath',
     captainKey: 'Arshi Afreen Jamal',
     teamName: 'Unity-II',
-    designation: 'Pod Captain (Unity-II / Vibrant)',
+    designation: 'Team Captain (Unity-II / Vibrant)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
@@ -214,7 +214,7 @@ export const SEED_USERS = [
     managerKey: 'Surajit Laha',
     captainKey: 'Nasima Banu',
     teamName: 'Catlyst-II',
-    designation: 'Pod Captain (Catlyst-II)',
+    designation: 'Team Captain (Catlyst-II)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
@@ -231,7 +231,7 @@ export const SEED_USERS = [
     managerKey: 'Surajit Laha',
     captainKey: 'Pallabi Chura',
     teamName: 'Catlyst-I',
-    designation: 'Pod Captain (Catlyst-I)',
+    designation: 'Team Captain (Catlyst-I)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
@@ -248,7 +248,7 @@ export const SEED_USERS = [
     managerKey: 'Niladri Bhadra',
     captainKey: 'Ranjana Mohajan',
     teamName: 'SoarZone-II',
-    designation: 'Pod Captain (Dynamic Pod)',
+    designation: 'Team Captain (Dynamic Pod)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
@@ -265,7 +265,7 @@ export const SEED_USERS = [
     managerKey: 'Niladri Bhadra',
     captainKey: 'Shiuli Bhattacharjee',
     teamName: 'SoarZone-I',
-    designation: 'Pod Captain (Apex Pod)',
+    designation: 'Team Captain (Apex Pod)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
@@ -282,7 +282,7 @@ export const SEED_USERS = [
     managerKey: 'Arijit Nath',
     captainKey: 'Silpa Palchina',
     teamName: 'Zenith Pod',
-    designation: 'Pod Captain (Zenith Pod - Archived)',
+    designation: 'Team Captain (Zenith Pod - Archived)',
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
@@ -788,7 +788,7 @@ export function getAllowedUploadTabs(user, publicConfigOverride = null) {
 /**
  * Validates whether the user is authorized to perform call evaluations on the QA scorecard.
  * - Authorized QA Auditors & Super Admin: true
- * - Senior Managers, Pod Captains, Viewers: false (Read-only review of audits and 7 QC tools)
+ * - Senior Managers, Team Captains, Viewers: false (Read-only review of audits and 7 QC tools)
  */
 export function canConductCallAudits(user) {
   if (!user) return false;
@@ -825,7 +825,7 @@ export function isDeveloperUser(user) {
  * - Backend & Quality Captain (Nabonita Roy)
  * - Backend & Quality Manager (Arpan Ghosh)
  * - Developer (Kushal Kar)
- * All other roles (Senior Managers, Pod Captains, etc.) receive the Call Defect Overview & Pareto Chart.
+ * All other roles (Senior Managers, Team Captains, etc.) receive the Call Defect Overview & Pareto Chart.
  */
 export function hasFullQaAnalyticsAccess(user) {
   if (!user) return false;

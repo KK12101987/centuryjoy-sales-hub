@@ -150,7 +150,7 @@ function upsertUserIntoRmDirectory(cur, userObj) {
     manager_name: (userObj.managerKey && userObj.managerKey !== 'all') ? userObj.managerKey : (prev?.manager_name || 'Direct Supervision'),
     email: userObj.email,
     mobile_number: mob10 || prev?.mobile_number || '',
-    designation: userObj.designation || (userObj.role === 'captain' ? 'Pod Captain' : 'Relationship Manager'),
+    designation: userObj.designation || (userObj.role === 'captain' ? 'Team Captain' : 'Relationship Manager'),
     status: userObj.status === 'suspended' ? 'inactive' : 'active'
   };
   if (dIdx >= 0) nextDir[dIdx] = rec;
@@ -1166,7 +1166,7 @@ export default async function handler(req, res) {
 
     if (action === 'coaching_signoff') {
       if (!['admin', 'captain', 'rm', 'manager'].includes(actor.role)) {
-        return sendSanitizedError(res, 403, 'Only the RM or Pod Captain can sign off coaching.');
+        return sendSanitizedError(res, 403, 'Only the RM or Team Captain can sign off coaching.');
       }
       const targetId = String(body.ticketId || body.id || '').trim();
       const signOffRole = body.signOffRole === 'captain' ? 'captain' : 'rm';
@@ -1784,7 +1784,7 @@ export default async function handler(req, res) {
             canUploadTelephony: false,
             canUploadL2: false,
             permittedModules: role === 'captain' ? ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] : ['l2', 'productivity', 'qa'],
-            designation: r.designation || (isCap ? `Pod Captain (${rTeam || 'Digital Joy'})` : `Relationship Manager (${rTeam || 'Digital Joy'})`),
+            designation: r.designation || (isCap ? `Team Captain (${rTeam || 'Digital Joy'})` : `Relationship Manager (${rTeam || 'Digital Joy'})`),
             isPhysicalOnly: false,
             mustChangePassword: true,
             passwordChanged: false,
@@ -2014,7 +2014,7 @@ export default async function handler(req, res) {
           managerKey: targetRole === 'manager' ? candidateName : managerName,
           captainKey: targetRole === 'captain' ? candidateName : null,
           teamName: teamName || null,
-          designation: targetRole === 'manager' ? 'Senior Manager' : `Pod Captain (${teamName || 'Pod'})`,
+          designation: targetRole === 'manager' ? 'Senior Manager' : `Team Captain (${teamName || 'Pod'})`,
           permittedModules: fullModules,
           status: 'active',
           updatedAt: new Date().toISOString()

@@ -518,12 +518,12 @@ export function DataProvider({ children }) {
       tickets: cacheSnapshotRef.current.tickets || tickets || [],
       telephony: cacheSnapshotRef.current.telephony || telephony || [],
       qaOps: cacheSnapshotRef.current.qaOps || {
-        qaAudits,
-        dialerCalls,
+        qaAudits: resolvedQaAudits,
+        dialerCalls: resolvedDialerCalls,
         uploadHistory,
         teamEmailChains,
         mailChainHistory,
-        coachingLogs,
+        coachingLogs: resolvedCoachingLogs,
         trainingBatches,
         dailyAttendance
       },
@@ -553,12 +553,12 @@ export function DataProvider({ children }) {
       tickets: cacheSnapshotRef.current.tickets || tickets || [],
       telephony: cacheSnapshotRef.current.telephony || telephony || [],
       qaOps: cacheSnapshotRef.current.qaOps || {
-        qaAudits,
-        dialerCalls,
+        qaAudits: resolvedQaAudits,
+        dialerCalls: resolvedDialerCalls,
         uploadHistory,
         teamEmailChains,
         mailChainHistory,
-        coachingLogs,
+        coachingLogs: resolvedCoachingLogs,
         trainingBatches,
         dailyAttendance
       },
@@ -765,6 +765,59 @@ export function DataProvider({ children }) {
     setDateRange({ start: '', end: '' });
   };
 
+  // Live RM Directory lookup for dynamic Captain / Team / Manager resolution across all modules
+  const { resolveByDir } = useMemo(() => {
+    const map = new Map();
+    const normKey = (v) => String(v || '').toLowerCase().trim().replace(/[\s_\-]+/g, '_');
+    for (const rm of rmDirectory || []) {
+      if (!rm || rm.status === 'inactive') continue;
+      if (rm.rm_name) {
+        map.set(rm.rm_name.toLowerCase().trim(), rm);
+        map.set(normKey(rm.rm_name), rm);
+      }
+      if (rm.dialer_id) {
+        String(rm.dialer_id)
+          .split(/[,;|]+/)
+          .map((d) => d.trim())
+          .filter(Boolean)
+          .forEach((d) => {
+            map.set(d.toLowerCase(), rm);
+            map.set(normKey(d), rm);
+          });
+      }
+    }
+    const swastika = map.get('swastika kolla');
+    if (swastika) map.set('swasitka kolla', swastika);
+    const ashwani = map.get('ashwani kumar mahato');
+    if (ashwani) {
+      map.set('ashwani', ashwani);
+      map.set('amahato', ashwani);
+    }
+    const lookup = (name, agentId) => {
+      const ag = String(agentId || '').toLowerCase().trim();
+      const nm = String(name || '').toLowerCase().trim();
+      return (ag ? (map.get(ag) || map.get(normKey(ag))) : null) || (nm ? (map.get(nm) || map.get(normKey(nm))) : null);
+    };
+    return { resolveByDir: lookup };
+  }, [rmDirectory]);
+
+  const resolvedTickets = useMemo(() => {
+    if (!tickets || tickets.length === 0) return [];
+    return tickets.map((t) => {
+      const live = resolveByDir(t.relationshipManager);
+      if (!live) return t;
+      const isPhys = Boolean(live.isPhysical) || String(live.pool || '').toLowerCase().includes('physical');
+      return {
+        ...t,
+        relationshipManager: live.rm_name || t.relationshipManager,
+        manager: live.manager_name || t.manager,
+        captain: isPhys ? '— (Physical)' : (live.captain_name || t.captain),
+        teamDisplay: live.team_name || t.teamDisplay,
+        isPhysical: isPhys ? true : t.isPhysical,
+      };
+    });
+  }, [tickets, resolveByDir]);
+
   // Client defense-in-depth RBAC filter over already server-scoped tickets
   const userScopedTickets = useMemo(() => {
     if (!currentUser) return [];
@@ -774,15 +827,15 @@ export function DataProvider({ children }) {
       const dialer = (currentUser.dialerId || '').toLowerCase().trim();
       const rmSet = new Set([rawName, dialer].filter(Boolean));
       if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
-      return tickets.filter((t) => rmSet.has((t.relationshipManager || '').toLowerCase().trim()));
+      return resolvedTickets.filter((t) => rmSet.has((t.relationshipManager || '').toLowerCase().trim()));
     }
     const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
     if (currentUser.role === ROLES.MANAGER && effectiveMgr && effectiveMgr !== 'all') {
-      return tickets.filter((t) => t.manager === effectiveMgr);
+      return resolvedTickets.filter((t) => t.manager === effectiveMgr);
     }
     if (currentUser.role === ROLES.CAPTAIN) {
       const effectiveCap = currentUser.captainKey || currentUser.name;
-      return tickets.filter((t) => {
+      return resolvedTickets.filter((t) => {
         const cMatch = effectiveCap && t.captain?.toLowerCase() === effectiveCap.toLowerCase();
         const nMatch = currentUser.name && t.captain?.toLowerCase() === currentUser.name.toLowerCase();
         const tMatch = currentUser.teamName && (
@@ -792,8 +845,8 @@ export function DataProvider({ children }) {
         return cMatch || nMatch || tMatch;
       });
     }
-    return tickets;
-  }, [tickets, currentUser]);
+    return resolvedTickets;
+  }, [resolvedTickets, currentUser]);
 
   // Format short period label e.g. 'Nov 2 - Nov 30, 2026'
   const formatDateRangeLabel = (minDate, maxDate, fallbackLabel) => {
@@ -1863,10 +1916,25 @@ export function DataProvider({ children }) {
     return clean;
   };
 
+  const resolvedTelephony = useMemo(() => {
+    if (!telephony || telephony.length === 0) return [];
+    return telephony.map((r) => {
+      const live = resolveByDir(r.r, r.agentId);
+      if (!live) return r;
+      return {
+        ...r,
+        r: live.rm_name || r.r,
+        c: live.captain_name || r.c,
+        m: live.manager_name || r.m,
+        a: live.team_name || r.a,
+      };
+    });
+  }, [telephony, resolveByDir]);
+
   // Role-scoped (all months) telephony & QA audits for MoM comparisons
   const userScopedTelephony = useMemo(() => {
-    if (!telephony) return [];
-    let base = telephony;
+    if (!resolvedTelephony) return [];
+    let base = resolvedTelephony;
     if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
       if (currentUser.role === ROLES.RM) {
         const rawName = (currentUser.rmName || currentUser.name || '').toLowerCase().trim();
@@ -1892,7 +1960,7 @@ export function DataProvider({ children }) {
       }
     }
     return base;
-  }, [telephony, currentUser]);
+  }, [resolvedTelephony, currentUser]);
 
   const scopedTelephony = useMemo(() => {
     if (selectedMonth && selectedMonth !== 'all') {
@@ -1901,9 +1969,24 @@ export function DataProvider({ children }) {
     return userScopedTelephony;
   }, [userScopedTelephony, selectedMonth]);
 
+  const resolvedQaAudits = useMemo(() => {
+    if (!qaAudits || qaAudits.length === 0) return [];
+    return qaAudits.map((a) => {
+      const live = resolveByDir(a.rm_name, a.agent_id);
+      if (!live) return a;
+      return {
+        ...a,
+        rm_name: live.rm_name || a.rm_name,
+        captain_name: live.captain_name || a.captain_name,
+        manager_name: live.manager_name || a.manager_name,
+        team_name: live.team_name || a.team_name,
+      };
+    });
+  }, [qaAudits, resolveByDir]);
+
   const userScopedQaAudits = useMemo(() => {
-    if (!qaAudits) return [];
-    let base = qaAudits;
+    if (!resolvedQaAudits) return [];
+    let base = resolvedQaAudits;
     if (currentUser) {
       if (currentUser.role === ROLES.AUDITOR && currentUser.qaScope === 'self') {
         const uName = (currentUser.name || '').toLowerCase().trim();
@@ -1935,7 +2018,7 @@ export function DataProvider({ children }) {
       }
     }
     return base;
-  }, [qaAudits, currentUser]);
+  }, [resolvedQaAudits, currentUser]);
 
   const scopedQaAudits = useMemo(() => {
     if (selectedMonth && selectedMonth !== 'all') {
@@ -1944,8 +2027,23 @@ export function DataProvider({ children }) {
     return userScopedQaAudits;
   }, [userScopedQaAudits, selectedMonth]);
 
+  const resolvedDialerCalls = useMemo(() => {
+    if (!dialerCalls || dialerCalls.length === 0) return [];
+    return dialerCalls.map((c) => {
+      const live = resolveByDir(c.rm_name, c.agent_id);
+      if (!live) return c;
+      return {
+        ...c,
+        rm_name: live.rm_name || c.rm_name,
+        captain_name: live.captain_name || c.captain_name,
+        manager_name: live.manager_name || c.manager_name,
+        team_name: live.team_name || c.team_name,
+      };
+    });
+  }, [dialerCalls, resolveByDir]);
+
   const scopedDialerCalls = useMemo(() => {
-    let base = dialerCalls || [];
+    let base = resolvedDialerCalls || [];
     if (currentUser && currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
       if (currentUser.role === ROLES.RM) {
         return [];
@@ -2221,7 +2319,7 @@ export function DataProvider({ children }) {
         promotedCandidate = {
           ...rm,
           email: cleanOfficialEmail || rm.email,
-          designation: targetRole === 'manager' ? 'Senior Manager' : 'Pod Captain',
+          designation: targetRole === 'manager' ? 'Senior Manager' : 'Team Captain',
           captain_name: targetRole === 'captain' ? candidateName : rm.captain_name,
           team_name: finalTeam,
           manager_name: targetRole === 'manager' ? candidateName : manager,
@@ -2314,7 +2412,7 @@ export function DataProvider({ children }) {
   }) => {
     verifyWatermarkIntegrity();
     const cleanTeam = (teamName || '').trim();
-    if (!cleanTeam) throw new Error('Team / Pod name cannot be empty.');
+    if (!cleanTeam) throw new Error('Team name cannot be empty.');
 
     const nextCustomTeams = customTeams.some((t) => t.toLowerCase() === cleanTeam.toLowerCase())
       ? customTeams
@@ -2346,7 +2444,7 @@ export function DataProvider({ children }) {
           manager_name: seniorManager,
           ...(captainDetails?.dialerId ? { dialer_id: captainDetails.dialerId } : {}),
           ...(captainDetails?.mobileNumber ? { mobile_number: captainDetails.mobileNumber } : {}),
-          designation: 'Pod Captain',
+          designation: 'Team Captain',
           status: 'active',
         };
       } else {
@@ -2358,7 +2456,7 @@ export function DataProvider({ children }) {
           manager_name: seniorManager,
           dialer_id: captainDetails?.dialerId || cleanCaptain.replace(/\s+/g, '_'),
           mobile_number: captainDetails?.mobileNumber || '',
-          designation: 'Pod Captain',
+          designation: 'Team Captain',
           status: 'active',
         });
       }
@@ -2495,7 +2593,7 @@ export function DataProvider({ children }) {
             ...rm,
             status: 'inactive',
             deactivatedAt: new Date().toISOString(),
-            deactivationReason: `Pod Dissolution - Team "${cleanTeam}" removed`,
+            deactivationReason: `Team Dissolution - Team "${cleanTeam}" removed`,
           };
         }
         return {
@@ -2732,6 +2830,21 @@ export function DataProvider({ children }) {
     return await updateUser(email, { initialPassword: newPassword });
   };
 
+  const resolvedCoachingLogs = useMemo(() => {
+    if (!coachingLogs || coachingLogs.length === 0) return [];
+    return coachingLogs.map((c) => {
+      const live = resolveByDir(c.rmName);
+      if (!live) return c;
+      return {
+        ...c,
+        rmName: live.rm_name || c.rmName,
+        captainName: live.captain_name || c.captainName,
+        managerName: live.manager_name || c.managerName,
+        teamName: live.team_name || c.teamName,
+      };
+    });
+  }, [coachingLogs, resolveByDir]);
+
   const value = {
     currentUser,
     users,
@@ -2757,7 +2870,7 @@ export function DataProvider({ children }) {
     toggleTheme,
     hierarchy,
     updateHierarchy,
-    tickets,
+    tickets: resolvedTickets,
     importTickets,
     selectedMonth,
     selectMonth,
@@ -2782,12 +2895,12 @@ export function DataProvider({ children }) {
     scopedTickets,
     filteredTickets,
     metrics,
-    telephony,
+    telephony: resolvedTelephony,
     userScopedTelephony,
     scopedTelephony,
     addTelephonyRows,
     purgeAllTelephony,
-    qaAudits,
+    qaAudits: resolvedQaAudits,
     userScopedQaAudits,
     scopedQaAudits,
     addQaAudit,
@@ -2796,7 +2909,7 @@ export function DataProvider({ children }) {
     updateQaAuditsAuditor,
     purgeAllQaAudits,
     restoreDefaultQaAudits,
-    dialerCalls,
+    dialerCalls: resolvedDialerCalls,
     scopedDialerCalls,
     addDialerCalls,
     updateDialerCall,
@@ -2832,7 +2945,7 @@ export function DataProvider({ children }) {
     updateTeamEmailChain,
     mailChainHistory,
     logFatalEmail,
-    coachingLogs,
+    coachingLogs: resolvedCoachingLogs,
     logCoachingAction,
     createCoachingTicket,
     acceptCoachingTicket,

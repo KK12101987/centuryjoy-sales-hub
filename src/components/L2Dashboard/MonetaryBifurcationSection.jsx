@@ -248,7 +248,7 @@ export default function MonetaryBifurcationSection() {
         r.name,
         r.manager,
         r.team,
-        r.isPhysical ? 'Physical Team' : 'Digital Pod',
+        r.isPhysical ? 'Physical Team' : 'Digital Team',
         r.totalAmt.toFixed(2),
         r.audAmt.toFixed(2),
         r.nonAudAmt.toFixed(2),
@@ -279,14 +279,14 @@ export default function MonetaryBifurcationSection() {
       rows.push([]);
     }
 
-    rows.push(['Teams & Pod Captains Breakdown']);
-    rows.push(['Team / Pod Captain', 'Supervising Manager', 'Stream', 'Total Amount (INR)', 'Auditable (INR)', 'Non-Auditable (INR)', 'Auditable %', 'Total Tickets']);
+    rows.push(['Teams & Team Captains Breakdown']);
+    rows.push(['Team Captain', 'Supervising Manager', 'Stream', 'Total Amount (INR)', 'Auditable (INR)', 'Non-Auditable (INR)', 'Auditable %', 'Total Tickets']);
     for (const t of bifurcationData.teamsList) {
       const audPct = t.totalAmt > 0 ? ((t.audAmt / t.totalAmt) * 100).toFixed(2) : '0.00';
       rows.push([
         t.name,
         t.manager,
-        t.isPhysical ? 'Physical Team' : 'Digital Pod',
+        t.isPhysical ? 'Physical Team' : 'Digital Team',
         t.totalAmt.toFixed(2),
         t.audAmt.toFixed(2),
         t.nonAudAmt.toFixed(2),
@@ -747,7 +747,7 @@ export default function MonetaryBifurcationSection() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-bold">
-                  <th className="py-2.5 px-3">Team / Pod Captain</th>
+                  <th className="py-2.5 px-3">Team Captain</th>
                   <th className="py-2.5 px-3">Supervising Manager</th>
                   <th className="py-2.5 px-3">Structure</th>
                   <th className="py-2.5 px-3">Total Value (₹)</th>
@@ -790,7 +790,7 @@ export default function MonetaryBifurcationSection() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-red-50 text-[#e31e24] dark:bg-red-950/50 dark:text-red-400">
-                              Digital Pod Captain
+                              Digital Team Captain
                             </span>
                           )}
                         </td>

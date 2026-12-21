@@ -28,7 +28,7 @@ import {
 const CANONICAL_POD_META = [
   { captain: 'Arshi Afreen Jamal', team: 'Unity-II', manager: 'Arijit Nath', badge: 'High Volume' },
   { captain: 'Arijit Nath', team: 'Unity-I', manager: 'Arijit Nath', badge: 'Interim Failover' },
-  { captain: 'Silpa Palchina', team: 'Zenith Pod', manager: 'Arijit Nath', badge: 'Specialist' },
+  { captain: 'Silpa Palchina', team: 'Zenith Team', manager: 'Arijit Nath', badge: 'Specialist' },
   { captain: 'Nasima Banu', team: 'Catlyst-II', manager: 'Surajit Laha', badge: 'High Volume' },
   { captain: 'Pallabi Chura', team: 'Catlyst-I', manager: 'Surajit Laha', badge: 'Balanced' },
   { captain: 'Ranjana Mohajan', team: 'SoarZone-II', manager: 'Niladri Bhadra', badge: 'Balanced' },
@@ -102,7 +102,7 @@ export default function ManagerHub() {
     createCoachingTicket
   } = useData();
 
-  // Dynamic Senior Managers & Pod Captains derived from live hierarchy + active rmDirectory + customTeams
+  // Dynamic Senior Managers & Team Captains derived from live hierarchy + active rmDirectory + customTeams
   const removedSet = useMemo(
     () => new Set((removedTeams || []).map((t) => String(t).toLowerCase().trim())),
     [removedTeams]
@@ -143,13 +143,13 @@ export default function ManagerHub() {
           captain: cap || mgr,
           team: tName,
           manager: mgr,
-          badge: 'Active Pod',
+          badge: 'Active Team',
         });
       }
     }
     for (const ct of customTeams || []) {
       if (ct && !removedSet.has(ct.toLowerCase()) && !map.has(ct.toLowerCase())) {
-        map.set(ct.toLowerCase(), { captain: ct, team: ct, manager: 'Arijit Nath', badge: 'Custom Pod' });
+        map.set(ct.toLowerCase(), { captain: ct, team: ct, manager: 'Arijit Nath', badge: 'Custom Team' });
       }
     }
     return Array.from(map.values());
@@ -172,7 +172,7 @@ export default function ManagerHub() {
   const [selectedManager, setSelectedManager] = useState(() => effectiveManagerName);
   const [selectedPodCaptain, setSelectedPodCaptain] = useState(() => effectiveCaptainName);
 
-  // Active Manager or Pod Determination
+  // Active Manager or Team Determination
   const activeManagerName = isManager
     ? effectiveManagerName
     : isCaptain
@@ -191,7 +191,7 @@ export default function ManagerHub() {
   const [coachingTargetAuditor, setCoachingTargetAuditor] = useState("Nabonita Roy");
   const [coachingDelegation, setCoachingDelegation] = useState({ 
     isEscalation: false, 
-    senderRole: 'Pod Captain', 
+    senderRole: 'Team Captain', 
     senderName: '' 
   });
 
@@ -274,7 +274,7 @@ export default function ManagerHub() {
     return divisionQa.filter((a) => a.is_fatal).length;
   }, [divisionQa]);
 
-  // Subordinate Pod Breakdown for Manager
+  // Subordinate Team Breakdown for Manager
   const divisionPods = useMemo(() => {
     if (isPhysicalManager) return [];
 
@@ -418,10 +418,10 @@ export default function ManagerHub() {
         captain: currentUser?.captainKey || currentUser?.name || activeCaptainName,
         team: currentUser?.teamName || activeCaptainName,
         manager: currentUser?.managerKey || activeManagerName,
-        badge: 'Active Pod',
+        badge: 'Active Team',
       };
     }
-    return podCaptainsList[0] || { captain: activeCaptainName, team: activeCaptainName, manager: activeManagerName, badge: 'Active Pod' };
+    return podCaptainsList[0] || { captain: activeCaptainName, team: activeCaptainName, manager: activeManagerName, badge: 'Active Team' };
   }, [podCaptainsList, activeCaptainName, isCaptain, currentUser, activeManagerName]);
 
   const podTelephony = useMemo(() => {
@@ -632,8 +632,8 @@ export default function ManagerHub() {
   const handleExportDivisionRoster = () => {
     const headers = [
       { key: 'rm_name', label: 'RM Agent' },
-      { key: 'captain_name', label: 'Pod Captain' },
-      { key: 'team_name', label: 'Pod Team' },
+      { key: 'captain_name', label: 'Team Captain' },
+      { key: 'team_name', label: 'Team' },
       { key: 'dials', label: 'Outbound Dials' },
       { key: 'connected', label: 'Connected Calls' },
       { key: 'connRate', label: 'Connect %' },
@@ -711,11 +711,11 @@ export default function ManagerHub() {
     }
 
     const isEscalation = (rm.fatalCount || 0) >= 3;
-    const senderRole = isEscalation ? 'Senior Manager' : 'Pod Captain';
+    const senderRole = isEscalation ? 'Senior Manager' : 'Team Captain';
     const resolvedMgr = rm.manager_name || activePodConfig.manager || activeManagerName || 'Senior Manager';
     const senderName = isEscalation
       ? (resolvedMgr || currentUser?.name || 'Senior Manager')
-      : (rm.captain_name || activePodConfig.captain || activeCaptainName || currentUser?.name || 'Pod Captain');
+      : (rm.captain_name || activePodConfig.captain || activeCaptainName || currentUser?.name || 'Team Captain');
 
     setCoachingDelegation({ isEscalation, senderRole, senderName });
 
@@ -749,7 +749,7 @@ export default function ManagerHub() {
       targetAuditor: coachingTargetAuditor,
       delegationLevel: coachingDelegation.isEscalation 
         ? 'Senior Manager Escalation (≥3 Fatals)' 
-        : 'Pod Captain Coaching (<3 Fatals)',
+        : 'Team Captain Coaching (<3 Fatals)',
       date: coachingDate,
       focus: coachingFocus,
       notes: coachingNotes,
@@ -787,7 +787,7 @@ export default function ManagerHub() {
             <CenturyJoyLogo size="xs" interactive={false} />
             <div>
               <div className="text-xs uppercase font-extrabold tracking-wider text-brand-600 dark:text-brand-400">Governance & Hierarchy Control</div>
-              <div className="text-sm font-bold text-slate-900 dark:text-white">Dedicated Division & Pod Dashboards</div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">Dedicated Division & Team Dashboards</div>
             </div>
           </div>
 
@@ -808,7 +808,7 @@ export default function ManagerHub() {
                   viewType === 'pod' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
-                ⚡ Pod Captain Dashboards
+                ⚡ Team Captain Dashboards
               </button>
             </div>
 
@@ -872,7 +872,7 @@ export default function ManagerHub() {
                 <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm max-w-3xl">
                   {isPhysicalManager
                     ? 'Dedicated on-ground field distribution, dealer stock audits, and physical invoice reconciliations • Non-dialer operational stream.'
-                    : `Operational synthesis for ${activeManagerName} Division • Overseeing ${divisionPods.length} Digital Calling Pods • ${divisionRms.length} Active Relationship Managers • ${formatINR(divisionFinancialVol)} in reconciled disbursements.`}
+                    : `Operational synthesis for ${activeManagerName} Division • Overseeing ${divisionPods.length} Digital Calling Teams • ${divisionRms.length} Active Relationship Managers • ${formatINR(divisionFinancialVol)} in reconciled disbursements.`}
                 </p>
               </div>
 
@@ -1003,19 +1003,19 @@ export default function ManagerHub() {
             <div className="space-y-2">
               <div className="flex items-center space-x-2 text-xs font-bold text-slate-800 dark:text-white">
                 <Layers className="w-3.5 h-3.5 text-brand-500 dark:text-brand-400" />
-                <span>Subordinate Digital Pods in {activeManagerName} Division</span>
+                <span>Subordinate Digital Teams in {activeManagerName} Division</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {divisionPods.map((pod) => (
                   <div key={pod.teamName || pod.captain} className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 hover:border-brand-500/40 transition-all shadow-sm">
                     <div className="flex items-center justify-between mb-1.5">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{/pod$/i.test((pod.teamName || pod.captain || '').trim()) ? (pod.teamName || pod.captain) : `${pod.teamName || pod.captain} Pod`}</h3>
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{/pod$/i.test((pod.teamName || pod.captain || '').trim()) ? (pod.teamName || pod.captain) : `${pod.teamName || pod.captain} Team`}</h3>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800">
                         {pod.rmCount} RMs
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                      Pod Captain: <span className="font-semibold text-slate-800 dark:text-slate-200">{pod.captain}</span>
+                      Team Captain: <span className="font-semibold text-slate-800 dark:text-slate-200">{pod.captain}</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-900/60 p-2 sm:p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800/60 text-center">
                       <div>
@@ -1043,7 +1043,7 @@ export default function ManagerHub() {
               <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Relationship Managers Roster ({activeManagerName} Division)</h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Reporting agents across all assigned digital pods • Click any Performance Tier badge or Coach button to log/view coaching</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Reporting agents across all assigned digital teams • Click any Performance Tier badge or Coach button to log/view coaching</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1054,7 +1054,7 @@ export default function ManagerHub() {
                       type="text"
                       value={managerSearch}
                       onChange={(e) => setManagerSearch(e.target.value)}
-                      placeholder="Search RM, pod or captain..."
+                      placeholder="Search RM, team or captain..."
                       className="pl-8 pr-3 py-1 bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none w-48 sm:w-56"
                     />
                     {managerSearch && (
@@ -1114,8 +1114,8 @@ export default function ManagerHub() {
                   <thead className="sticky top-0 z-10 backdrop-blur-md bg-slate-50/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-2.5">RM Agent</th>
-                      <th className="py-2.5 px-2.5">Pod Captain</th>
-                      <th className="py-2.5 px-2.5">Pod Team</th>
+                      <th className="py-2.5 px-2.5">Team Captain</th>
+                      <th className="py-2.5 px-2.5">Team</th>
                       <th className="py-2.5 px-2.5">Dials</th>
                       <th className="py-2.5 px-2.5">Connected</th>
                       <th className="py-2.5 px-2.5">Connect %</th>
@@ -1215,23 +1215,23 @@ export default function ManagerHub() {
       {(isCaptain || (isSuperAdmin && viewType === 'pod')) && (
         <div className="space-y-4">
 
-          {/* Pod Captain Banner */}
+          {/* Team Captain Banner */}
           <div className="bg-gradient-to-r from-emerald-50 via-white to-emerald-50/50 border-emerald-200 text-slate-900 dark:from-slate-900 dark:via-emerald-950 dark:to-slate-900 dark:border-emerald-900/40 dark:text-white border rounded-3xl p-4 sm:p-5 lg:p-6 shadow-sm dark:shadow-2xl relative overflow-hidden transition-colors">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
               <div className="space-y-1.5">
                 <div className="inline-flex items-center space-x-2 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:border-emerald-400/30 dark:text-emerald-300 text-[11px] font-bold">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>⚡ POD DASHBOARD • DIGITAL CALLING</span>
+                  <span>⚡ TEAM DASHBOARD • DIGITAL CALLING</span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {activePodConfig.team} Pod Dashboard
+                  {activePodConfig.team} Team Dashboard
                 </h1>
                 <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm max-w-3xl">
-                  Pod Captain: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.captain}</span> • Senior Manager: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.manager}</span> • {podRms.length} Active Relationship Managers.
+                  Team Captain: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.captain}</span> • Senior Manager: <span className="font-bold text-slate-900 dark:text-white">{activePodConfig.manager}</span> • {podRms.length} Active Relationship Managers.
                 </p>
               </div>
               <div className="bg-white/80 dark:bg-emerald-900/40 border border-slate-200 dark:border-emerald-700/60 rounded-xl px-4 py-2 text-xs text-right shadow-2xs">
-                <div className="text-[10px] text-slate-500 dark:text-emerald-300 uppercase font-semibold">Pod Performance Tier</div>
+                <div className="text-[10px] text-slate-500 dark:text-emerald-300 uppercase font-semibold">Team Performance Tier</div>
                 <div className="font-bold text-slate-900 dark:text-white">
                   {podTotalDials === 0
                     ? 'Awaiting Activity'
@@ -1241,7 +1241,7 @@ export default function ManagerHub() {
             </div>
           </div>
 
-          {/* Pod Operational KPIs */}
+          {/* Team Operational KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             
             <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:border-emerald-500/40 transition-all">
@@ -1251,7 +1251,7 @@ export default function ManagerHub() {
                 </div>
                 {renderMomBadge(podTotalDials, momAnalytics.octPodDials, '%', false)}
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Pod Dials</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Team Dials</span>
               <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
                 {nf.format(podTotalDials)} <span className="text-base font-normal text-slate-400">Dials</span>
               </div>
@@ -1290,7 +1290,7 @@ export default function ManagerHub() {
                 </div>
                 {renderMomBadge(podAvgQaScore, momAnalytics.octPodAvgQa, '%', true)}
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Pod QA Compliance</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Team QA Compliance</span>
               <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
                 {podAvgQaScore}% <span className="text-base font-normal text-slate-400">Avg Score</span>
               </div>
@@ -1307,7 +1307,7 @@ export default function ManagerHub() {
 
           </div>
 
-          {/* Pod RM Leaderboard Table */}
+          {/* Team RM Leaderboard Table */}
           <div className="bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
@@ -1473,7 +1473,7 @@ export default function ManagerHub() {
         </div>
       )}
 
-      {/* Shared Coaching Tickets & Audit Log across Divisions & Pods */}
+      {/* Shared Coaching Tickets & Audit Log across Divisions & Teams */}
       <CoachingTicketsPanel
         title="Coaching Request Tickets & Audit Log"
         filterManager={!isCaptain && (isManager || viewType === 'manager') ? activeManagerName : ''}
@@ -1543,7 +1543,7 @@ export default function ManagerHub() {
                 </div>
                 <div>
                   <div className="font-bold flex items-center gap-2">
-                    <span>{coachingDelegation.isEscalation ? '🏢 Senior Manager Escalation' : '⚡ Pod Captain Action'}</span>
+                    <span>{coachingDelegation.isEscalation ? '🏢 Senior Manager Escalation' : '⚡ Team Captain Action'}</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-mono bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 font-bold">
                       {coachingTarget.fatalCount} {coachingTarget.fatalCount === 1 ? 'Fatal' : 'Fatals'} ({coachingDelegation.isEscalation ? '≥ 3 Rule' : '< 3 Rule'})
                     </span>

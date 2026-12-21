@@ -397,7 +397,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
     return rmDirectory.find((r) => r.rm_name === rmName);
   }, [rmDirectory, rmName]);
 
-  // Active Assigned Pod Captain (Guarantees resigned captains or failover managers never show as assigned captain)
+  // Active Assigned Team Captain (Guarantees resigned captains or failover managers never show as assigned captain)
   const activeCaptain = useMemo(() => {
     if (!selectedRmObj) return null;
 
@@ -649,8 +649,8 @@ Call Duration: ${payload.call_duration || 'N/A'}
 
 RELATIONSHIP MANAGER: ${payload.rm_name || 'N/A'}
 CUSTOMER MOBILE (PRIMARY): ${payload.mobile_number || 'N/A'}${payload.secondary_number ? `\nDIALED NUMBER (SECONDARY): ${payload.secondary_number}` : ''}
-POD / TEAM: ${payload.team_name || 'N/A'}
-POD CAPTAIN: ${payload.captain_name || 'N/A'}
+TEAM: ${payload.team_name || 'N/A'}
+TEAM CAPTAIN: ${payload.captain_name || 'N/A'}
 SENIOR MANAGER: ${payload.manager_name || 'N/A'}
 QUALITY AUDITOR: ${payload.auditor_name || 'N/A'}
 
@@ -688,8 +688,8 @@ Call Duration: ${payload.call_duration || 'N/A'}
 
 RELATIONSHIP MANAGER: ${payload.rm_name || 'N/A'}
 CUSTOMER MOBILE (PRIMARY): ${payload.mobile_number || 'N/A'}${payload.secondary_number ? `\nDIALED NUMBER (SECONDARY): ${payload.secondary_number}` : ''}
-POD / TEAM: ${payload.team_name || 'N/A'}
-POD CAPTAIN: ${payload.captain_name || 'N/A'}
+TEAM: ${payload.team_name || 'N/A'}
+TEAM CAPTAIN: ${payload.captain_name || 'N/A'}
 SENIOR MANAGER: ${payload.manager_name || 'N/A'}
 QUALITY AUDITOR: ${payload.auditor_name || 'N/A'}
 
@@ -795,8 +795,8 @@ Confidential • Century Joy Quality Assurance Division`;
       // Details rows
       const rows = [
         ['Relationship Manager', payload.rm_name || 'N/A'],
-        ['Pod / Team', payload.team_name || 'N/A'],
-        ['Pod Captain', payload.captain_name || 'N/A'],
+        ['Team', payload.team_name || 'N/A'],
+        ['Team Captain', payload.captain_name || 'N/A'],
         ['Senior Manager', payload.manager_name || 'N/A'],
         ['Quality Auditor', payload.auditor_name || 'N/A'],
         ['Customer Mobile (Primary)', `${payload.mobile_number || 'N/A'}${payload.secondary_number ? '  [PRIMARY - QA ADDED]' : '  [PRIMARY]'}`],
@@ -1465,7 +1465,7 @@ Confidential • Century Joy Quality Assurance Division`;
 
           <div>
             <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>Assigned Pod Captain</span>
+              <span>Assigned Team Captain</span>
               {isCaptainResigned && (
                 <span className="text-[10px] text-amber-500 font-bold uppercase tracking-wider">
                   Failover Mode
@@ -2485,8 +2485,8 @@ Confidential • Century Joy Quality Assurance Division`;
         <div className="grid grid-cols-2 gap-2 border border-slate-300 rounded-lg p-2.5 mb-2.5 text-[10px]">
           <div className="space-y-1">
             <div><span className="font-semibold text-slate-600">Relationship Manager:</span> <strong className="text-slate-900 font-bold">{rmName || "—"}</strong></div>
-            <div><span className="font-semibold text-slate-600">Franchise / Pod Team:</span> <strong className="text-slate-900">{franchise || selectedRmObj?.team_name || "—"}</strong></div>
-            <div><span className="font-semibold text-slate-600">Assigned Pod Captain:</span> <strong className="text-slate-900">{activeCaptain || "—"}</strong></div>
+            <div><span className="font-semibold text-slate-600">Franchise / Team:</span> <strong className="text-slate-900">{franchise || selectedRmObj?.team_name || "—"}</strong></div>
+            <div><span className="font-semibold text-slate-600">Assigned Team Captain:</span> <strong className="text-slate-900">{activeCaptain || "—"}</strong></div>
             <div><span className="font-semibold text-slate-600">Senior Manager:</span> <strong className="text-slate-900">{currentManager || "—"}</strong></div>
           </div>
           <div className="space-y-1">

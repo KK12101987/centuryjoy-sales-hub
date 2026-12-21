@@ -57,7 +57,7 @@ export default function AuditPodsSection() {
         <div>
           <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            Invoice Audit Compliance PODs
+            Invoice Audit Compliance Teams
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Dedicated operational classification for <strong>Auditable</strong> vs <strong>Non-Auditable</strong> invoices across all streams.
@@ -68,7 +68,7 @@ export default function AuditPodsSection() {
             onClick={() => setAuditPodFilter('all')}
             className="text-xs text-[#e31e24] dark:text-red-400 font-bold hover:underline"
           >
-            Clear Audit POD Filter
+            Clear Audit Team Filter
           </button>
         )}
       </div>
@@ -91,7 +91,7 @@ export default function AuditPodsSection() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                  Auditable Invoices POD
+                  Auditable Invoices Team
                 </h3>
               </div>
             </div>
@@ -120,7 +120,7 @@ export default function AuditPodsSection() {
 
           {/* Stream Split inside Auditable */}
           <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between text-xs text-slate-600 dark:text-slate-400 font-medium">
-            <span>Digital Pods: <strong>{auditStats.auditable.digitalCount}</strong> tickets</span>
+            <span>Digital Teams: <strong>{auditStats.auditable.digitalCount}</strong> tickets</span>
             <span>Physical Teams: <strong>{auditStats.auditable.physicalCount}</strong> tickets</span>
           </div>
 
@@ -153,7 +153,7 @@ export default function AuditPodsSection() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                  Non-Auditable Invoices POD
+                  Non-Auditable Invoices Team
                 </h3>
               </div>
             </div>
@@ -182,7 +182,7 @@ export default function AuditPodsSection() {
 
           {/* Stream Split inside Non-Auditable */}
           <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between text-xs text-slate-600 dark:text-slate-400 font-medium">
-            <span>Digital Pods: <strong>{auditStats.nonAuditable.digitalCount}</strong> tickets</span>
+            <span>Digital Teams: <strong>{auditStats.nonAuditable.digitalCount}</strong> tickets</span>
             <span>Physical Teams: <strong>{auditStats.nonAuditable.physicalCount}</strong> tickets</span>
           </div>
 
