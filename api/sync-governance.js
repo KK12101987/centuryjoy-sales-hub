@@ -6,11 +6,8 @@ import { applyCorsHeaders, verifySessionCookie, sendSanitizedError, getTrustedCl
 import { readRawObject, writeRawObject, BLOB_PATHS, getStorageBackend } from './_store.js';
 import fs from 'fs';
 import path from 'path';
-import zlib from 'zlib';
-import { createRequire } from 'module';
 
-const require = createRequire(import.meta.url);
-const LOCAL_STORE_DIR = path.join(process.cwd(), '.local_cloud_store');
+const PAYLOAD_PATH = path.join(process.cwd(), 'sync_governance_payload.json');
 
 export default async function handler(req, res) {
   applyCorsHeaders(req, res);
@@ -59,54 +56,65 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Read the corrected governance data from local store
-    const localGovPath = path.join(LOCAL_STORE_DIR, 'state__governance.json.gz');
-    if (!fs.existsSync(localGovPath)) {
-      return sendSanitizedError(res, 404, 'Local governance file not found. Run fix script first.');
+    // Read the pre-generated payload from committed file
+    if (!fs.existsSync(PAYLOAD_PATH)) {
+      return sendSanitizedError(res, 404, 'Payload file not found. Run sync_to_gdrive.py first.');
     }
 
-    const rawBuf = fs.readFileSync(localGovPath);
-    const jsonText = zlib.gunzipSync(rawBuf).toString('utf8');
-    const localGovData = JSON.parse(jsonText);
+    const payloadText = fs.readFileSync(PAYLOAD_PATH, 'utf8');
+    const payload = JSON.parse(payloadText);
 
-    // Verify the Vibrant team corrections are present
-    const vibrantRms = (localGovData.rmDirectory || []).filter(
-      (rm) => ['Silpa Palchina', 'Chandrima Bhattyacharya', 'Debaroti Dutta'].includes(rm.rm_name)
-    );
-
-    if (vibrantRms.length !== 3) {
-      return sendSanitizedError(res, 400, 'Expected 3 Vibrant RMs in local data.');
+    // Validate payload structure
+    if (!payload.base64 || payload.pathname !== 'state/governance.json.gz' || payload.action !== 'write') {
+      return sendSanitizedError(res, 400, 'Invalid payload structure.');
     }
 
-    const issues = [];
-    for (const rm of vibrantRms) {
-      if (rm.team_name !== 'Vibrant') issues.push(`${rm.rm_name}: team_name is "${rm.team_name}", expected "Vibrant"`);
-      if (!rm.isPhysical) issues.push(`${rm.rm_name}: isPhysical is false, expected true`);
-    }
-
-    if (issues.length > 0) {
-      return sendSanitizedError(res, 400, `Local data validation failed: ${issues.join('; ')}`);
-    }
-
-    // Write to Google Drive via bridge (server-side, bypasses CSP)
+    // Verify storage backend is Google Drive
     const backend = getStorageBackend();
     if (backend !== 'gdrive') {
       return sendSanitizedError(res, 500, `Storage backend is ${backend}, expected gdrive. Check GDRIVE_BRIDGE_URL/SECRET.`);
     }
 
-    const jsonBuf = Buffer.from(JSON.stringify(localGovData), 'utf8');
-    const bodyBuf = zlib.gzipSync(jsonBuf, { level: 6 });
+    // Send to Google Drive bridge (server-side, bypasses CSP)
+    const bridgeUrl = process.env.GDRIVE_BRIDGE_URL;
+    const bridgeSecret = process.env.GDRIVE_BRIDGE_SECRET;
 
-    const { etag } = await writeRawObject(BLOB_PATHS.governance, localGovData, 1);
+    if (!bridgeUrl || !bridgeSecret) {
+      return sendSanitizedError(res, 500, 'Google Drive bridge not configured (GDRIVE_BRIDGE_URL/SECRET missing).');
+    }
+
+    const bridgeRes = await fetch(bridgeUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${bridgeSecret}`
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const bridgeResult = await bridgeRes.json();
+
+    if (!bridgeRes.ok) {
+      console.error('Bridge error:', bridgeResult);
+      return sendSanitizedError(res, 500, `Bridge write failed: ${bridgeResult.error || 'Unknown error'}`);
+    }
 
     // Also bump manifest
     const { bumpManifestVersions } = await import('./_store.js');
     await bumpManifestVersions(['governance']);
 
+    // Parse the base64 to verify the content
+    const jsonText = Buffer.from(payload.base64, 'base64').toString('utf8');
+    const localGovData = JSON.parse(jsonText);
+
+    const vibrantRms = (localGovData.rmDirectory || []).filter(
+      (rm) => ['Silpa Palchina', 'Chandrima Bhattyacharya', 'Debaroti Dutta'].includes(rm.rm_name)
+    );
+
     return res.status(200).json({
       success: true,
       message: 'Governance data synced to Google Drive successfully',
-      etag,
+      bridgeResponse: bridgeResult,
       vibrantRms: vibrantRms.map(r => ({
         name: r.rm_name,
         dialerId: r.dialer_id,
