@@ -177,7 +177,7 @@ export default function RMProductivity() {
   const canUploadTelephony = allowedUploadTabs.includes('telephony');
 
   // Filter States
-  const [currentMonth, setCurrentMonth] = useState(() => selectedMonth || '2026-11');
+  const [currentMonth, setCurrentMonth] = useState(() => selectedMonth || 'all');
   const [viewBy, setViewBy] = useState('manager'); // 'manager' | 'agency' | 'captain' | 'rm'
   const [selectedPeriods, setSelectedPeriods] = useState(['ALL']);
   const [searchQuery, setSearchQuery] = useState('');
