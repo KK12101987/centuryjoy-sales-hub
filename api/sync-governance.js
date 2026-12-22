@@ -83,13 +83,18 @@ export default async function handler(req, res) {
       return sendSanitizedError(res, 500, 'Google Drive bridge not configured (GDRIVE_BRIDGE_URL/SECRET missing).');
     }
 
+    // Apps Script bridge expects secret in JSON body (body.secret), not Authorization header
+    const bridgePayload = {
+      ...payload,
+      secret: bridgeSecret
+    };
+
     const bridgeRes = await fetch(bridgeUrl, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${bridgeSecret}`
+        'Content-Type': 'application/json'
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(bridgePayload)
     });
 
     const bridgeResult = await bridgeRes.json();
