@@ -55,7 +55,8 @@ async function callGdriveBridge(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...payload, secret: process.env.GDRIVE_BRIDGE_SECRET }),
-    redirect: 'follow'
+    redirect: 'follow',
+    signal: AbortSignal.timeout(22000)
   });
   const text = await res.text();
   let json = null;
@@ -116,7 +117,12 @@ async function readRawObject(pathname) {
   return { data: JSON.parse(jsonText), etag };
 }
 
+let govWarmCache = { data: null, etag: null, ts: 0 };
+
 async function writeRawObject(pathname, payload, expectedEtag = null) {
+  if (pathname === BLOB_PATHS.governance) {
+    govWarmCache = { data: null, etag: null, ts: 0 };
+  }
   const backend = getStorageBackend();
   const jsonBuf = Buffer.from(JSON.stringify(payload), 'utf8');
   const bodyBuf = pathname.endsWith('.gz') ? zlib.gzipSync(jsonBuf, { level: 6 }) : jsonBuf;
@@ -552,9 +558,13 @@ function applyDigitalJoyGovernanceSync(govData) {
   };
 }
 
-export async function readDomain(domainKey) {
+export async function readDomain(domainKey, { forceFresh = false } = {}) {
   const pathname = BLOB_PATHS[domainKey];
   if (!pathname) throw new Error(`Invalid domain key: ${domainKey}`);
+
+  if (domainKey === 'governance' && !forceFresh && govWarmCache.data && (Date.now() - govWarmCache.ts) < 15000) {
+    return { data: govWarmCache.data, etag: govWarmCache.etag };
+  }
 
   const existing = await readRawObject(pathname);
   if (existing) {
@@ -562,6 +572,7 @@ export async function readDomain(domainKey) {
       const synced = applyDigitalJoyGovernanceSync(existing.data);
       const { etag } = await writeRawObject(pathname, synced);
       await bumpManifestVersion('governance');
+      govWarmCache = { data: synced, etag, ts: Date.now() };
       return { data: synced, etag };
     }
     if (domainKey === 'qaOps' && existing.data?.qaOpsSyncVersion !== QA_OPS_SYNC_VERSION) {
@@ -569,6 +580,9 @@ export async function readDomain(domainKey) {
       const { etag } = await writeRawObject(pathname, synced);
       await bumpManifestVersion('qaOps');
       return { data: synced, etag };
+    }
+    if (domainKey === 'governance') {
+      govWarmCache = { data: existing.data, etag: existing.etag, ts: Date.now() };
     }
     return existing;
   }
@@ -586,7 +600,7 @@ export async function updateDomain(domainKey, mutatorFn, options = {}) {
   if (!pathname) throw new Error(`Invalid domain key: ${domainKey}`);
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const current = await readDomain(domainKey);
+    const current = await readDomain(domainKey, { forceFresh: true });
     const nextData = await mutatorFn(current.data);
     try {
       const { etag } = await writeRawObject(pathname, nextData, current.etag);

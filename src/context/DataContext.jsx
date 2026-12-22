@@ -663,7 +663,7 @@ export function DataProvider({ children }) {
     } catch {
       throw new Error(
         res.status >= 500
-          ? `Server error (${res.status}): Cloud database request failed. Please retry or check Vercel Blob storage.`
+          ? `Server error (${res.status}): Cloud database request timed out or failed. Please wait a moment and retry.`
           : `Unexpected server response (${res.status}).`
       );
     }
