@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+  }
+  body {
+    @apply bg-slate-50 text-slate-800 dark:bg-[#070a12] dark:text-slate-100 selection:bg-brand-500/20 selection:text-brand-600 transition-colors duration-150;
+  }
+}
+
+/* Custom modern scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Print Viewport Safety Override */
+@media print {
+  #app-scale-root, body, html {
+    zoom: 1 !important;
+  }
+}
+
+@keyframes cpSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cpProgressFill {
+  0% { width: 12%; }
+  60% { width: 78%; }
+  90% { width: 94%; }
+  100% { width: 12%; }
+}
+
+@keyframes cjLogoFillLtr {
+  0% { width: 0%; }
+  80% { width: 100%; }
+  100% { width: 100%; }
+}
+
+.cj-logo-fill-ltr {
+  animation: cjLogoFillLtr 2.2s ease-in-out infinite;
+}
+
+.cp-spin-slow {
+  animation: cpSpinSlow 3.2s linear infinite;
+}
+
+.cp-progress-fill {
+  animation: cpProgressFill 2.8s ease-in-out infinite;
+}
