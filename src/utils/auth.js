@@ -535,6 +535,9 @@ export const DEFAULT_PUBLIC_MODULES = {
   training: true
 };
 
+// Storage key for persisting public modules config in browser localStorage
+export const PUBLIC_MODULES_STORAGE_KEY = 'century_public_modules_config_v1';
+
 // In-memory cloud-sync mirror of public modules config (updated via savePublicModulesConfig)
 let _syncedPublicModulesConfig = null;
 
@@ -547,15 +550,29 @@ let _syncedPublicModulesConfig = null;
  * @returns {Object} Public modules config object with boolean values
  */
 function deriveModuleConfigFromRole(role) {
-  // Admins and Senior Managers get broader visibility
-  if (role === ROLES.ADMIN || role === ROLES.MANAGER || role === ROLES.CAPTAIN) {
+  // Admins get all modules (including QA and training)
+  if (role === ROLES.ADMIN) {
     return {
       consolidated: true,
       divisions: true,
       l2: true,
       productivity: true,
-      qa: false,  // Keep QA restricted for non-quality personnel
+      qa: true,
+      qc_insights: true,
       training: true
+    };
+  }
+  
+  // Senior Managers get core modules except QA
+  if (role === ROLES.MANAGER || role === ROLES.CAPTAIN) {
+    return {
+      consolidated: true,
+      divisions: true,
+      l2: true,
+      productivity: true,
+      qa: true,
+      qc_insights: false,
+      training: false
     };
   }
   

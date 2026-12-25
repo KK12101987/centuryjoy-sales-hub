@@ -48,7 +48,8 @@ function findUserByIdentifier(users, rawEmail) {
  * Falls back to role-based module assignments sourced from getRoleStandardModules in src/utils/auth.js.
  */
 function derivePublicModulesFromRole(user) {
-  if (!user) return { consolidated: false, divisions: false, l2: true, productivity: false, qa: false, qc_insights: false, training: true };
+  // Default fallback for anonymous/unauthenticated users - minimal access
+  if (!user) return { consolidated: false, divisions: false, l2: true, productivity: false, qa: false, qc_insights: false, training: false };
   
   const role = user.role || 'viewer';
   const email = (user.email || '').toLowerCase().trim();
@@ -138,16 +139,15 @@ export default async function handler(req, res) {
         });
       }
       
-      // Merge: use governance config if not restrictive, otherwise derive from user's permittedModules
-      const publicModulesConfig = isConfigRestrictive
-        ? derivePublicModulesFromRole(fresh)
-        : governanceConfig;
+      // For authenticated users, derive modules from their permittedModules
+       // This ensures each user sees only their authorized modules
+       const publicModulesConfig = derivePublicModulesFromRole(fresh);
 
-      return res.status(200).json({
-        authenticated: true,
-        user: sanitizeUserForClient(fresh),
-        publicModulesConfig
-      });
+       return res.status(200).json({
+         authenticated: true,
+         user: sanitizeUserForClient(fresh),
+         publicModulesConfig
+       });
     } catch (err) {
       const storageUnavailable = isStorageUnavailableError(err);
       return sendSanitizedError(
@@ -258,15 +258,10 @@ export default async function handler(req, res) {
         (isManagerOrCaptain && !user.passwordChanged);
 
       const safeUser = sanitizeUserForClient(user);
-      
-      // Derive publicModulesConfig from governance or role-based fallback
-      // This ensures users see all modules their role permits
-      const governanceConfig = gov?.publicModulesConfig;
-      const configTrueCount = governanceConfig ? Object.values(governanceConfig).filter(v => v === true).length : 0;
-      const isConfigRestrictive = configTrueCount <= 2;
-      const publicModulesConfig = isConfigRestrictive
-        ? derivePublicModulesFromRole(user)
-        : governanceConfig;
+
+      // FIX: Always derive modules from user's permittedModules to respect RBAC
+      // This ensures each user sees only their authorized modules, not the global governance config
+      const publicModulesConfig = derivePublicModulesFromRole(user);
 
       if (requiresPasswordChange) {
         const challengeToken = signSessionToken(
@@ -420,12 +415,8 @@ export default async function handler(req, res) {
       }
 
       // After password update, return success with the updated user
-      const governanceConfig = gov?.publicModulesConfig;
-      const configTrueCount = governanceConfig ? Object.values(governanceConfig).filter(v => v === true).length : 0;
-      const isConfigRestrictive = configTrueCount <= 2;
-      const publicModulesConfig = isConfigRestrictive
-        ? derivePublicModulesFromRole(updatedUser)
-        : governanceConfig;
+      // FIX: Always derive modules from user's permittedModules to respect RBAC
+      const publicModulesConfig = derivePublicModulesFromRole(updatedUser);
 
       return res.status(200).json({
         success: true,

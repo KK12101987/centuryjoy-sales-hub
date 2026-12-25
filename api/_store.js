@@ -548,7 +548,7 @@ function createSeedGovernance() {
       productivity: true,
       qa: true,
       qc_insights: true,
-      training: true
+      training: false
     }
   };
 }
