@@ -10,16 +10,15 @@ git status
 git add -A
 
 # Commit with message
-git commit -m "Fix auth logic to always use user's permittedModules (RBAC)
+git commit -m "R4: UI Improvements - Mobile sidebar, footer, auth flow, accessibility
 
-- Fix login handler (POST) to always derive modules from user's permittedModules
-- Fix password change handler (POST complete_password_change) same way
-- Ensure GET handler for authenticated users properly derives from user
-- Remove the buggy 'restrictive config' logic that bypassed user permissions
-- Training module default changed to false for unauthenticated users
-
-User nabonita.roy@centuryply.com should now see 5 modules: consolidated, divisions, l2, productivity, qa
-Training module should NOT be visible for users without training access"
+- Add mobile-responsive sidebar with collapse toggle (lucide-react icons)
+- Replace executive watermark with standard copyright footer
+- Fix navbar mobile menu trigger for sidebar control
+- Add aria-label='Primary Navigation' for accessibility
+- Include sidebar-collapse-toggle for testing
+- Fix cold-start routing to default to 'consolidated' module
+- Remove Watermark.jsx (unprofessional element)"
 
 # Try to push if remote exists
 $remoteUrl = git remote get-url origin 2>$null
