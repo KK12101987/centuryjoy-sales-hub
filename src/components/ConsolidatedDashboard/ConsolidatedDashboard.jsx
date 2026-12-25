@@ -8,7 +8,10 @@ import {
   CheckCircle2, 
   Award, 
   Activity,
-  ChevronRight
+  ChevronRight,
+  IndianRupee,
+  Ticket,
+  ShieldCheck
 } from 'lucide-react';
 
 export default function ConsolidatedDashboard() {
@@ -95,6 +98,31 @@ export default function ConsolidatedDashboard() {
   const auditableTickets = useMemo(() => {
     return filteredTickets.filter((t) => (t.invType || t.inv_type || 'Auditable') !== 'Non-Auditable');
   }, [filteredTickets]);
+
+  // Digital vs. Physical revenue split computed over month/stream/manager-scoped filteredTickets
+  const { digitalRevenue, physicalRevenue } = useMemo(() => {
+    let digital = 0;
+    let physical = 0;
+    for (const t of filteredTickets) {
+      const amt = Number(t.finalTotalAmount) || 0;
+      if (t.isPhysical) {
+        physical += amt;
+      } else {
+        digital += amt;
+      }
+    }
+    return { digitalRevenue: digital, physicalRevenue: physical };
+  }, [filteredTickets]);
+
+  // Distinct active Relationship Managers contributing to the currently filtered ticket set
+  const uniqueRmCount = useMemo(() => {
+    return new Set(filteredTickets.map((t) => t.relationshipManager).filter(Boolean)).size;
+  }, [filteredTickets]);
+
+  // Share of filtered L2 tickets eligible for audit; defaults to '0.0' on empty datasets to avoid NaN
+  const auditCoveragePct = filteredTickets.length > 0
+    ? ((auditableTickets.length / filteredTickets.length) * 100).toFixed(1)
+    : '0.0';
 
   // 2. Productivity (Telephony)
   const totalDials = useMemo(() => {
@@ -307,7 +335,7 @@ export default function ConsolidatedDashboard() {
           <div className="flex flex-wrap items-center gap-3">
             {/* Stream Filter (hidden for single-stream Captains and Physical-only Managers) */}
             {!currentUser?.isPhysicalOnly && currentUser?.role !== 'captain' && (
-            <div className="bg-white/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-1 flex items-center text-xs shadow-2xs">
+            <div className="bg-white/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-1 flex items-center text-xs shadow-sm">
               <button
                 onClick={() => setScopeFilter((prev) => ({ ...prev, stream: 'all' }))}
                 className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
@@ -337,18 +365,18 @@ export default function ConsolidatedDashboard() {
 
             {/* Manager Filter / Badge */}
             {currentUser?.role === 'manager' ? (
-              <div className="bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 dark:text-brand-300 shadow-2xs">
+              <div className="bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 dark:text-brand-300 shadow-sm">
                 Division: {currentUser.managerKey}
               </div>
             ) : currentUser?.role === 'captain' ? (
-              <div className="bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs">
+              <div className="bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
                 Team: {currentUser.teamName || currentUser.captainKey}
               </div>
             ) : (
               <select
                 value={scopeFilter?.manager || 'all'}
                 onChange={(e) => setScopeFilter((prev) => ({ ...prev, manager: e.target.value }))}
-                className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-2xs"
+                className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm"
               >
                 <option value="all">All Senior Managers</option>
                 {managers.map((m) => (
@@ -356,6 +384,157 @@ export default function ConsolidatedDashboard() {
                 ))}
               </select>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Executive Key Metric Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
+        {/* Key Metric 1: Total Revenue */}
+        <div
+          data-testid="metric-card-total-revenue"
+          role={permittedModules.includes('l2') ? 'button' : undefined}
+          tabIndex={permittedModules.includes('l2') ? 0 : undefined}
+          onClick={() => permittedModules.includes('l2') && switchModule('l2')}
+          onKeyDown={
+            permittedModules.includes('l2')
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    switchModule('l2');
+                  }
+                }
+              : undefined
+          }
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col justify-between ${
+            permittedModules.includes('l2')
+              ? 'hover:border-indigo-500/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+              : ''
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Total Revenue
+              </span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {formatINR(totalAmount)}
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-105 transition-transform">
+              <IndianRupee className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <span className="min-w-0 leading-relaxed">
+              Digital <span className="font-semibold text-slate-700 dark:text-slate-200">{formatINR(digitalRevenue)}</span>
+              {' • '}
+              Physical <span className="font-semibold text-slate-700 dark:text-slate-200">{formatINR(physicalRevenue)}</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Key Metric 2: Tickets */}
+        <div
+          data-testid="metric-card-tickets"
+          role={permittedModules.includes('l2') ? 'button' : undefined}
+          tabIndex={permittedModules.includes('l2') ? 0 : undefined}
+          onClick={() => permittedModules.includes('l2') && switchModule('l2')}
+          onKeyDown={
+            permittedModules.includes('l2')
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    switchModule('l2');
+                  }
+                }
+              : undefined
+          }
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col justify-between ${
+            permittedModules.includes('l2')
+              ? 'hover:border-blue-500/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+              : ''
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Tickets
+              </span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {nf.format(filteredTickets.length)}
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 group-hover:scale-105 transition-transform">
+              <Ticket className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <span className="min-w-0 leading-relaxed">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">{nf.format(auditableTickets.length)}</span> Auditable
+              {' • '}
+              <span className="font-semibold text-slate-700 dark:text-slate-200">{nf.format(filteredTickets.length - auditableTickets.length)}</span> Non-Auditable
+            </span>
+            <span className="font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+              {nf.format(uniqueRmCount)} RMs
+            </span>
+          </div>
+        </div>
+
+        {/* Key Metric 3: Audit Coverage */}
+        <div
+          data-testid="metric-card-audit-coverage"
+          role={permittedModules.includes('qa') ? 'button' : undefined}
+          tabIndex={permittedModules.includes('qa') ? 0 : undefined}
+          onClick={() => permittedModules.includes('qa') && switchModule('qa')}
+          onKeyDown={
+            permittedModules.includes('qa')
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    switchModule('qa');
+                  }
+                }
+              : undefined
+          }
+          className={`group bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col justify-between ${
+            permittedModules.includes('qa')
+              ? 'hover:border-emerald-500/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500'
+              : ''
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Audit Coverage
+              </span>
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {auditCoveragePct}%
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 group-hover:scale-105 transition-transform">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <span className="min-w-0 leading-relaxed">
+                <span className="font-semibold text-slate-700 dark:text-slate-200">{nf.format(auditableTickets.length)}</span>
+                {' / '}
+                {nf.format(filteredTickets.length)} L2 auditable
+              </span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400 min-w-0 leading-relaxed">
+                {currentUser?.isPhysicalOnly || scopeFilter?.stream === 'physical'
+                  ? 'Field Ops (QA Exempt)'
+                  : `${nf.format(filteredQa.length)} QA call audits (${avgQaScore}% avg)`}
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(100, Number(auditCoveragePct))}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>

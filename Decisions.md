@@ -1654,3 +1654,25 @@ abonita.roy@centuryply.com), all Senior Managers (Niladri Bhadra, Surajit Laha, 
   4. **Endpoint & Client Parity (`api/sync-governance.js`, `api/send-otp.js`, `api/backup.js`, `api/apr-archive.js`, `src/context/DataContext.jsx`):** Standardized `sync-governance.js` compression/write paths, fixed `send-otp.js` domain lookup to `'governance'`, enforced `sendSanitizedError` across `backup.js` and `apr-archive.js`, and added `parseJsonResponse` + defensive auth bootstrap handling in `DataContext.jsx`.
   5. **Deterministic Vercel Build Pipeline (`package.json`, `package-lock.json`, `.npmrc`, `vercel.json`):** Pinned `"engines": { "node": "22.x" }`, kept Vite/Tailwind build tools in `"dependencies"`, added `.npmrc` (`include=dev`), regenerated a clean cross-platform `package-lock.json`, and enforced `"installCommand": "npm ci --include=dev --no-audit --no-fund"` in `vercel.json`.
 * **Consequences:** Authentication, OTP, backup, archive, and governance sync endpoints remain resilient against legacy compression, whitespace-padded env vars, and malformed error states without leaking internals, and Vercel builds execute deterministically.
+
+---
+
+## Decision 087: Fix Auth Logic to Always Use User's permittedModules (RBAC)
+- **Date:** 2026-12-25
+- **Model Version:** Current session
+- **Context:** 
+  - User `nabonita.roy@centuryply.com` should see 5 permitted modules (consolidated, divisions, l2, productivity, qa) but was only seeing "L2 Approvals" after login.
+  - Training module was incorrectly visible when it shouldn't be.
+- **Root Cause:**
+  - Authentication handlers used a "restrictive config" heuristic that bypassed user-specific `permittedModules`.
+  - When `governanceConfig` had >2 true values, it was used instead of user's `permittedModules`.
+  - The seed governance's `publicModulesConfig` had 6 true values, so ALL users saw the same modules.
+- **Decision:**
+  - Always derive `publicModulesConfig` from `derivePublicModulesFromRole(user)` for authenticated users.
+  - Never use global `governanceConfig` to override individual user permissions.
+- **Trade-offs:**
+  - **Pro:** Proper RBAC implementation - each user sees only their authorized modules
+  - **Pro:** Simpler code path with no complex conditional logic
+  - **Con:** Governance blob is effectively ignored for user permissions (which is correct behavior)
+- **Files Changed:** `api/auth.js` lines 52, 142-144, 262-264, 417-421
+- **Consequences:** Proper role-based access control restored; users now see exactly their authorized modules

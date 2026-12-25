@@ -48,6 +48,94 @@ Authorized uploader imports Excel (.xlsx/.csv) in UploadCenterModal (cellDates: 
 ## 4. Mandatory Security & Governance Mutation Flow
 ```
 Admin performs User CRUD, Public Gate Toggle, RM Mapping, Offboarding, or Team Mutation
+```
+
+## 5. Authentication Module Access Control Flow (Updated 2026-12-25)
+
+### Current (Fixed) Flow
+
+```
+/api/auth (POST) ─ Login handler
+    │
+    ├─> verifyWatermarkIntegrityHeader(req)  (Rule 22)
+    ├─> sanitizePayload(req.body)
+    ├─> findUserByIdentifier(gov.users, email)
+    ├─> verifyPasswordHash(password, user.passwordSalt, user.passwordHash)
+    │
+    ├─> [FIXED] derivePublicModulesFromRole(user) ◄─── KEY CHANGE
+    │       │
+    │       └─► user.permittedModules → publicModulesConfig
+    │
+    └─> setSessionCookie(res, sessionToken)
+        res.json({ success: true, user, publicModulesConfig })
+
+/api/auth (GET) ─ Session restoration
+    │
+    ├─> verifySessionCookie(req) - reads session from cookie
+    ├─> [FIXED] derivePublicModulesFromRole(fresh) - for authenticated users
+    │       │
+    │       └─► fresh.permittedModules → publicModulesConfig
+    │
+    └─> res.json({ authenticated: true, user, publicModulesConfig })
+```
+
+### Key Function: derivePublicModulesFromRole(user)
+
+```javascript
+// Input: user object with role and/or permittedModules
+// Output: { consolidated: bool, divisions: bool, l2: bool, productivity: bool, qa: bool, qc_insights: false, training: bool }
+
+function derivePublicModulesFromRole(user) {
+  // No longer uses global governanceConfig - always uses user's roles/permModules
+  
+  if (!user) return { consolidated: false, divisions: false, l2: true, productivity: false, qa: false, qc_insights: false, training: false };
+  
+  const permittedModules = user.permittedModules;
+  
+  // Use user's custom permittedModules if set, else fall back to role-based defaults
+  const assignedModules = permittedModules || roleModules[user.role] || ['consolidated'];
+  
+  return {
+    consolidated: assignedModules.includes('consolidated'),
+    divisions: assignedModules.includes('divisions'),
+    l2: assignedModules.includes('l2'),
+    productivity: assignedModules.includes('productivity'),
+    qa: assignedModules.includes('qa'),
+    qc_insights: false,  // Always false in seed
+    training: assignedModules.includes('training')
+  };
+}
+```
+
+### User Module Permissions (Reference)
+
+| Email | permittedModules |
+|-------|------------------|
+| nabonita.roy@centuryply.com | ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] |
+| Arindam Mitra | ['productivity', 'qa', 'training'] |
+| RMs | ['l2', 'productivity', 'qa'] |
+| Trainers/HR | ['training'] |
+| Tanmoy Kar | ['l2', 'consolidated'] |
+| Admin | ['consolidated', 'divisions', 'l2', 'productivity', 'qa', 'training', 'users'] |
+
+### What Was Fixed
+
+The bug was in the conditional logic:
+```javascript
+// BUGGY CODE:
+const governanceConfig = gov?.publicModulesConfig;
+const configTrueCount = governanceConfig ? Object.values(governanceConfig).filter(v => v === true).length : 0;
+const isConfigRestrictive = configTrueCount <= 2;
+const publicModulesConfig = isConfigRestrictive
+  ? derivePublicModulesFromRole(user)
+  : governanceConfig;  // ❌ ALWAYS used when configTrueCount > 2
+```
+
+The fix:
+```javascript
+// FIXED CODE:
+const publicModulesConfig = derivePublicModulesFromRole(user);  // ✅ Always use user's permissions
+```
   │
   ├── DataContext invokes POST /api/mutate (with X-CJ-Integrity-Token + HttpOnly cj_session)
   ├── Recomputes new state inside Private Vercel Blob via ETag optimistic concurrency

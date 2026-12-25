@@ -4,11 +4,6 @@ import { useData } from '../../context/DataContext';
 import { ROLE_DEFINITIONS, ROLES, getPermittedModules, getAllowedUploadTabs, canViewUploadLog } from '../../utils/auth';
 import CenturyJoyLogo from './CenturyJoyLogo';
 import { 
-  LayoutDashboard, 
-  CreditCard, 
-  PhoneCall, 
-  CheckCircle2, 
-  Users, 
   Moon, 
   Sun, 
   LogOut, 
@@ -19,7 +14,6 @@ import {
   UploadCloud, 
   FileSpreadsheet,
   RefreshCw,
-  Layers,
   Monitor,
   Laptop,
   Sliders,
@@ -27,10 +21,10 @@ import {
   Lock,
   X,
   AlertCircle,
-  GraduationCap
+  Menu
 } from 'lucide-react';
 
-export default function Navbar() {
+export default function Navbar({ onOpenMobileMenu }) {
   const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
   const monthDropdownRef = useRef(null);
   const [isScaleDropdownOpen, setIsScaleDropdownOpen] = useState(false);
@@ -53,11 +47,6 @@ export default function Navbar() {
     toggleTheme,
     tickets,
     userScopedTickets,
-    scopedTickets,
-    telephony,
-    scopedTelephony,
-    qaAudits,
-    scopedQaAudits,
     selectedMonth,
     selectMonth,
     availableMonths,
@@ -111,47 +100,54 @@ export default function Navbar() {
   if (!currentUser) return null;
 
   const isDeveloperOrAdmin = currentUser.role === ROLES.ADMIN;
-  const isManager = currentUser.role === ROLES.MANAGER;
   const allowedUploadTabs = getAllowedUploadTabs(currentUser, publicModulesConfig);
   const canUpload = allowedUploadTabs.length > 0;
   const canViewLog = canViewUploadLog(currentUser, isDevDevice);
   const roleConfig = ROLE_DEFINITIONS[currentUser.role] || ROLE_DEFINITIONS[ROLES.VIEWER];
 
-  const consolidatedLabel = 'Command Center';
-
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors shadow-sm print:hidden">
-      <div className="w-full px-3 sm:px-4">
-        {/* Row 1: Brand, Month Switcher & Right Utility Actions */}
-        <div className="flex items-center justify-between h-14 gap-1.5">
+      <div className="w-full px-2 sm:px-4">
+        {/* Row 1: Mobile Menu Trigger, Brand, Month Switcher & Right Utility Actions (wraps cleanly below lg to prevent 375px/768px horizontal overflow) */}
+        <div className="flex items-center justify-between min-h-14 py-1.5 lg:py-0 lg:h-14 gap-1 sm:gap-1.5 flex-wrap lg:flex-nowrap">
           
-          {/* Brand & Title */}
-          <div className="flex items-center space-x-2 shrink-0 min-w-0">
+          {/* Mobile Sidebar Trigger, Brand & Title */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              aria-label="Open navigation menu"
+              className="md:hidden p-1.5 rounded-xl text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
             <CenturyJoyLogo 
-              size="hero" 
+              size="hero"
+              badgeClassName="!h-8 sm:!h-12 !px-2 sm:!px-3.5"
+              className="!text-[15px] sm:!text-2xl"
               onClick={() => permittedModules.includes('consolidated') ? switchModule('consolidated') : switchModule(permittedModules[0])} 
             />
-            <div className="shrink-0 flex items-center space-x-2">
-              <span className="px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60 whitespace-nowrap shrink-0">
+            <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
+              <span className="hidden lg:inline-flex px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60 whitespace-nowrap shrink-0">
                 Operations Suite
               </span>
 
               {/* Interactive Month Switcher in Header */}
-                <div className="relative inline-block ml-1 shrink-0" ref={monthDropdownRef}>
+                <div className="relative inline-block sm:ml-1 shrink-0" ref={monthDropdownRef}>
                   <button
                     type="button"
                     onClick={() => setIsMonthDropdownOpen(!isMonthDropdownOpen)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-tight bg-red-50 hover:bg-red-100 text-[#e31e24] dark:bg-red-950/60 dark:hover:bg-red-900/80 dark:text-red-400 border border-red-200 dark:border-red-900/80 transition-all cursor-pointer shadow-2xs group whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-0.5 rounded-full text-[11px] sm:text-xs font-bold tracking-tight bg-red-50 hover:bg-red-100 text-[#e31e24] dark:bg-red-950/60 dark:hover:bg-red-900/80 dark:text-red-400 border border-red-200 dark:border-red-900/80 transition-all cursor-pointer shadow-sm group whitespace-nowrap shrink-0"
                     title="Click to select month"
                   >
-                    <Calendar className="w-3 h-3 text-[#e31e24] group-hover:scale-110 transition-transform" />
-                    <span>{activeDatasetMeta?.badgeText || activeDatasetMeta?.label || 'October 2026 Live'}</span>
-                    <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isMonthDropdownOpen ? 'rotate-180' : ''}`} />
+                    <Calendar className="w-3 h-3 text-[#e31e24] group-hover:scale-110 transition-transform shrink-0" />
+                    <span className="truncate max-w-[96px] sm:max-w-none">{activeDatasetMeta?.badgeText || activeDatasetMeta?.label || 'October 2026 Live'}</span>
+                    <ChevronDown className={`w-3 h-3 transition-transform duration-200 shrink-0 ${isMonthDropdownOpen ? 'rotate-180' : ''}`} />
                   </button>
 
                   {/* Month Dropdown Menu */}
                   {isMonthDropdownOpen && (
-                    <div className="absolute left-0 mt-2 w-72 bg-white dark:bg-[#0f172a] rounded-xl border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-1rem)] bg-white dark:bg-[#0f172a] rounded-xl border border-slate-200 dark:border-slate-800 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         <span>Select Operational Month</span>
                         <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono">
@@ -227,7 +223,7 @@ export default function Navbar() {
           </div>
 
           {/* Right Action Bar */}
-          <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 max-w-full ml-auto">
             
             {/* Upload Data Button */}
             {canUpload && (
@@ -243,7 +239,7 @@ export default function Navbar() {
                   }
                   openUploadModal(defaultTab);
                 }}
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0"
                 title="Open Universal Data Ingestion Center"
               >
                 <UploadCloud className="w-3.5 h-3.5 text-[#e31e24] shrink-0" />
@@ -255,7 +251,7 @@ export default function Navbar() {
             {canViewLog && (
               <button
                 onClick={() => openUploadModal('history')}
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 group"
+                className="inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0 group"
                 title="View Central Ingestion Ledger & Upload Records History"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500 group-hover:scale-110 transition-transform shrink-0" />
@@ -268,7 +264,7 @@ export default function Navbar() {
               onClick={() => syncCloudState({ force: true }).catch(() => window.location.reload())}
               disabled={cloudSyncing}
               title="Sync Latest Data from Cloud Server"
-              className="p-2 rounded-xl text-slate-500 hover:text-purple-600 dark:text-slate-400 dark:hover:text-purple-400 bg-slate-100 hover:bg-purple-50 dark:bg-slate-900 dark:hover:bg-purple-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer disabled:opacity-60"
+              className="p-1.5 sm:p-2 rounded-xl text-slate-500 hover:text-purple-600 dark:text-slate-400 dark:hover:text-purple-400 bg-slate-100 hover:bg-purple-50 dark:bg-slate-900 dark:hover:bg-purple-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`w-4 h-4 ${cloudSyncing ? 'animate-spin text-purple-500' : ''}`} />
             </button>
@@ -283,7 +279,7 @@ export default function Navbar() {
                     ? 'Public Preview Mode Active (Only permitted public modules visible). Click to restore Developer Unlocked Mode.'
                     : 'Authorized Developer Computer (All views unlocked). Click to preview Public Mode.'
                 }
-                className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0 ${
                   previewPublicMode
                     ? 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                     : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
@@ -303,7 +299,7 @@ export default function Navbar() {
                 type="button"
                 onClick={() => setIsDevModuleModalOpen(true)}
                 title="Developer Mode: Control Public Module Visibility (Turn individual modules ON / OFF for outside devices)"
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
               >
                 <Sliders className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                 <span className="hidden 2xl:inline font-bold text-[11px]">
@@ -317,7 +313,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => setIsScaleDropdownOpen(!isScaleDropdownOpen)}
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0 group"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0 group"
                 title="Display Resolution Scaling & Auto-Fit Control"
               >
                 <Monitor className="w-3.5 h-3.5 text-indigo-500 group-hover:scale-110 transition-transform shrink-0" />
@@ -421,13 +417,13 @@ export default function Navbar() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
 
             {/* User Profile & Scope Pill */}
-            <div className="flex items-center space-x-2.5 pl-2 border-l border-slate-200 dark:border-slate-800 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 pl-1 sm:pl-2 border-l border-slate-200 dark:border-slate-800 shrink-0">
               <div className="text-right hidden xl:block shrink-0">
                 <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-end space-x-1 whitespace-nowrap">
                   <span>{currentUser.name}</span>
@@ -450,7 +446,7 @@ export default function Navbar() {
                     setIsPwdModalOpen(true);
                   }}
                   title="Change Password"
-                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-900 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 p-1.5 sm:px-2 sm:py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-900 dark:hover:bg-indigo-950/40 border border-slate-200 dark:border-slate-800 transition-colors shrink-0 cursor-pointer"
                 >
                 <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
                 <span className="hidden 2xl:inline">Change Password</span>
@@ -460,7 +456,7 @@ export default function Navbar() {
               <button
                 onClick={logout}
                 title="Sign out"
-                className="p-2 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/50 transition-colors shrink-0 cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-transparent hover:border-rose-200 dark:hover:border-rose-800/50 transition-colors shrink-0 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -468,202 +464,6 @@ export default function Navbar() {
 
           </div>
 
-        </div>
-
-        {/* Row 2: Dedicated Two-Tier Hero Module Navigation Bar (Desktop & Tablet) */}
-        <nav className="hidden md:flex items-stretch justify-between gap-1.5 py-2 border-t border-slate-200/80 dark:border-slate-800/90 overflow-x-auto">
-          {permittedModules.includes('consolidated') && (
-            <button
-              onClick={() => switchModule('consolidated')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'consolidated'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
-              }`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-              <span>{consolidatedLabel}</span>
-            </button>
-          )}
-
-          {permittedModules.includes('divisions') && (
-            <button
-              onClick={() => switchModule('divisions')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'divisions'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {currentUser.role === ROLES.MANAGER
-                  ? 'My Division'
-                  : currentUser.role === ROLES.CAPTAIN
-                  ? 'My Team'
-                  : 'Divisions & Teams'}
-              </span>
-            </button>
-          )}
-
-          {permittedModules.includes('l2') && (
-            <button
-              onClick={() => switchModule('l2')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'l2'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
-              }`}
-            >
-              <CreditCard className="w-3.5 h-3.5 shrink-0" />
-              <span>L2 Approvals</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
-                activeModule === 'l2' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-              }`}>
-                {(scopedTickets || tickets).length}
-              </span>
-            </button>
-          )}
-
-          {permittedModules.includes('productivity') && (
-            <button
-              onClick={() => switchModule('productivity')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'productivity'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
-              }`}
-            >
-              <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-              <span>RM Telephony</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
-                activeModule === 'productivity' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-              }`}>
-                {(scopedTelephony || telephony).length}
-              </span>
-            </button>
-          )}
-
-          {permittedModules.includes('qa') && (
-            <button
-              onClick={() => switchModule('qa')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'qa'
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/30 ring-1 ring-indigo-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-400/50 shadow-2xs'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{currentUser?.role === ROLES.RM ? 'Audited Scorecards' : 'QA Analytics'}</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
-                activeModule === 'qa' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-              }`}>
-                {(scopedQaAudits || qaAudits).length}
-              </span>
-            </button>
-          )}
-
-          {permittedModules.includes('users') && (
-            <button
-              onClick={() => switchModule('users')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'users'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-600/30 ring-1 ring-purple-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-purple-400/50 shadow-2xs'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5 shrink-0" />
-              <span>Users & Scope</span>
-            </button>
-          )}
-
-          {permittedModules.includes('training') && (
-            <button
-              onClick={() => switchModule('training')}
-              className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-[11px] xl:text-xs font-extrabold tracking-tight transition-all whitespace-nowrap cursor-pointer ${
-                activeModule === 'training'
-                  ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-lg shadow-orange-600/30 ring-1 ring-orange-400/50'
-                  : 'bg-slate-100/90 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 hover:border-orange-400/50 shadow-2xs'
-              }`}
-            >
-              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
-              <span>HR &amp; Training</span>
-            </button>
-          )}
-        </nav>
-
-        {/* Mobile Navigation Bar */}
-        <div className="md:hidden flex items-center justify-start py-2 border-t border-slate-100 dark:border-slate-800/80 overflow-x-auto space-x-1.5">
-          {permittedModules.includes('consolidated') && (
-            <button
-              onClick={() => switchModule('consolidated')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'consolidated' ? 'bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {consolidatedLabel}
-            </button>
-          )}
-          {permittedModules.includes('divisions') && (
-            <button
-              onClick={() => switchModule('divisions')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'divisions' ? 'bg-indigo-50 text-indigo-700 dark:bg-slate-800 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {currentUser.role === ROLES.MANAGER ? 'Division' : currentUser.role === ROLES.CAPTAIN ? 'Pod' : 'Divisions'}
-            </button>
-          )}
-          {permittedModules.includes('l2') && (
-            <button
-              onClick={() => switchModule('l2')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'l2' ? 'bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              L2
-            </button>
-          )}
-          {permittedModules.includes('productivity') && (
-            <button
-              onClick={() => switchModule('productivity')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'productivity' ? 'bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              Telephony
-            </button>
-          )}
-          {permittedModules.includes('qa') && (
-            <button
-              onClick={() => switchModule('qa')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'qa' ? 'bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              QA
-            </button>
-          )}
-          {permittedModules.includes('users') && (
-            <button
-              onClick={() => switchModule('users')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'users' ? 'bg-purple-50 text-purple-700 dark:bg-slate-800 dark:text-purple-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              Users
-            </button>
-          )}
-          {permittedModules.includes('training') && (
-            <button
-              onClick={() => switchModule('training')}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-                activeModule === 'training' ? 'bg-orange-50 text-orange-700 dark:bg-slate-800 dark:text-orange-300' : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              HR &amp; Training
-            </button>
-          )}
         </div>
 
       </div>

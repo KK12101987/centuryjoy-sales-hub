@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import Watermark from './Watermark';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -51,10 +50,6 @@ export default class ErrorBoundary extends React.Component {
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Reload Dashboard</span>
             </button>
-          </div>
-          {/* Keep Watermark mounted so anti-tamper observer is never tripped during view errors */}
-          <div className="fixed bottom-2 right-4 opacity-0 pointer-events-none">
-            <Watermark />
           </div>
         </div>
       );

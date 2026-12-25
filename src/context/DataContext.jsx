@@ -121,12 +121,12 @@ export function DataProvider({ children }) {
     governance: {},
   });
 
-  // 3. Active Module
+  // 3. Active Module (cold-start defaults to Command Center; explicit user choice persists across reloads)
   const [activeModule, setActiveModule] = useState(() => {
     try {
-      return localStorage.getItem('century_active_module_v2') || 'l2';
+      return localStorage.getItem('century_active_module_v2') || 'consolidated';
     } catch {
-      return 'l2';
+      return 'consolidated';
     }
   });
 
@@ -415,10 +415,24 @@ export function DataProvider({ children }) {
 
     const permitted = getPermittedModules(user, pubConfig || publicModulesConfig);
     if (permitted.length > 0) {
+      let savedMod = null;
+      try {
+        savedMod = localStorage.getItem('century_active_module_v2');
+      } catch {}
       setActiveModule((prevMod) => {
-        const nextMod = (forceCommandCenter && permitted.includes('consolidated'))
-          ? 'consolidated'
-          : (permitted.includes(prevMod) ? prevMod : permitted[0]);
+        const preferredDefault = permitted.includes('consolidated') ? 'consolidated' : permitted[0];
+        let nextMod;
+        if (forceCommandCenter && permitted.includes('consolidated')) {
+          nextMod = 'consolidated';
+        } else if (savedMod && permitted.includes(savedMod)) {
+          // Preserve explicitly saved module across reloads when still permitted
+          nextMod = savedMod;
+        } else if (!savedMod) {
+          // Cold start without saved preference: open Command Center when permitted
+          nextMod = preferredDefault;
+        } else {
+          nextMod = permitted.includes(prevMod) ? prevMod : preferredDefault;
+        }
         try { localStorage.setItem('century_active_module_v2', nextMod); } catch {}
         return nextMod;
       });
@@ -2756,7 +2770,7 @@ export function DataProvider({ children }) {
     setSelectedManager('all');
     setSelectedCaptain('all');
     setScopeFilter({ manager: 'all', captain: 'all', stream: 'all' });
-    setActiveModule('l2');
+    setActiveModule('consolidated');
     resetFilters();
   };
 

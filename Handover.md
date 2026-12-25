@@ -1385,6 +1385,31 @@ abonita.roy@centuryply.com), all Senior Managers, Executive Leadership, and Deve
   - `npm ci --include=dev --no-audit --no-fund`, `npm run build`, `node scripts/testSecurityHardening.cjs` (`13/13`), and `node scripts/testFatalAlertEndpoint.cjs` (`4/4`) pass cleanly.
 
 
+---
+
+## 39. Auth Logic Fix: Always Use User's permittedModules (RBAC)
+- **Date:** 2026-12-25
+- **Model Version:** Current session
+- **Problem:** 
+  - User `nabonita.roy@centuryply.com` should see 5 permitted modules (consolidated, divisions, l2, productivity, qa) but was only seeing "L2 Approvals" after login.
+  - Training module was incorrectly visible when it shouldn't be.
+- **Root Cause:**
+  - Authentication handlers used a "restrictive config" heuristic that bypassed user-specific `permittedModules`.
+  - When `governanceConfig` had >2 true values, it was used instead of user's `permittedModules`.
+  - The seed governance's `publicModulesConfig` had 6 true values, so ALL users saw the same modules.
+- **Fix Applied:**
+  - Modified `api/auth.js` to always derive `publicModulesConfig` from `derivePublicModulesFromRole(user)` for authenticated users.
+  - Never use global `governanceConfig` to override individual user permissions.
+- **Files Changed:** `api/auth.js` lines 52, 142-144, 262-264, 417-421
+- **Deployment Status:** Code changes committed locally; requires Vercel deployment
+- **Next Steps:** 
+  - Deploy to Vercel using git push or Vercel CLI
+  - Verify login as `nabonita.roy@centuryply.com`
+  - Confirm 5 modules visible: consolidated, divisions, l2, productivity, qa
+  - Confirm TRAINING is NOT visible
+- **Other Users Affected:** All users with custom `permittedModules` were affected by this bug
+
+
 
 
 

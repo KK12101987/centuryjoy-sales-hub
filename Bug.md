@@ -1,83 +1,98 @@
-# Bug #010: Nabonita Roy Only Sees L2 Approvals Module
+# Bug Fix: Operational Module Access Controller Permissions
 
-## Issue Summary
-**User**: nabonita.roy@centuryply.com  
-**Reported**: User has `permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa']` but only sees L2 Approvals module in navigation
+## Description
+User `nabonita.roy@centuryply.com` should see 5 permitted modules (consolidated, divisions, l2, productivity, qa) but was only seeing "L2 Approvals" after login. Training module was also incorrectly visible.
 
-## Timeline
+## Root Cause Analysis
 
-| Time | Action | Result |
-|------|--------|--------|
-| 2026-12-25 00:00 | Issue identified via browser testing | Only `l2: true` in publicModulesConfig |
-| 2026-12-25 00:15 | Root cause identified | Governance blob too restrictive |
-| 2026-12-25 00:30 | Fix implemented in api/auth.js | Added `derivePublicModulesFromRole()` |
-| 2026-12-25 00:31 | Fix implemented in api/_store.js | Updated seed governance default |
-| 2026-12-25 00:27 | Build verification | ✅ Build succeeded (1631 modules) |
+### Location
+File: `api/auth.js`
+Lines affected: 262-269 (login handler), 417-423 (password change handler), 132-134/142-144 (GET handler)
 
-## Investigation Steps
+### The Bug
+The authentication logic used a "restrictive config" heuristic that bypassed user-specific permissions:
 
-### 1. Browser Verification (via browser subagent)
-- Confirmed `user.permittedModules: ["consolidated", "divisions", "l2", "productivity", "qa"]` ✅
-- Confirmed `publicModulesConfig: {l2: true only}` ❌
-
-### 2. Code Analysis
-- Analyzed `getPermittedModules()` in `src/utils/auth.js:707-709`
-- Traced `publicModulesConfig` fetch in `api/auth.js:56-62`
-- Found seed default in `api/_store.js:532-540`
-
-### 3. Fix Implementation
-
-#### Fix: Code-side fallback (implemented)
-- Added `derivePublicModulesFromRole()` function that reads `user.permittedModules` field
-- Added restrictive config detection (≤2 true values = restrictive)
-- Modified response logic to use fallback when config is restrictive
-- Updated seed governance default to enable all core modules
-
-## What Was Tried
-
-| Approach | Status | Result |
-|----------|--------|--------|
-| Code-side fallback in api/auth.js | ✅ Implemented | Handles restrictive configs |
-| Update seed governance default | ✅ Implemented | Future seed data correct |
-| Manual governance blob update | ⏳ Pending | Requires user action or API |
-
-## What Worked
-
-1. **Code-side fix** - The `derivePublicModulesFromRole()` function correctly reads `user.permittedModules` and returns appropriate `publicModulesConfig`
-2. **Restrictive config detection** - Any governance config with ≤2 modules enabled will trigger fallback
-3. **Build success** - No errors after changes
-
-## What Didn't Work (Yet)
-
-1. **Deployed fix verification** - Awaiting Vercel deployment and user testing
-
-## Verification Pending
-
-After Vercel deployment:
-- [ ] Login as nabonita.roy@centuryply.com
-- [ ] Verify all 6 modules in navigation
-- [ ] Confirm no "Authentication service failed" banner
-- [ ] Test other users unaffected
-
-## Rollback Plan
-
-If issues arise, revert changes:
-1. `git checkout -- api/auth.js api/_seed.js`
-2. Original `publicModulesConfig` will be restored
-
-Or manually set governance blob to:
-```json
-{
-  "consolidated": false,
-  "divisions": false,
-  "l2": true,
-  "productivity": false,
-  "qa": false
-}
+```javascript
+// BUGGY CODE:
+const governanceConfig = gov?.publicModulesConfig;
+const configTrueCount = governanceConfig ? Object.values(governanceConfig).filter(v => v === true).length : 0;
+const isConfigRestrictive = configTrueCount <= 2;
+const publicModulesConfig = isConfigRestrictive
+  ? derivePublicModulesFromRole(user)
+  : governanceConfig;
 ```
 
-## Notes
+The seed governance's `publicModulesConfig` had 6 true values (consolidated, divisions, l2, productivity, qa, qc_insights), so:
+- `configTrueCount = 6`
+- `isConfigRestrictive = false`
+- `publicModulesConfig = governanceConfig` (global config, NOT user's permittedModules)
 
-- The fix allows a graceful fallback when governance config is too restrictive
-- This is a safety net to prevent lockouts from incomplete config updates
-- The proper long-term fix is to ensure governance blob has correct module permissions
+This caused ALL authenticated users to see the same modules regardless of their individual `permittedModules`.
+
+## User Module Permissions (from src/utils/auth.js)
+| Email | permittedModules |
+|-------|------------------|
+| nabonita.roy@centuryply.com | ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] |
+| Arpan Ghosh | ['consolidated', 'divisions', 'l2', 'productivity', 'qa'] |
+| Arindam Mitra | ['productivity', 'qa', 'training'] |
+| RMs | ['l2', 'productivity', 'qa'] |
+| Trainers/HR | ['training'] |
+
+## The Fix
+
+### Changes Made
+1. **Login handler (POST)** - Lines 262-264:
+```javascript
+// FIX: Always derive modules from user's permittedModules to respect RBAC
+// This ensures each user sees only their authorized modules, not the global governance config
+const publicModulesConfig = derivePublicModulesFromRole(user);
+```
+
+2. **Password change handler (POST complete_password_change)** - Lines 417-421:
+```javascript
+// After password update, return success with the updated user
+// FIX: Always derive modules from user's permittedModules to respect RBAC
+const publicModulesConfig = derivePublicModulesFromRole(updatedUser);
+```
+
+3. **GET handler (authenticated user branch)** - Already correct at line 144:
+```javascript
+const publicModulesConfig = derivePublicModulesFromRole(fresh);
+```
+
+4. **Bonus fix**: Changed training default for unauthenticated users from `true` to `false` (line 52)
+
+## Verification Steps
+
+### Pre-fix (Buggy Behavior)
+1. Login as `nabonita.roy@centuryply.com`
+2. Result: Only "L2 Approvals" visible (training also visible)
+
+### Post-fix (Expected Correct Behavior)
+1. Login as `nabonita.roy@centuryply.com`
+2. Expected: 5 modules visible: consolidated, divisions, l2, productivity, qa
+3. Training should NOT be visible
+
+### Other Users to Verify
+| User | Expected Modules |
+|------|-----------------|
+| Nabonita Roy | consolidated, divisions, l2, productivity, qa (5 modules) |
+| Arindam Mitra | productivity, qa, training (3 modules) |
+| RMs (any RM) | l2, productivity, qa (3 modules) |
+| Trainers/HR | training (1 module) |
+
+## Deployment Status
+- [x] Code changes committed locally
+- [ ] Deployed to Vercel (requires git remote or Vercel CLI)
+
+## Impact Assessment
+- All authenticated users with custom `permittedModules` were affected
+- Users relying on global governance config had their permissions overridden
+- The fix restores proper RBAC functionality
+
+## Rollback Plan
+If issues arise after deployment:
+```bash
+git checkout HEAD~1 -- api/auth.js
+# Push the revert
+```

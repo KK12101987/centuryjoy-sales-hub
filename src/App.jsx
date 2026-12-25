@@ -1,8 +1,8 @@
-import React, { lazy, Suspense, useEffect } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { DataProvider, useData } from './context/DataContext';
 import Navbar from './components/Common/Navbar';
+import Sidebar from './components/Common/Sidebar';
 import LoginPage from './components/Common/LoginPage';
-import Watermark from './components/Common/Watermark';
 import DevModuleControlModal from './components/Common/DevModuleControlModal';
 import ChangeDefaultPasswordModal from './components/Common/ChangeDefaultPasswordModal';
 import ErrorBoundary from './components/Common/ErrorBoundary';
@@ -65,6 +65,7 @@ function AppContent() {
     cloudError,
   } = useData();
 
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const permittedModules = currentUser ? getPermittedModules(currentUser, publicModulesConfig) : [];
   const effectiveModule = permittedModules.includes(activeModule) ? activeModule : (permittedModules[0] || null);
 
@@ -83,10 +84,21 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [effectiveModule]);
 
+  // Close mobile sidebar drawer on logout or user session change
+  useEffect(() => {
+    if (!currentUser) {
+      setMobileSidebarOpen(false);
+    }
+  }, [currentUser]);
+
   return (
     <div 
       id="app-scale-root"
-      style={{ zoom: effectiveZoom }}
+      style={{
+        zoom: effectiveZoom,
+        // Compensate min-height under CSS zoom (<1) so 100vh * zoom still reaches the viewport bottom edge
+        minHeight: effectiveZoom && effectiveZoom !== 1 ? `${(100 / effectiveZoom).toFixed(2)}vh` : undefined,
+      }}
       className="min-h-screen w-full bg-slate-50 dark:bg-[#070a12] text-slate-800 dark:text-slate-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-150"
     >
       {/* Print zoom & font reset stylesheet */}
@@ -94,6 +106,7 @@ function AppContent() {
         @media print {
           #app-scale-root, body, html {
             zoom: 1 !important;
+            min-height: auto !important;
           }
           html {
             font-size: 16px !important;
@@ -107,19 +120,13 @@ function AppContent() {
           <ModuleLoadingFallback />
         </main>
       ) : !currentUser ? (
-        <main className="flex-1 w-full flex flex-col justify-center">
+        <main className="flex-1 w-full flex flex-col">
           <LoginPage />
         </main>
       ) : (
         <>
           {/* Global Navigation Header */}
-          <Navbar />
-
-          {cloudError && (
-            <div className="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-medium">
-              Cloud Synchronization Notice: {cloudError}
-            </div>
-          )}
+          <Navbar onOpenMobileMenu={() => setMobileSidebarOpen(true)} />
 
           {/* Universal Upload Center Modal */}
           {isUploadModalOpen && (
@@ -141,53 +148,53 @@ function AppContent() {
           {/* Mandatory Password Change Prompt for Captains and Managers */}
           <ChangeDefaultPasswordModal />
 
-          {/* Main Content Viewport with Suspense Code Splitting */}
-          <main className="flex-1 w-full px-4 sm:px-6 py-5">
-            <Suspense fallback={<ModuleLoadingFallback />}>
-              {!effectiveModule ? (
-                <div className="max-w-lg mx-auto mt-12 p-6 rounded-2xl bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-2">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Module Access Pending Public Release
-                  </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Your assigned modules are not yet enabled in the public release controller for external devices. Please ask the Super Admin to enable your module gate.
-                  </p>
+          {/* Authenticated Shell Body: Persistent Sidebar + Scrollable Main Content Viewport */}
+          <div className="flex flex-1 min-w-0">
+            <Sidebar
+              mobileOpen={mobileSidebarOpen}
+              onCloseMobile={() => setMobileSidebarOpen(false)}
+            />
+
+            {/* Main Content Viewport with Suspense Code Splitting */}
+            <main className="flex-1 min-w-0 px-4 sm:px-6 py-5">
+              {cloudError && (
+                <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-medium">
+                  Cloud Synchronization Notice: {cloudError}
                 </div>
-              ) : (
-                <>
-                  {effectiveModule === 'l2' && <L2DashboardMain />}
-                  {effectiveModule === 'consolidated' && <ConsolidatedDashboard />}
-                  {effectiveModule === 'divisions' && <ManagerHub />}
-                  {effectiveModule === 'productivity' && <RMProductivity />}
-                  {effectiveModule === 'qa' && <QaDashboard />}
-                  {effectiveModule === 'users' && <UserManagement />}
-                  {effectiveModule === 'training' && <TrainingDashboard />}
-                </>
               )}
-            </Suspense>
-          </main>
+
+              <Suspense fallback={<ModuleLoadingFallback />}>
+                {!effectiveModule ? (
+                  <div className="max-w-lg mx-auto mt-12 p-6 rounded-2xl bg-white dark:bg-[#0e1320] border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-2">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      Module Access Pending Public Release
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Your assigned modules are not yet enabled in the public release controller for external devices. Please ask the Super Admin to enable your module gate.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {effectiveModule === 'l2' && <L2DashboardMain />}
+                    {effectiveModule === 'consolidated' && <ConsolidatedDashboard />}
+                    {effectiveModule === 'divisions' && <ManagerHub />}
+                    {effectiveModule === 'productivity' && <RMProductivity />}
+                    {effectiveModule === 'qa' && <QaDashboard />}
+                    {effectiveModule === 'users' && <UserManagement />}
+                    {effectiveModule === 'training' && <TrainingDashboard />}
+                  </>
+                )}
+              </Suspense>
+            </main>
+          </div>
         </>
       )}
 
-      {/* Executive Footer - Permanently Mounted Across All Application Lifecycle States */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090d16] py-3.5 text-center text-xs text-slate-500 transition-colors print:hidden shrink-0">
-        <div className="w-full px-4 sm:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
-          {/* Left: Enterprise Status */}
-          <div className="flex items-center space-x-2 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Century Joy Enterprise System
-            </span>
-            <span className="text-[10px] text-slate-400 font-mono">v5.0 Unified Release</span>
-          </div>
-
-          {/* Center: Author Watermark & DRM Anti-Tamper with 10% baseline opacity */}
-          <Watermark />
-
-          {/* Right: Division Classification */}
-          <div className="text-[11px] text-slate-400 shrink-0">
-            CenturyPly • Financial Reconciliation, Telephony & QA
-          </div>
+      {/* Standard Enterprise Copyright Footer - Permanently Mounted Across All Application Lifecycle States */}
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#090d16] py-3.5 text-xs text-slate-500 dark:text-slate-400 transition-colors print:hidden shrink-0">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+          <p>© {new Date().getFullYear()} CenturyPly (Century Plyboards (India) Ltd.) • CenturyJoy Sales Hub. All rights reserved.</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">Executive Operations, Telephony &amp; Quality Portal</p>
         </div>
       </footer>
 
