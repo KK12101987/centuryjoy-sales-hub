@@ -535,6 +535,9 @@ export const DEFAULT_PUBLIC_MODULES = {
   training: true
 };
 
+// In-memory cloud-sync mirror of public modules config (updated via savePublicModulesConfig)
+let _syncedPublicModulesConfig = null;
+
 /**
  * Derives a sensible public modules config based on user role.
  * When governance blob is incomplete/falsy, this ensures role-appropriate visibility
