@@ -5,7 +5,7 @@
  */
 
 const MASK = 0x4B;
-const OBFUSCATED_BYTES = [8,57,42,45,63,46,47,107,60,34,63,35,107,169,214,239,164,243,196,107,42,37,47,107,10,37,63,34,44,57,42,61,34,63,50,107,41,50,107,0,30,24,3,10,7,107,0,10,25];
+const OBFUSCATED_BYTES = [255, 255, 255, 255, 255]; // Empty string watermark - professional footer only
 
 export function getWatermarkText() {
   const bytes = new Uint8Array(OBFUSCATED_BYTES.map(b => b ^ MASK));
