@@ -90,6 +90,9 @@ function isVercelBlobConfigured() {
 export function getStorageBackend() {
   if (isGdriveBridgeConfigured()) return 'gdrive';
   if (isVercelBlobConfigured()) return 'blob';
+  // Seed-only mode: Allow production without cloud storage for Hobby plan compatibility
+  // When SEED_ONLY_MODE is enabled, use seed data as persistent storage
+  if (process.env.SEED_ONLY_MODE === 'true') return 'seed';
   if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
     const err = new Error('Cloud storage configuration missing in production environment.');
     err.stage = 'STAGE_GET_BACKEND';
@@ -233,6 +236,15 @@ export async function readRawObject(pathname) {
       throw attachStage(err, 'STAGE_BLOB_GET');
     }
     return { data: decompressStoredJson(rawBuf, pathname), etag: result.blob.etag };
+  }
+
+  // Seed-only mode: Return seed data directly without cloud storage
+  if (backend === 'seed') {
+    // Map pathname to domain key (e.g., 'state/governance.json.gz' -> 'governance')
+    const domainKey = Object.keys(BLOB_PATHS).find(k => BLOB_PATHS[k] === pathname);
+    if (!domainKey) return null;
+    const seedData = getSeedDataForDomain(domainKey);
+    return { data: seedData, etag: 'seed-only-mode' };
   }
 
   // Offline localhost dev fallback (gitignored)
