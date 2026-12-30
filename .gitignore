@@ -65,3 +65,5 @@ check_*.py
 tmp_response.txt
 governance_*.txt
 governance_output.json
+.vercel
+.env*

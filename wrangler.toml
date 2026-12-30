@@ -1,0 +1,50 @@
+# Cloudflare Workers configuration
+# Generated for Century Joy Complete Dashboard
+
+name = "century-joy-dashboard"
+main = "src/index.js"
+compatibility_date = "2025-06-20"
+compatibility_flags = ["nodejs_compat"]
+
+# Build configuration
+[build]
+command = "vite build"
+directory = "dist"
+
+# KV Namespaces for data storage
+# Create with: wrangler kv:namespace create "GOVERNANCE"
+[[kv_namespaces]]
+binding = "GOVERNANCE"
+preview_id = "d899a59f-8f4c-4c9d-9c9d-8f4c4c9d9c9d"
+id = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
+
+[[kv_namespaces]]
+binding = "TICKETS"
+preview_id = "d899a59f-8f4c-4c9d-9c9d-8f4c4c9d9c9e"
+id = "b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7"
+
+[[kv_namespaces]]
+binding = "TELEPHONY"
+preview_id = "d899a59f-8f4c-4c9d-9c9d-8f4c4c9d9c9f"
+id = "c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8"
+
+[[kv_namespaces]]
+binding = "QA_OPS"
+preview_id = "d899a59f-8f4c-4c9d-9c9d-8f4c4c9d9ca0"
+id = "d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9"
+
+[[kv_namespaces]]
+binding = "SESSIONS"
+preview_id = "d899a59f-8f4c-4c9d-9c9d-8f4c4c9d9ca1"
+id = "e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0"
+
+# Routes - custom domain
+routes = [
+  { pattern = "dashboard.centuryply.com/*", zone_name = "centuryply.com" }
+]
+
+# Cron triggers for backup job
+[triggers]
+crons = [
+  { cron = "30 18 * * *", path = "/backup" }
+]

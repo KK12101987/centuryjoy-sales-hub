@@ -209,7 +209,7 @@ export const SEED_USERS = [
   },
   {
     name: 'Suvra Sen',
-    email: 'suvra.sen@centuryply.com',
+    email: 'suvra.centuryply@gmail.com',
     role: ROLES.CAPTAIN,
     managerKey: 'Arijit Nath',
     captainKey: 'Suvra Sen',
@@ -218,8 +218,9 @@ export const SEED_USERS = [
     isPhysicalOnly: false,
     canUploadQA: false,
     canUploadL2: false,
-    mustChangePassword: true,
-    passwordChanged: false,
+    permittedModules: ['consolidated', 'divisions', 'l2', 'productivity'],
+    mustChangePassword: false,
+    passwordChanged: true,
     status: 'active',
     isProtected: false,
     createdAt: '2026-12-01T00:00:00.000Z',
@@ -394,7 +395,7 @@ export const SEED_USERS = [
     canUploadQA: true,
     canUploadTelephony: true,
     canUploadL2: false,
-    permittedModules: ['consolidated', 'productivity', 'qa', 'training'],
+    permittedModules: ['qa', 'productivity', 'consolidated'],
     mustChangePassword: false,
     passwordChanged: true,
     status: 'active',
@@ -746,12 +747,11 @@ export function getRoleStandardModules(user) {
     return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
   }
   if (email === 'arindam.centuryply@gmail.com' || email.includes('arindam')) {
-    // Arindam Mitra - QA Auditor: should have 3 views (qa, productivity, consolidated)
-    // per Screenshot 3 expectations for QA Auditor scope
-    return ['consolidated', 'productivity', 'qa'];
+    // Arindam Mitra - QA Auditor: 3 views (qa, productivity, consolidated)
+    return ['qa', 'productivity', 'consolidated'];
   }
-  if (email === 'suvra.sen@centuryply.com' || (user.role === ROLES.CAPTAIN && (user.teamName || '').toLowerCase() === 'unity-i')) {
-    // Suvra Sen - Unity I Captain: 4 views (l2, productivity, and 2 more Captain-specific views)
+  if (email === 'suvra.centuryply@gmail.com' || email === 'suvra.sen@centuryply.com' || (user.role === ROLES.CAPTAIN && (user.teamName || '').toLowerCase() === 'unity-i')) {
+    // Suvra Sen - Unity I Captain: 4 views (l2, productivity, consolidated, divisions)
     return ['l2', 'productivity', 'consolidated', 'divisions'];
   }
   if (user.role === ROLES.HR_TRAINER) {
@@ -883,7 +883,7 @@ export function getAllowedUploadTabs(user, publicConfigOverride = null) {
     }
     const tabs = [];
     if (user.canUploadL2) tabs.push('l2');
-    if (user.canUploadTelephony || email === 'arindam.centuryply@gmail.com') tabs.push('telephony', 'attendance');
+    if (user.canUploadTelephony) tabs.push('telephony', 'attendance');
     else if (user.role === ROLES.HR_TRAINER || user.canUploadTraining) tabs.push('attendance');
     if (user.canUploadQA) tabs.push('qa', 'dialer');
     return tabs;
@@ -897,7 +897,7 @@ export function getAllowedUploadTabs(user, publicConfigOverride = null) {
   if (publicConfig.l2 && (email === 'kushal.centuryply@gmail.com' || email.includes('tanmoy') || user.role === ROLES.ADMIN || user.canUploadL2)) {
     allowed.push('l2');
   }
-  if (publicConfig.productivity && (user.role === ROLES.ADMIN || isDeveloperUser(user) || user.canUploadTelephony || email === 'arindam.centuryply@gmail.com')) {
+  if (publicConfig.productivity && (user.role === ROLES.ADMIN || isDeveloperUser(user) || user.canUploadTelephony)) {
     allowed.push('telephony', 'attendance');
   } else if (user.role === ROLES.HR_TRAINER || user.canUploadTraining) {
     allowed.push('attendance');

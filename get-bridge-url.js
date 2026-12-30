@@ -1,0 +1,1 @@
+console.log(process.env.GDRIVE_BRIDGE_URL);

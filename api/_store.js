@@ -242,8 +242,8 @@ const INITIAL_NON_DEFAULT_HASHES = {
     hash: '996696578df8b1a027ccb7e772abe0add3ba32ad26c63e4089f80bbfac1a72df64bdfeaeb77cc9c9fae62d0217da6ce9238dabf2b0a27000e1ca70bb4b8e3aa3'
   },
   'arindam.centuryply@gmail.com': {
-    salt: '3be2a358388ecb75d7f3ef39a6cc1701',
-    hash: '2b288e29d5903552d10cd1e27b759644248f23ef8a9b4dfaaa78227244ce7bad7657ce36e76b55917af4429e8c8bf6b5a671203afebd8f7c2d92b42df3de3ba7'
+    salt: '6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a',
+    hash: '32f11093dacdbfca1c0809ecb08ab477cf6c52ae4b52d2bc782c8252534c32b61dd43ac32ebc81f105189fb4c286dfc0ed426cfcd689ebc52323f85e3bd00996'
   },
   'sayanbanik.centuryply@gmail.com': {
     salt: '2d68cdfb2ad37cfeb1d8020cc188b210',
@@ -257,13 +257,13 @@ const INITIAL_NON_DEFAULT_HASHES = {
     salt: '129cd2850f11b03293973998fc82ceee',
     hash: 'ee8274e60b1527d2137eb043afb65222df75073484b5cb41b3940830c3724094a653879a58319f9c8a44f1b33e29356520e7e2bb2ad0b6713c3ced29a867df6e'
   },
-  'suvra.sen@centuryply.com': {
+  'suvra.centuryply@gmail.com': {
     salt: 'b53db62c9c2ff3d924ab1f44022f9a96',
     hash: 'a759a7525d98b0e0a9c41a01c412b4a87f48d1b4fe1e69109ef33351939f4c3b2e22f55f440d7fd5ba05c35815bfa07c39cbe4c260ba891fa26b0e32f1ccb36e'
   }
 };
 
-function createSeedUsers() {
+export function createSeedUsers() {
   const profiles = [
     { name: 'Kushal Kar', email: 'kushal.centuryply@gmail.com', role: 'admin', managerKey: 'all', designation: 'Developer & Super Admin (Full Access)', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, isProtected: true, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Tanmoy Kar', email: 'tanmoykar.centuryply@gmail.com', role: 'admin', managerKey: 'all', designation: 'Senior Manager (Financial Operations & L2 Approvals)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: true, isProtected: false, createdAt: '2026-11-20T00:00:00.000Z' },
@@ -276,12 +276,13 @@ function createSeedUsers() {
     { name: 'Pallabi Chura', email: 'pallabi.chura@centuryply.com', role: 'captain', managerKey: 'Surajit Laha', captainKey: 'Pallabi Chura', teamName: 'Catlyst-I', designation: 'Team Captain (Catlyst-I)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Ranjana Mohajan', email: 'ranjana.mohajan@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Ranjana Mohajan', teamName: 'SoarZone-II', designation: 'Team Captain (Dynamic Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Shiuli Bhattacharjee', email: 'shiuli.bhattacharjee@centuryply.com', role: 'captain', managerKey: 'Niladri Bhadra', captainKey: 'Shiuli Bhattacharjee', teamName: 'SoarZone-I', designation: 'Team Captain (Apex Pod)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
+    { name: 'Suvra Sen', email: 'suvra.centuryply@gmail.com', role: 'captain', rmName: 'Suvra Sen', dialerId: 'Suvra_Sen', mobile: '9007814070', managerKey: 'Arijit Nath', captainKey: 'Suvra Sen', teamName: 'Unity-I', designation: 'Team Captain (Unity-I)', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, canUploadTelephony: false, qaScope: 'all', mustChangePassword: false, passwordChanged: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity'], isProtected: false, createdAt: '2026-12-01T00:00:00.000Z' },
     { name: 'Silpa Palchina', email: 'silpa.palchina@centuryply.com', role: 'captain', managerKey: 'Arijit Nath', captainKey: 'Silpa Palchina', teamName: 'Zenith Pod', designation: 'Team Captain (Zenith Pod - Archived)', status: 'inactive', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' },
     { name: 'Nabonita Roy', email: 'nabonita.roy@centuryply.com', role: 'admin', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Captain', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: true, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arpan Ghosh', email: 'arpan.ghosh@centuryply.com', role: 'manager', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Manager', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: false, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
     { name: 'Pradip Chakraborty', email: 'pradip.centuryply@gmail.com', role: 'hr_trainer', managerKey: 'all', designation: 'HR & Training Lead', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, canConductTraining: true, permittedModules: ['training'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
     { name: 'Dhriti Sundar Bose', email: 'dhriti.bose@centuryply.com', role: 'trainer', managerKey: 'all', designation: 'Trainer', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, canConductTraining: true, permittedModules: ['training'], isProtected: false, createdAt: '2026-12-15T00:00:00.000Z' },
-    { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, canConductTraining: true, permittedModules: ['productivity', 'qa', 'training', 'consolidated'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, permittedModules: ['qa', 'productivity', 'consolidated'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Sayan Banik', email: 'sayanbanik.centuryply@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arnab Chakladaar', email: 'arnabcenturyply2024@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Executive Leadership', email: 'admin@centuryply.com', role: 'admin', managerKey: 'all', designation: 'Executive Director (All Teams)', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' }
@@ -294,7 +295,8 @@ function createSeedUsers() {
     'nasima banu',
     'pallabi chura',
     'ranjana mohajan',
-    'shiuli bhattacharjee'
+    'shiuli bhattacharjee',
+    'suvra sen'
   ]);
   for (const r of rmDir) {
     if (r.status === 'inactive' || !r.email) continue;
@@ -325,11 +327,14 @@ function createSeedUsers() {
     const precomputed = INITIAL_NON_DEFAULT_HASHES[emailLower];
     const rawPwd = precomputed ? undefined : generateTemporaryPassword();
     const cred = precomputed || hashPassword(rawPwd);
+    const defaultMustChange = !precomputed && isMgrOrCapOrRm;
+    const mustChangePassword = p.mustChangePassword !== undefined ? Boolean(p.mustChangePassword) : defaultMustChange;
+    const passwordChanged = p.passwordChanged !== undefined ? Boolean(p.passwordChanged) : !mustChangePassword;
     const result = {
       ...p,
       status: p.status || 'active',
-      mustChangePassword: isMgrOrCapOrRm,
-      passwordChanged: !isMgrOrCapOrRm,
+      mustChangePassword,
+      passwordChanged,
       passwordSalt: cred.salt,
       passwordHash: cred.hash
     };
@@ -549,7 +554,7 @@ export async function getManifest() {
   return data;
 }
 
-const GOVERNANCE_SYNC_VERSION = '2026-12-30-complete-user-roster-v2';
+const GOVERNANCE_SYNC_VERSION = '2026-12-30-complete-user-roster-v6';
 const QA_OPS_SYNC_VERSION = '2026-12-30-qa-audit-normalization-v4';
 
 function applyQaOpsMailChainSync(qaOpsData, rmDirectory = null) {
@@ -576,11 +581,23 @@ function applyQaOpsMailChainSync(qaOpsData, rmDirectory = null) {
   };
 }
 
-function applyDigitalJoyGovernanceSync(govData) {
-  const freshHierarchy = JSON.parse(JSON.stringify(loadSeedJson('hierarchy.json')));
-  const freshRmDir = JSON.parse(JSON.stringify(loadSeedJson('rmDirectory.json')));
+export function applyDigitalJoyGovernanceSync(govData) {
+  const baseHierarchy = govData?.hierarchy && typeof govData.hierarchy === 'object' && Object.keys(govData.hierarchy).length > 0
+    ? govData.hierarchy
+    : JSON.parse(JSON.stringify(loadSeedJson('hierarchy.json')));
+  const baseRmDir = Array.isArray(govData?.rmDirectory) && govData.rmDirectory.length > 0
+    ? govData.rmDirectory
+    : JSON.parse(JSON.stringify(loadSeedJson('rmDirectory.json')));
+  const nextRmDir = baseRmDir.map((r) => {
+    const em = String(r?.email || '').toLowerCase().trim();
+    if (em === 'suvra.sen@centuryply.com' || em === 'suvra.sen@centuryply@gmail.com') {
+      return { ...r, email: 'suvra.centuryply@gmail.com' };
+    }
+    return r;
+  });
+
   const seedUsers = createSeedUsers();
-  const existingUsers = Array.isArray(govData.users) ? govData.users : [];
+  const existingUsers = Array.isArray(govData?.users) ? govData.users : [];
 
   // Remove departed Mousumi Chakraborty, archive Silpa Palchina, align Captain emails with Excel
   const captainEmailSync = {
@@ -588,46 +605,42 @@ function applyDigitalJoyGovernanceSync(govData) {
     'ranjana.m@centuryply.com': 'ranjana.mohajan@centuryply.com',
     'shiuli.b@centuryply.com': 'shiuli.bhattacharjee@centuryply.com'
   };
-  // Email sync for promoted users
-  const promotedUserEmailSync = {
-    'suvra.centuryply@gmail.com': 'suvra.sen@centuryply.com'
-  };
   const promotedCaptainNames = new Set(
     existingUsers
       .filter((u) => u.role === 'captain' && u.status !== 'inactive')
       .map((u) => (u.name || '').toLowerCase().trim())
       .filter(Boolean)
   );
-  const nextUsers = existingUsers
+  const mappedUsers = existingUsers
     .filter((u) => {
-      const em = (u.email || '').toLowerCase();
+      const em = (u.email || '').toLowerCase().trim();
       if (em === 'mousumi.c@centuryply.com') return false;
       // Remove legacy RM duplicate when the same person has been promoted to Team Captain
       if (u.role === 'rm' && promotedCaptainNames.has((u.name || '').toLowerCase().trim())) return false;
       return true;
     })
     .map((u) => {
-      const em = (u.email || '').toLowerCase();
+      const em = (u.email || '').toLowerCase().trim();
       if (em === 'silpa.palchina@centuryply.com') {
         return { ...u, status: 'inactive', designation: 'Team Captain (Zenith Pod - Archived)' };
       }
       if (em === 'arindam.centuryply@gmail.com') {
-        const mods = Array.isArray(u.permittedModules) ? [...new Set([...u.permittedModules, 'productivity', 'qa', 'training'])] : ['productivity', 'qa', 'training'];
-        return { ...u, canConductTraining: true, permittedModules: mods };
+        return { ...u, permittedModules: ['qa', 'productivity', 'consolidated'] };
       }
-      // Handle Suvra Sen - update email and apply captain modules
-      if (em === 'suvra.centuryply@gmail.com' || em === 'suvra.sen@centuryply.com') {
-        const captainModules = ['consolidated', 'divisions', 'l2', 'productivity']; // NO 'qa' for captains
-        const currentMods = Array.isArray(u.permittedModules) ? u.permittedModules : [];
-        // For Suvra, use only captain modules (no merge)
-        const mods = [...new Set(captainModules)];
-        return { 
-          ...u, 
-          email: 'suvra.sen@centuryply.com',
-          permittedModules: mods,
+      if (em === 'suvra.centuryply@gmail.com' || em === 'suvra.sen@centuryply@gmail.com' || em === 'suvra.sen@centuryply.com') {
+        return {
+          ...u,
+          email: 'suvra.centuryply@gmail.com',
+          emailLower: 'suvra.centuryply@gmail.com',
+          role: 'captain',
+          rmName: 'Suvra Sen',
+          dialerId: u.dialerId || 'Suvra_Sen',
+          mobile: u.mobile || '9007814070',
           teamName: 'Unity-I',
           captainKey: 'Suvra Sen',
-          designation: 'Team Captain (Unity-I)'
+          managerKey: 'Arijit Nath',
+          designation: 'Team Captain (Unity-I)',
+          permittedModules: ['consolidated', 'divisions', 'l2', 'productivity']
         };
       }
       if (captainEmailSync[em]) {
@@ -636,20 +649,51 @@ function applyDigitalJoyGovernanceSync(govData) {
       return u;
     });
 
-  const existingEmails = new Set(nextUsers.map((u) => (u.email || '').toLowerCase()));
+  // Deduplicate users by normalized lowercase email (preferring existing/captain/passwordChanged record)
+  const dedupedByEmail = new Map();
+  const nextUsers = [];
+  for (const u of mappedUsers) {
+    const normEmail = String(u?.email || '').toLowerCase().trim();
+    if (!normEmail) {
+      nextUsers.push(u);
+      continue;
+    }
+    const existingIdx = dedupedByEmail.get(normEmail);
+    if (existingIdx === undefined) {
+      dedupedByEmail.set(normEmail, nextUsers.length);
+      nextUsers.push(u);
+    } else {
+      const prev = nextUsers[existingIdx];
+      const preferNew = (!prev.passwordChanged && u.passwordChanged) || (prev.role !== 'captain' && u.role === 'captain');
+      if (preferNew) {
+        nextUsers[existingIdx] = u;
+      }
+    }
+  }
+
   for (const su of seedUsers) {
     if (su.role === 'rm' && promotedCaptainNames.has((su.name || '').toLowerCase().trim())) continue;
-    if (!existingEmails.has((su.email || '').toLowerCase())) {
+    const normEmail = (su.email || '').toLowerCase().trim();
+    if (normEmail && !dedupedByEmail.has(normEmail)) {
+      dedupedByEmail.set(normEmail, nextUsers.length);
       nextUsers.push(su);
-      existingEmails.add((su.email || '').toLowerCase());
     }
   }
 
   return {
     ...govData,
     governanceSyncVersion: GOVERNANCE_SYNC_VERSION,
-    rmDirectory: freshRmDir,
-    hierarchy: freshHierarchy,
+    rmDirectory: nextRmDir,
+    hierarchy: baseHierarchy,
+    publicModulesConfig: {
+      consolidated: true,
+      divisions: true,
+      l2: true,
+      productivity: true,
+      qa: true,
+      qc_insights: true,
+      training: true
+    },
     users: nextUsers
   };
 }
@@ -677,10 +721,24 @@ export async function readDomain(domainKey, { forceFresh = false } = {}) {
     try {
       if (domainKey === 'governance' && existing.data?.governanceSyncVersion !== GOVERNANCE_SYNC_VERSION) {
         const synced = applyDigitalJoyGovernanceSync(existing.data);
-        const { etag } = await writeRawObject(pathname, synced);
-        await bumpManifestVersion('governance');
-        govWarmCache = { data: synced, etag, ts: Date.now() };
-        return { data: synced, etag };
+        try {
+          const { etag } = await writeRawObject(pathname, synced, existing.etag);
+          await bumpManifestVersion('governance');
+          govWarmCache = { data: synced, etag, ts: Date.now() };
+          return { data: synced, etag };
+        } catch (syncErr) {
+          if (syncErr instanceof BlobPreconditionFailedError || syncErr?.status === 412) {
+            const latest = await readRawObject(pathname);
+            if (latest?.data) {
+              const latestData = latest.data.governanceSyncVersion === GOVERNANCE_SYNC_VERSION
+                ? latest.data
+                : applyDigitalJoyGovernanceSync(latest.data);
+              govWarmCache = { data: latestData, etag: latest.etag, ts: Date.now() };
+              return { data: latestData, etag: latest.etag };
+            }
+          }
+          throw syncErr;
+        }
       }
       if (domainKey === 'qaOps' && existing.data?.qaOpsSyncVersion !== QA_OPS_SYNC_VERSION) {
         const rmDir = govWarmCache.data?.rmDirectory || loadSeedJson('rmDirectory.json') || [];

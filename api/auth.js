@@ -53,11 +53,13 @@ export default async function handler(req, res) {
     try {
       const { data: gov } = await readDomain('governance');
       const publicModulesConfig = gov?.publicModulesConfig || {
-        consolidated: false,
-        divisions: false,
+        consolidated: true,
+        divisions: true,
         l2: true,
-        productivity: false,
-        qa: false
+        productivity: true,
+        qa: true,
+        qc_insights: true,
+        training: true
       };
 
       const session = verifySessionCookie(req);
@@ -190,7 +192,15 @@ export default async function handler(req, res) {
         (isManagerOrCaptain && !user.passwordChanged);
 
       const safeUser = sanitizeUserForClient(user);
-      const publicModulesConfig = gov.publicModulesConfig || { l2: true };
+      const publicModulesConfig = gov.publicModulesConfig || {
+        consolidated: true,
+        divisions: true,
+        l2: true,
+        productivity: true,
+        qa: true,
+        qc_insights: true,
+        training: true
+      };
 
       if (requiresPasswordChange) {
         const challengeToken = signSessionToken(
