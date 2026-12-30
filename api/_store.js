@@ -9,6 +9,7 @@ import zlib from 'zlib';
 import { createRequire } from 'module';
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
 import { hashPassword, generateTemporaryPassword } from './_security.js';
+import { normalizeQaAuditForSync } from '../src/utils/qaHelpers.js';
 
 const require = createRequire(import.meta.url);
 
@@ -38,10 +39,12 @@ function isGdriveBridgeConfigured() {
 }
 
 function isVercelBlobConfigured() {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || (process.env.VERCEL_OIDC_TOKEN && process.env.BLOB_STORE_ID));
+  // Vercel Blob SDK automatically uses OIDC token injected at runtime
+  // Check for BLOB_STORE_ID first, then BLOBM_STORE_ID as alternative
+  return Boolean(process.env.BLOB_STORE_ID || process.env.BLOBM_STORE_ID);
 }
 
-function getStorageBackend() {
+export function getStorageBackend() {
   if (isGdriveBridgeConfigured()) return 'gdrive';
   if (isVercelBlobConfigured()) return 'blob';
   if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
@@ -58,7 +61,27 @@ async function callGdriveBridge(payload) {
     redirect: 'follow',
     signal: AbortSignal.timeout(22000)
   });
-  const text = await res.text();
+  
+  // Get raw response as ArrayBuffer to detect binary content
+  const arrayBuffer = await res.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  
+  // Check if response is raw gzipped binary (starts with gzip magic bytes 0x1f 0x8b)
+  const isGzipBinary = buffer.length >= 2 && buffer[0] === 0x1f && buffer[1] === 0x8b;
+  
+  if (isGzipBinary) {
+    // Bridge returned raw gzipped content - wrap in expected JSON format
+    const base64 = buffer.toString('base64');
+    // For read action, we need to simulate the expected response structure
+    if (payload.action === 'read') {
+      return { ok: true, exists: true, base64, etag: res.headers.get('etag') || crypto.randomBytes(8).toString('hex') };
+    }
+    // For write action
+    return { ok: true, etag: res.headers.get('etag') || crypto.randomBytes(8).toString('hex') };
+  }
+  
+  // Normal JSON response path
+  const text = buffer.toString('utf8');
   let json = null;
   try {
     json = JSON.parse(text);
@@ -89,23 +112,51 @@ async function streamToBuffer(readableStream) {
 // LOW-LEVEL BLOB / LOCAL DEV TRANSPORT
 // ============================================================================
 
-async function readRawObject(pathname) {
+// Safe decompression helper - handles both gzipped and plain JSON data
+// (Fixes "incorrect header check" when blob data is corrupted or stored as plain text)
+function safeGunzip(rawBuf, pathname) {
+  if (!pathname.endsWith('.gz')) {
+    return rawBuf.toString('utf8');
+  }
+  try {
+    return zlib.gunzipSync(rawBuf).toString('utf8');
+  } catch (err) {
+    // Handle all zlib errors - data might already be decompressed by Vercel Blob SDK
+    // or stored as plain text despite .gz extension
+    if (err.code === 'Z_BUF_ERROR' || 
+        err.message.includes('header check') ||
+        err.message.includes('incorrect header') ||
+        err.code === 'Z_DATA_ERROR') {
+      // Data is not actually gzipped - treat as plain JSON
+      return rawBuf.toString('utf8');
+    }
+    throw err;
+  }
+}
+
+export async function readRawObject(pathname) {
   const backend = getStorageBackend();
 
   if (backend === 'gdrive') {
     const res = await callGdriveBridge({ action: 'read', pathname });
     if (!res.exists) return null;
     const rawBuf = Buffer.from(String(res.base64 || ''), 'base64');
-    const jsonText = pathname.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8');
+    const jsonText = safeGunzip(rawBuf, pathname);
     return { data: JSON.parse(jsonText), etag: res.etag };
   }
 
   if (backend === 'blob') {
-    const result = await get(pathname, { access: 'private', useCache: false });
-    if (!result || result.statusCode !== 200) return null;
-    const rawBuf = await streamToBuffer(result.stream);
-    const jsonText = pathname.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8');
-    return { data: JSON.parse(jsonText), etag: result.blob.etag };
+    try {
+      const result = await get(pathname, { access: 'private', useCache: false });
+      if (!result || result.statusCode !== 200) return null;
+      const rawBuf = await streamToBuffer(result.stream);
+      const jsonText = safeGunzip(rawBuf, pathname);
+      return { data: JSON.parse(jsonText), etag: result.blob.etag };
+    } catch (blobErr) {
+      // Blob read failed - log and return null to trigger auto-seed
+      console.error(`[BLOB ERROR] Failed to read ${pathname}:`, blobErr.message);
+      return null;
+    }
   }
 
   // Offline localhost dev fallback (gitignored)
@@ -113,13 +164,13 @@ async function readRawObject(pathname) {
   if (!fs.existsSync(localPath)) return null;
   const rawBuf = fs.readFileSync(localPath);
   const etag = crypto.createHash('sha1').update(rawBuf).digest('hex');
-  const jsonText = pathname.endsWith('.gz') ? zlib.gunzipSync(rawBuf).toString('utf8') : rawBuf.toString('utf8');
+  const jsonText = safeGunzip(rawBuf, pathname);
   return { data: JSON.parse(jsonText), etag };
 }
 
 let govWarmCache = { data: null, etag: null, ts: 0 };
 
-async function writeRawObject(pathname, payload, expectedEtag = null) {
+export async function writeRawObject(pathname, payload, expectedEtag = null) {
   if (pathname === BLOB_PATHS.governance) {
     govWarmCache = { data: null, etag: null, ts: 0 };
   }
@@ -140,18 +191,24 @@ async function writeRawObject(pathname, payload, expectedEtag = null) {
   }
 
   if (backend === 'blob') {
-    const putOpts = {
-      access: 'private',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType,
-      cacheControlMaxAge: 0
-    };
-    if (expectedEtag) {
-      putOpts.ifMatch = expectedEtag;
+    try {
+      const putOpts = {
+        access: 'private',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType,
+        cacheControlMaxAge: 0
+      };
+      if (expectedEtag) {
+        putOpts.ifMatch = expectedEtag;
+      }
+      const res = await put(pathname, bodyBuf, putOpts);
+      return { etag: res.etag };
+    } catch (blobErr) {
+      // Blob write failed - rethrow for caller to handle (e.g., fall back to seed)
+      console.error(`[BLOB ERROR] Failed to write ${pathname}:`, blobErr.message);
+      throw blobErr;
     }
-    const res = await put(pathname, bodyBuf, putOpts);
-    return { etag: res.etag };
   }
 
   // Offline localhost dev fallback
@@ -199,6 +256,10 @@ const INITIAL_NON_DEFAULT_HASHES = {
   'admin@centuryply.com': {
     salt: '129cd2850f11b03293973998fc82ceee',
     hash: 'ee8274e60b1527d2137eb043afb65222df75073484b5cb41b3940830c3724094a653879a58319f9c8a44f1b33e29356520e7e2bb2ad0b6713c3ced29a867df6e'
+  },
+  'suvra.sen@centuryply.com': {
+    salt: 'b53db62c9c2ff3d924ab1f44022f9a96',
+    hash: 'a759a7525d98b0e0a9c41a01c412b4a87f48d1b4fe1e69109ef33351939f4c3b2e22f55f440d7fd5ba05c35815bfa07c39cbe4c260ba891fa26b0e32f1ccb36e'
   }
 };
 
@@ -220,7 +281,7 @@ function createSeedUsers() {
     { name: 'Arpan Ghosh', email: 'arpan.ghosh@centuryply.com', role: 'manager', qaScope: 'all', managerKey: 'all', reportsTo: 'Executive Leadership', designation: 'Backend & Quality Manager', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, canConductAudits: false, permittedModules: ['consolidated', 'divisions', 'l2', 'productivity', 'qa'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
     { name: 'Pradip Chakraborty', email: 'pradip.centuryply@gmail.com', role: 'hr_trainer', managerKey: 'all', designation: 'HR & Training Lead', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, canConductTraining: true, permittedModules: ['training'], isProtected: false, createdAt: '2026-12-10T00:00:00.000Z' },
     { name: 'Dhriti Sundar Bose', email: 'dhriti.bose@centuryply.com', role: 'trainer', managerKey: 'all', designation: 'Trainer', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, canConductTraining: true, permittedModules: ['training'], isProtected: false, createdAt: '2026-12-15T00:00:00.000Z' },
-    { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, canConductTraining: true, permittedModules: ['productivity', 'qa', 'training'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
+    { name: 'Arindam Mitra', email: 'arindam.centuryply@gmail.com', role: 'auditor', qaScope: 'all', managerKey: 'all', designation: 'Senior Quality Auditor', isPhysicalOnly: false, canUploadQA: true, canUploadTelephony: true, canUploadL2: false, canConductTraining: true, permittedModules: ['productivity', 'qa', 'training', 'consolidated'], isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Sayan Banik', email: 'sayanbanik.centuryply@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Arnab Chakladaar', email: 'arnabcenturyply2024@gmail.com', role: 'auditor', qaScope: 'self', managerKey: 'all', designation: 'Quality Auditor', isPhysicalOnly: false, canUploadQA: false, canUploadL2: false, isProtected: false, createdAt: '2026-11-23T00:00:00.000Z' },
     { name: 'Executive Leadership', email: 'admin@centuryply.com', role: 'admin', managerKey: 'all', designation: 'Executive Director (All Teams)', isPhysicalOnly: false, canUploadQA: true, canUploadL2: true, isProtected: false, createdAt: '2026-10-01T00:00:00.000Z' }
@@ -290,11 +351,16 @@ function createSeedTickets() {
 
 function createSeedQaOps() {
   const rawQaAudits = loadSeedJson('seedQaAudits.json');
+  const rmDir = loadSeedJson('rmDirectory.json') || [];
+  const normalizedQaAudits = Array.isArray(rawQaAudits)
+    ? rawQaAudits.map((a) => normalizeQaAuditForSync(a, rmDir))
+    : [];
   const rawDialerCalls = loadSeedJson('seedDialerData.json');
   const novemberTickets = loadSeedJson('novemberData.json');
 
   return {
-    qaAudits: rawQaAudits,
+    qaOpsSyncVersion: QA_OPS_SYNC_VERSION,
+    qaAudits: normalizedQaAudits,
     dialerCalls: rawDialerCalls,
     uploadHistory: [
       {
@@ -393,14 +459,18 @@ function createSeedGovernance() {
     removedTeams: [],
     lastOffboardAction: null,
     publicModulesConfig: {
-      consolidated: false,
-      divisions: false,
+      consolidated: true,
+      divisions: true,
       l2: true,
-      productivity: false,
-      qa: false,
-      qc_insights: false,
+      productivity: true,
+      qa: true,
+      qc_insights: true,
       training: true
-    }
+    },
+    // Default permitted modules for new captains (can be overridden per-user)
+    defaultCaptainModules: ['consolidated', 'divisions', 'l2', 'productivity'], // NO 'qa' for captains
+    // Default permitted modules for auditors (can be overridden per-user)
+    defaultAuditorModules: ['qa', 'productivity', 'consolidated', 'training']
   };
 }
 
@@ -479,10 +549,10 @@ export async function getManifest() {
   return data;
 }
 
-const GOVERNANCE_SYNC_VERSION = '2026-12-15-suvra-captain-dedup';
-const QA_OPS_SYNC_VERSION = '2026-12-10-clean-mail-chains-v3';
+const GOVERNANCE_SYNC_VERSION = '2026-12-30-complete-user-roster-v2';
+const QA_OPS_SYNC_VERSION = '2026-12-30-qa-audit-normalization-v4';
 
-function applyQaOpsMailChainSync(qaOpsData) {
+function applyQaOpsMailChainSync(qaOpsData, rmDirectory = null) {
   const cleanChains = {
     'Unity-II': { to: ['arshi.jamal@centuryply.com'], cc: ['arijit.nath@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
     'Unity-I': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
@@ -492,9 +562,16 @@ function applyQaOpsMailChainSync(qaOpsData) {
     'SoarZone-I': { to: ['shiuli.bhattacharjee@centuryply.com'], cc: ['niladri.bhadra@centuryply.com', 'nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] },
     'Zenith Pod': { to: ['arijit.nath@centuryply.com'], cc: ['nabonita.roy@centuryply.com', 'kushal.centuryply@gmail.com'] }
   };
+  const rmDir = Array.isArray(rmDirectory) && rmDirectory.length > 0
+    ? rmDirectory
+    : (loadSeedJson('rmDirectory.json') || []);
+  const normalizedAudits = Array.isArray(qaOpsData.qaAudits)
+    ? qaOpsData.qaAudits.map((a) => normalizeQaAuditForSync(a, rmDir))
+    : [];
   return {
     ...qaOpsData,
     qaOpsSyncVersion: QA_OPS_SYNC_VERSION,
+    qaAudits: normalizedAudits,
     teamEmailChains: { ...(qaOpsData.teamEmailChains || {}), ...cleanChains }
   };
 }
@@ -505,11 +582,15 @@ function applyDigitalJoyGovernanceSync(govData) {
   const seedUsers = createSeedUsers();
   const existingUsers = Array.isArray(govData.users) ? govData.users : [];
 
-  // Remove departed Mousumi Chakraborty, archive Silpa Palchina, and align Captain emails with Excel
+  // Remove departed Mousumi Chakraborty, archive Silpa Palchina, align Captain emails with Excel
   const captainEmailSync = {
     'arshi.afreen@centuryply.com': 'arshi.jamal@centuryply.com',
     'ranjana.m@centuryply.com': 'ranjana.mohajan@centuryply.com',
     'shiuli.b@centuryply.com': 'shiuli.bhattacharjee@centuryply.com'
+  };
+  // Email sync for promoted users
+  const promotedUserEmailSync = {
+    'suvra.centuryply@gmail.com': 'suvra.sen@centuryply.com'
   };
   const promotedCaptainNames = new Set(
     existingUsers
@@ -533,6 +614,21 @@ function applyDigitalJoyGovernanceSync(govData) {
       if (em === 'arindam.centuryply@gmail.com') {
         const mods = Array.isArray(u.permittedModules) ? [...new Set([...u.permittedModules, 'productivity', 'qa', 'training'])] : ['productivity', 'qa', 'training'];
         return { ...u, canConductTraining: true, permittedModules: mods };
+      }
+      // Handle Suvra Sen - update email and apply captain modules
+      if (em === 'suvra.centuryply@gmail.com' || em === 'suvra.sen@centuryply.com') {
+        const captainModules = ['consolidated', 'divisions', 'l2', 'productivity']; // NO 'qa' for captains
+        const currentMods = Array.isArray(u.permittedModules) ? u.permittedModules : [];
+        // For Suvra, use only captain modules (no merge)
+        const mods = [...new Set(captainModules)];
+        return { 
+          ...u, 
+          email: 'suvra.sen@centuryply.com',
+          permittedModules: mods,
+          teamName: 'Unity-I',
+          captainKey: 'Suvra Sen',
+          designation: 'Team Captain (Unity-I)'
+        };
       }
       if (captainEmailSync[em]) {
         return { ...u, email: captainEmailSync[em] };
@@ -566,32 +662,69 @@ export async function readDomain(domainKey, { forceFresh = false } = {}) {
     return { data: govWarmCache.data, etag: govWarmCache.etag };
   }
 
-  const existing = await readRawObject(pathname);
+  let existing;
+  let blobReadError = null;
+  
+  try {
+    existing = await readRawObject(pathname);
+  } catch (readErr) {
+    // Blob read failed - store error for later fallback decision
+    blobReadError = readErr;
+    console.error(`[BLOB READ ERROR] Domain ${domainKey}:`, readErr.message);
+  }
+  
   if (existing) {
-    if (domainKey === 'governance' && existing.data?.governanceSyncVersion !== GOVERNANCE_SYNC_VERSION) {
-      const synced = applyDigitalJoyGovernanceSync(existing.data);
-      const { etag } = await writeRawObject(pathname, synced);
-      await bumpManifestVersion('governance');
-      govWarmCache = { data: synced, etag, ts: Date.now() };
-      return { data: synced, etag };
+    try {
+      if (domainKey === 'governance' && existing.data?.governanceSyncVersion !== GOVERNANCE_SYNC_VERSION) {
+        const synced = applyDigitalJoyGovernanceSync(existing.data);
+        const { etag } = await writeRawObject(pathname, synced);
+        await bumpManifestVersion('governance');
+        govWarmCache = { data: synced, etag, ts: Date.now() };
+        return { data: synced, etag };
+      }
+      if (domainKey === 'qaOps' && existing.data?.qaOpsSyncVersion !== QA_OPS_SYNC_VERSION) {
+        const rmDir = govWarmCache.data?.rmDirectory || loadSeedJson('rmDirectory.json') || [];
+        const synced = applyQaOpsMailChainSync(existing.data, rmDir);
+        try {
+          const { etag } = await writeRawObject(pathname, synced, existing.etag);
+          await bumpManifestVersion('qaOps');
+          return { data: synced, etag };
+        } catch (syncErr) {
+          if (syncErr instanceof BlobPreconditionFailedError || syncErr?.status === 412) {
+            const latest = await readRawObject(pathname);
+            if (latest?.data) {
+              const latestData = latest.data.qaOpsSyncVersion === QA_OPS_SYNC_VERSION
+                ? latest.data
+                : applyQaOpsMailChainSync(latest.data, rmDir);
+              return { data: latestData, etag: latest.etag };
+            }
+          }
+          throw syncErr;
+        }
+      }
+      if (domainKey === 'governance') {
+        govWarmCache = { data: existing.data, etag: existing.etag, ts: Date.now() };
+      }
+      return existing;
+    } catch (writeErr) {
+      // Sync write failed (e.g., blob store suspended) - log but continue with existing data
+      console.error(`[BLOB SYNC WRITE ERROR] Domain ${domainKey}:`, writeErr.message);
+      return existing;
     }
-    if (domainKey === 'qaOps' && existing.data?.qaOpsSyncVersion !== QA_OPS_SYNC_VERSION) {
-      const synced = applyQaOpsMailChainSync(existing.data);
-      const { etag } = await writeRawObject(pathname, synced);
-      await bumpManifestVersion('qaOps');
-      return { data: synced, etag };
-    }
-    if (domainKey === 'governance') {
-      govWarmCache = { data: existing.data, etag: existing.etag, ts: Date.now() };
-    }
-    return existing;
   }
 
-  // Auto-seed domain on cold boot
+  // Auto-seed domain on cold boot (with blob fallback)
+  // Use seed data if blob read/write failed (blob store suspended or unavailable)
   const seedPayload = getSeedDataForDomain(domainKey);
-  const { etag } = await writeRawObject(pathname, seedPayload);
-  await readOrInitManifest();
-  return { data: seedPayload, etag };
+  try {
+    const { etag } = await writeRawObject(pathname, seedPayload);
+    await readOrInitManifest();
+    return { data: seedPayload, etag };
+  } catch (writeErr) {
+    // Blob write failed - return seed data directly
+    console.error(`[BLOB FALLBACK] Domain ${domainKey}: Blob write failed, returning seed data`, writeErr.message);
+    return { data: seedPayload, etag: 'seed-fallback-' + Date.now() };
+  }
 }
 
 export async function updateDomain(domainKey, mutatorFn, options = {}) {
@@ -798,8 +931,9 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
     out.qaOps = {
       ...domainBlobs.qaOps,
       qaAudits: filterByRole.qaAudits(domainBlobs.qaOps.qaAudits).map((a) => {
-        const c = normRm(a.rm_name);
-        return c !== a.rm_name ? { ...a, rm_name: c } : a;
+        const normalized = normalizeQaAuditForSync(a, rmDirForNorm);
+        const c = normRm(normalized.rm_name);
+        return c !== normalized.rm_name ? { ...normalized, rm_name: c } : normalized;
       }),
       dialerCalls: filterByRole.dialerCalls(domainBlobs.qaOps.dialerCalls, rmDir),
       coachingLogs: (domainBlobs.qaOps.coachingLogs || []).filter((c) => {

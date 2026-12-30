@@ -3,6 +3,7 @@ import { useData } from '../../context/DataContext';
 import { isAuthorizedAuditor } from '../../utils/auth';
 import { secureFetch } from '../../utils/integrity';
 import { resolveAudioPlaybackUrl } from '../../utils/formatters';
+import { sanitizeCustomerMobile } from '../../utils/qaHelpers';
 import { 
   Award, 
   CheckSquare, 
@@ -251,10 +252,10 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
       return;
     }
 
-    const incomingPhone = auditTarget.phone_no || auditTarget.mobile_number || (auditTarget.isHistorical ? "N/A (Historical Call)" : "");
+    const incomingPhone = sanitizeCustomerMobile(auditTarget.phone_no || auditTarget.mobile_number || "");
     setMobileNumber(incomingPhone);
     if (auditTarget.isHistorical) {
-      const histSec = auditTarget.secondary_number || auditTarget.dialed_number || "";
+      const histSec = sanitizeCustomerMobile(auditTarget.secondary_number || auditTarget.dialed_number || "");
       setSecondaryNumber(histSec);
       setIsPrimaryNumber(!histSec);
       setNumberConfirmModal({ open: false, dialedPhone: "", choice: null, primaryInput: "", error: "" });
@@ -269,7 +270,7 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
         error: ""
       });
     }
-    setCallDuration(auditTarget.duration || auditTarget.call_duration || (auditTarget.isHistorical ? "04:30" : ""));
+    setCallDuration(auditTarget.duration || auditTarget.call_duration || "");
 
     const resolvedRmName = auditTarget.rm_name || auditTarget.agent_id || "";
     setRmName(resolvedRmName);
@@ -283,8 +284,10 @@ export default function QaScorecard({ auditTarget = null, onClearTarget = null, 
 
     if (auditTarget.call_date) {
       setCallDate(String(auditTarget.call_date).slice(0, 10));
-    } else if (auditTarget.audit_date) {
-      setCallDate(String(auditTarget.audit_date).slice(0, 10));
+    } else if (!auditTarget.isHistorical && auditTarget.upload_time) {
+      setCallDate(String(auditTarget.upload_time).slice(0, 10));
+    } else {
+      setCallDate("");
     }
 
     if (auditTarget.isHistorical && auditTarget.audit_date) {
@@ -1104,18 +1107,76 @@ Confidential • Century Joy Quality Assurance Division`;
         return;
       }
     }
+    const resolvedTeam = franchise || selectedRmObj?.team_name || auditTarget?.team_name || auditTarget?.franchise || "CenturyJoy";
+    const cleanedMobile = sanitizeCustomerMobile(mobileNumber);
+    const cleanedSecondary = sanitizeCustomerMobile(secondaryNumber);
+    const preserveHistoricalScores = Boolean(isHistoricalEdit && !scoresDirty);
+
+    const resolvedOverallScore =
+      preserveHistoricalScores && auditTarget?.overall_score !== undefined
+        ? (auditTarget.is_fatal ? 0 : Number(auditTarget.overall_score))
+        : parseFloat(percentage);
+
+    const resolvedIsFatal =
+      preserveHistoricalScores && auditTarget?.is_fatal !== undefined
+        ? Boolean(auditTarget.is_fatal)
+        : hasFatalError;
+
+    const buildScorecardParameters = () => {
+      const existingParams =
+        auditTarget?.parameters && typeof auditTarget.parameters === 'object' && !Array.isArray(auditTarget.parameters)
+          ? { ...auditTarget.parameters }
+          : {};
+
+      if (preserveHistoricalScores && Object.keys(existingParams).length > 0) {
+        return existingParams;
+      }
+
+      const nextParams = { ...existingParams };
+      for (const [k, v] of Object.entries(scores)) {
+        if (v !== undefined && v !== null && v !== '') {
+          nextParams[k] = v;
+        }
+      }
+      const setIfPresent = (targetKey, ...candidates) => {
+        for (const c of candidates) {
+          if (c !== undefined && c !== null && c !== '') {
+            nextParams[targetKey] = c;
+            return;
+          }
+        }
+      };
+      setIfPresent('greeting', scores.introduction, nextParams.greeting);
+      setIfPresent('project_reg', scores.project_registration, nextParams.project_reg);
+      setIfPresent('need_discovery', scores.requirement_understanding, nextParams.need_discovery);
+      setIfPresent('upsell', scores.product_fitment, nextParams.upsell);
+      setIfPresent('marketing_benefit', scores.marketing_benefit, nextParams.marketing_benefit);
+      setIfPresent('softskills', scores.softskill, nextParams.softskills);
+      setIfPresent(
+        'objection_handling',
+        scores.objection_handling,
+        auditTarget?.parameters?.objection_handling,
+        auditTarget?.objection_handling
+      );
+      setIfPresent('call_closure', scores.call_closure, nextParams.call_closure);
+      if (nextParams.overall_score !== undefined) {
+        nextParams.overall_score = resolvedOverallScore;
+      }
+      return nextParams;
+    };
+
     const payload = {
       id: isHistoricalEdit ? auditTarget.id : Date.now(),
       ...(isHistoricalEdit && auditTarget.audit_id ? { audit_id: auditTarget.audit_id } : {}),
       ...(!isHistoricalEdit && auditTarget?.id ? { dialer_call_id: auditTarget.id } : {}),
       audit_date: auditDate,
-      call_date: callDate,
-      call_duration: callDuration,
-      mobile_number: mobileNumber,
-      ...(secondaryNumber ? { secondary_number: secondaryNumber, dialed_number: secondaryNumber, is_secondary_dialed: true } : { is_secondary_dialed: false }),
+      call_date: callDate ? String(callDate).slice(0, 10) : '',
+      call_duration: callDuration ? callDuration.trim() : '',
+      mobile_number: cleanedMobile,
+      ...(cleanedSecondary ? { secondary_number: cleanedSecondary, dialed_number: cleanedSecondary, is_secondary_dialed: true } : { is_secondary_dialed: false }),
       rm_name: rmName,
-      franchise: franchise,
-      team_name: franchise || selectedRmObj?.team_name || "CenturyJoy",
+      franchise: resolvedTeam,
+      team_name: resolvedTeam,
       captain_name: activeCaptain || (currentManager ? `Direct Supervision (${currentManager})` : "—"),
       manager_name: currentManager,
       auditor_name: auditorName,
@@ -1123,11 +1184,12 @@ Confidential • Century Joy Quality Assurance Division`;
       pointer_missed: pointerMissed,
       parameter_feedback: paramFeedback,
       call_present: callPresent,
-      overall_score: parseFloat(percentage),
-      total_score: totalScore,
-      total_possible: totalPossible,
-      is_fatal: hasFatalError,
-      ...scores,
+      overall_score: resolvedOverallScore,
+      total_score: preserveHistoricalScores && auditTarget?.total_score !== undefined ? auditTarget.total_score : totalScore,
+      total_possible: preserveHistoricalScores && auditTarget?.total_possible !== undefined ? auditTarget.total_possible : totalPossible,
+      is_fatal: resolvedIsFatal,
+      parameters: buildScorecardParameters(),
+      ...(preserveHistoricalScores ? {} : scores),
     };
 
     // If fatal error detected, intercept and present the Pre-Dispatch Confirmation Modal

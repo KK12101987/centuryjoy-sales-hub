@@ -14,14 +14,13 @@ import QaScorecard from './QaScorecard';
 import QcToolsSuite from './QcToolsSuite';
 import CoachingTicketsPanel from '../Coaching/CoachingTicketsPanel';
 import { exportToCsv } from '../../utils/exportCsv';
+import { QA_HISTORY_CSV_HEADERS, buildQaHistoryExportRows } from '../../utils/qaHelpers';
 import { 
   CheckCircle2, 
   BarChart3, 
-  PieChart, 
   Search, 
   UploadCloud, 
   ShieldAlert, 
-  Activity,
   Headphones,
   Trash2,
   Check,
@@ -30,7 +29,6 @@ import {
   Table,
   Filter,
   X,
-  Target,
   ExternalLink,
   Download,
   Award,
@@ -437,26 +435,8 @@ export default function QaDashboard() {
 
   // CSV Export for QA Audit History
   const handleExportHistory = () => {
-    const headers = [
-      { key: 'id', label: 'Audit ID' },
-      { key: 'date', label: 'Audit Date' },
-      { key: 'rm_name', label: 'RM Agent' },
-      { key: 'team_name', label: 'Team' },
-      { key: 'captain_name', label: 'Team Captain' },
-      { key: 'manager_name', label: 'Senior Manager' },
-      { key: 'scoreFormatted', label: 'QA Score %' },
-      { key: 'status', label: 'Compliance Status' },
-      { key: 'auditor_name', label: 'Auditor' },
-      { key: 'pointer_missed', label: 'Missed Checkpoints' },
-      { key: 'observation', label: 'Auditor Remarks' }
-    ];
-    const rows = filteredHistory.map(a => ({
-      ...a,
-      date: a.audit_date || a.call_date || a.created_at || '—',
-      scoreFormatted: a.overall_score !== undefined ? `${a.overall_score}%` : '85.0%',
-      status: a.is_fatal ? 'FATAL BREACH (0%)' : (Number(a.overall_score) >= 85 ? 'BENCHMARK MET' : 'COACHING')
-    }));
-    exportToCsv(`QA_Audit_History_${new Date().toISOString().slice(0, 10)}`, headers, rows);
+    const rows = buildQaHistoryExportRows(filteredHistory, rmDirectory);
+    exportToCsv(`QA_Audit_History_${new Date().toISOString().slice(0, 10)}`, QA_HISTORY_CSV_HEADERS, rows);
   };
 
   // 7 QC Tools Filter State

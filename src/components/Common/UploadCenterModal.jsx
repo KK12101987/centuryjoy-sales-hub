@@ -27,6 +27,7 @@ import {
 } from '../../utils/columnMatcher';
 import { useData } from '../../context/DataContext';
 import { normalizeRecordingUrl, normalizeTeamName } from '../../utils/formatters';
+import { formatIsoDateOnly, sanitizeCustomerMobile } from '../../utils/qaHelpers';
 import { countWorkingDays } from '../../utils/telephonyHelpers';
 import { parseDailyAttendanceCsv, parseDailyAttendanceRows } from '../../utils/attendanceHelpers';
 import { getAllowedUploadTabs, canViewUploadLog, canEditUploadLog, isDeveloperUser } from '../../utils/auth';
@@ -284,11 +285,17 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const formatDurationHMS = (val) => {
-    if (typeof val === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(val.trim())) {
-      const parts = val.trim().split(':');
-      return parts.length === 2 ? `00:${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}` : val.trim();
+    if (val === null || val === undefined) return '';
+    const trimmed = String(val).trim();
+    if (!trimmed || /^(n\/?a|—|-)$/i.test(trimmed)) return '';
+    if (/^\d{1,3}:\d{2}:\d{2}$/.test(trimmed)) {
+      const [h, m, s] = trimmed.split(':').map(Number);
+      if (m < 60 && s < 60) {
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
     }
     const secs = parseExcelDuration(val);
+    if (!secs || secs <= 0) return '';
     const h = Math.floor(secs / 3600);
     const m = Math.floor((secs % 3600) / 60);
     const s = secs % 60;
@@ -296,11 +303,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   };
 
   const parseExcelDate = (val) => {
-    const parsed = parseDate(val);
-    if (parsed) return parsed;
-    const now = new Date();
-    const p2 = (n) => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+    if (val === null || val === undefined || String(val).trim() === '') return '';
+    return formatIsoDateOnly(val) || parseDate(val) || '';
   };
 
   const processTelephonyFile = (uploadedFile) => {
@@ -654,8 +658,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
         let headerRowIdx = 0;
         for (let i = 0; i < Math.min(10, aoa.length); i++) {
           const cells = (aoa[i] || []).map((c) => String(c || '').trim().toLowerCase());
-          if (cells.some((c) => c === 'name' || c === 'rm name' || c === 'agent name') &&
-              cells.some((c) => c === 'audit date' || c === 'call date' || c === 'mobile number' || c === 'total score' || c === '%age')) {
+          if (cells.some((c) => c === 'name' || c === 'rm name' || c === 'agent name' || c === 'relationship manager (rm)') &&
+              cells.some((c) => c === 'audit date' || c === 'call date' || c === 'mobile number' || c === 'customer mobile no.' || c === 'total score' || c === '%age' || c === 'overall_score' || c === 'qa score %')) {
             headerRowIdx = i;
             break;
           }
@@ -683,16 +687,70 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           return isNaN(n) ? 0 : n;
         };
 
+        const firstNonEmpty = (...vals) => {
+          for (const v of vals) {
+            if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+          }
+          return undefined;
+        };
+
+        const pickCanonicalParam = (val) => {
+          if (val === undefined || val === null) return undefined;
+          const s = String(val).trim();
+          if (!s) return undefined;
+          if (/^n\/?a$/i.test(s)) return 'N/A';
+          const n = Number(s.replace('%', ''));
+          return Number.isFinite(n) ? n : undefined;
+        };
+
+        const canonicalFlatKeys = [
+          'greeting',
+          'project_reg',
+          'need_discovery',
+          'upsell',
+          'marketing_benefit',
+          'softskills',
+          'objection_handling',
+          'call_closure'
+        ];
+
         const parsedAudits = rawData
           .filter((row) => {
-            const rmVal = String(row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || '').trim();
+            const rmVal = String(firstNonEmpty(
+              row['Relationship Manager (RM)'],
+              row['RM Name'],
+              row['Name'],
+              row['Agent Name'],
+              row['Agent'],
+              row['Executive'],
+              row['Tele-caller'],
+              row['Caller']
+            ) ?? '').trim();
             return Boolean(rmVal) && !/^(grand\s*)?total$/i.test(rmVal);
           })
           .map((row, idx) => {
-          const rm = String(row['RM Name'] || row['Name'] || row['Agent Name'] || row['Agent'] || row['Executive'] || row['Tele-caller'] || row['Caller'] || 'Agent').trim();
+          const rm = String(firstNonEmpty(
+            row['Relationship Manager (RM)'],
+            row['RM Name'],
+            row['Name'],
+            row['Agent Name'],
+            row['Agent'],
+            row['Executive'],
+            row['Tele-caller'],
+            row['Caller']
+          ) ?? 'Agent').trim();
           const matchedRM = (rmDirectory || []).find((r) => (r.rm_name || '').toLowerCase() === rm.toLowerCase());
 
-          const pctRaw = row['%age'] ?? row['Percentage'] ?? row['% Score'] ?? row['Overall Score'] ?? row['Quality Score'] ?? row['Call Score'];
+          const pctRaw = firstNonEmpty(
+            row['overall_score'],
+            row['QA Score %'],
+            row['%age'],
+            row['Percentage'],
+            row['% Score'],
+            row['Overall Score'],
+            row['Quality Score'],
+            row['Call Score']
+          );
           let parsedScore;
           if (pctRaw !== undefined && pctRaw !== null && String(pctRaw).trim() !== '') {
             const pctStr = String(pctRaw).trim();
@@ -707,15 +765,15 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             parsedScore = (safeNum(row['Total Score']) / safeNum(row['Total'])) * 100;
           }
           if (parsedScore === undefined) {
-            const fallbackRaw = row['Total Score'] ?? row['Score'] ?? row['Marks'] ?? 80;
+            const fallbackRaw = firstNonEmpty(row['Total Score'], row['Score'], row['Marks']) ?? 80;
             parsedScore = typeof fallbackRaw === 'string' ? parseFloat(fallbackRaw.replace('%', '').trim()) : Number(fallbackRaw);
           }
           if (isNaN(parsedScore)) parsedScore = 80;
           parsedScore = Math.min(100, Math.max(0, parsedScore));
 
-          const rawCallDate = parseExcelDate(row['Call Date'] || row['Date'] || row['Evaluation Date'] || row['Audit Date']);
-          const rawAuditDate = parseExcelDate(row['Audit Date'] || row['Date'] || row['Evaluation Date'] || row['Call Date']);
-          const rawDuration = formatDurationHMS(row['Call Duration'] || row['Duration'] || row['Talk Time'] || row['Length'] || '00:03:00');
+          const rawCallDate = parseExcelDate(firstNonEmpty(row['Call Date'], row['call_date'], row['Date'], row['Evaluation Date']));
+          const rawAuditDate = parseExcelDate(firstNonEmpty(row['Audit Date'], row['audit_date'], row['Date'], row['Evaluation Date'], row['Call Date']));
+          const rawDuration = formatDurationHMS(firstNonEmpty(row['Call Duration (MM:SS)'], row['Call Duration'], row['Duration'], row['Talk Time'], row['Length']));
 
           const normalizedRow = {};
           Object.entries(row).forEach(([k, v]) => {
@@ -734,8 +792,14 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             }
             return '';
           };
+          const hasAnyCol = (...aliases) => {
+            return aliases.some((alias) => {
+              const nk = alias.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+              return normalizedRow[nk] !== undefined;
+            });
+          };
 
-          const remarks = pickCol(
+          const remarksAliases = [
             'Audit Observation',
             'Auditor Remarks',
             'Audit Remarks',
@@ -753,10 +817,12 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             'Observation Remarks',
             'Auditor Observation',
             'Auditor Feedback'
-          ) || 'Historical call audit evaluation.';
+          ];
+          const pickedRemarks = pickCol(...remarksAliases);
+          const remarks = pickedRemarks || (hasAnyCol(...remarksAliases) ? '' : 'Historical call audit evaluation.');
           const missedPointers = pickCol(
-            'Missed Pointers',
             'Missed Checkpoints',
+            'Missed Pointers',
             'Pointer Missed',
             'Pointers Missed',
             'Missed Pointer',
@@ -769,10 +835,22 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
             'pointer_missed'
           );
 
-          const fatalField = String(row['Fatal'] || row['Fatal Flaw'] || row['Fatal Breach'] || row['fatal_breach'] || row['Is Fatal'] || row['Zero Override'] || row['Status'] || '').toLowerCase();
+          const fatalField = String(firstNonEmpty(
+            row['Compliance Status'],
+            row['Fatal'],
+            row['Fatal Flaw'],
+            row['Fatal Breach'],
+            row['fatal_breach'],
+            row['Is Fatal'],
+            row['Zero Override'],
+            row['Status']
+          ) ?? '').toLowerCase();
           const isFatal = fatalField.includes('fatal') || fatalField.includes('yes') || fatalField.includes('fail') || parsedScore === 0;
           const finalScore = isFatal ? 0 : Math.round(parsedScore * 10) / 10;
 
+          const hasCanonicalFlatParams = canonicalFlatKeys.some(
+            (k) => row[k] !== undefined && String(row[k]).trim() !== ''
+          );
           const hasSubSections = Boolean(
             row['Introduction'] !== undefined ||
             row['Project Registration'] !== undefined ||
@@ -780,55 +858,75 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
           );
           const scaleFactor = finalScore / 100;
 
-          const rawTeam = String(matchedRM?.team_name || row['Team'] || row['Team Name'] || row['Pod'] || row['Franchise'] || 'Joy Kolkata').trim();
+          const rawTeam = String(matchedRM?.team_name || firstNonEmpty(
+            row['Franchise / Team'],
+            row['Team'],
+            row['Team Name'],
+            row['Pod'],
+            row['Franchise']
+          ) || 'Joy Kolkata').trim();
           const teamName = normalizeTeamName(rawTeam);
-          const canonicalParams = {
-            introduction: hasSubSections ? safeNum(row['Introduction']) : Math.round(5 * scaleFactor * 10) / 10,
-            project_registration: hasSubSections ? safeNum(row['Project Registration']) : Math.round(15 * scaleFactor * 10) / 10,
-            pricing_requirement: hasSubSections
-              ? (row['Product & Pricing requirement'] !== undefined
-                  ? safeNum(row['Product & Pricing requirement'])
-                  : safeNum(row['Product Pitching-AID Requirement Understanding']) + safeNum(row['Product Knowledge & Expertise']))
-              : Math.round(10 * scaleFactor * 10) / 10,
-            product_feedback: hasSubSections
-              ? (row['Product FeedBack'] !== undefined
-                  ? safeNum(row['Product FeedBack'])
-                  : safeNum(row['Product Fitment & Recommendation']))
-              : Math.round(3 * scaleFactor * 10) / 10,
-            cross_upsell: hasSubSections
-              ? (row['Cross & Upsell of product'] !== undefined
-                  ? safeNum(row['Cross & Upsell of product'])
-                  : safeNum(row['Manufacturing Excellence']) + safeNum(row['Value-Based Selling']))
-              : Math.round(20 * scaleFactor * 10) / 10,
-            marketing_benefit: hasSubSections ? safeNum(row['Marketing Benefit']) : Math.round(20 * scaleFactor * 10) / 10,
-            call_closure: hasSubSections ? safeNum(row['Call Closure']) : Math.round(2 * scaleFactor * 10) / 10,
-            softskill: hasSubSections ? safeNum(row['Softskill']) : Math.round(5 * scaleFactor * 10) / 10,
-            redemption: hasSubSections ? safeNum(row['Redemption']) : (isFatal ? 0 : 5),
-            gtm_adherence: hasSubSections ? safeNum(row['GTM Adherence']) : (isFatal ? 0 : 5),
-            crm_update: hasSubSections ? safeNum(row['CRM Update']) : (isFatal ? 0 : 10),
-          };
+
+          let canonicalParams;
+          if (hasCanonicalFlatParams) {
+            canonicalParams = {};
+            for (const key of canonicalFlatKeys) {
+              const parsedVal = pickCanonicalParam(row[key]);
+              if (parsedVal !== undefined) {
+                canonicalParams[key] = parsedVal;
+              }
+            }
+          } else {
+            canonicalParams = {
+              introduction: hasSubSections ? safeNum(row['Introduction']) : Math.round(5 * scaleFactor * 10) / 10,
+              project_registration: hasSubSections ? safeNum(row['Project Registration']) : Math.round(15 * scaleFactor * 10) / 10,
+              pricing_requirement: hasSubSections
+                ? (row['Product & Pricing requirement'] !== undefined
+                    ? safeNum(row['Product & Pricing requirement'])
+                    : safeNum(row['Product Pitching-AID Requirement Understanding']) + safeNum(row['Product Knowledge & Expertise']))
+                : Math.round(10 * scaleFactor * 10) / 10,
+              product_feedback: hasSubSections
+                ? (row['Product FeedBack'] !== undefined
+                    ? safeNum(row['Product FeedBack'])
+                    : safeNum(row['Product Fitment & Recommendation']))
+                : Math.round(3 * scaleFactor * 10) / 10,
+              cross_upsell: hasSubSections
+                ? (row['Cross & Upsell of product'] !== undefined
+                    ? safeNum(row['Cross & Upsell of product'])
+                    : safeNum(row['Manufacturing Excellence']) + safeNum(row['Value-Based Selling']))
+                : Math.round(20 * scaleFactor * 10) / 10,
+              marketing_benefit: hasSubSections ? safeNum(row['Marketing Benefit']) : Math.round(20 * scaleFactor * 10) / 10,
+              call_closure: hasSubSections ? safeNum(row['Call Closure']) : Math.round(2 * scaleFactor * 10) / 10,
+              softskill: hasSubSections ? safeNum(row['Softskill']) : Math.round(5 * scaleFactor * 10) / 10,
+              redemption: hasSubSections ? safeNum(row['Redemption']) : (isFatal ? 0 : 5),
+              gtm_adherence: hasSubSections ? safeNum(row['GTM Adherence']) : (isFatal ? 0 : 5),
+              crm_update: hasSubSections ? safeNum(row['CRM Update']) : (isFatal ? 0 : 10),
+            };
+          }
+
+          const explicitAuditor = String(firstNonEmpty(row['Auditor Name'], row['Auditor']) ?? '').trim();
 
           return {
             id: `audit-up-${Date.now()}-${idx}`,
-            audit_id: row['Sl.'] || row['Sl No'] || row['Audit ID'] || row['Call ID'] || `AUD-${idx + 100}`,
+            audit_id: firstNonEmpty(row['Audit ID'], row['Sl.'], row['Sl No'], row['Call ID']) ?? `AUD-${idx + 100}`,
             rm_name: matchedRM?.rm_name || rm,
-            captain_name: matchedRM?.captain_name || row['Captain'] || row['Team Leader'] || 'Direct Team',
-            manager_name: matchedRM?.manager_name || row['Manager'] || 'Unassigned / Other',
-            mobile_number: String(row['Mobile Number'] || row['Phone Number'] || row['Customer Phone'] || row['Mobile'] || ''),
+            captain_name: matchedRM?.captain_name || String(firstNonEmpty(row['Assigned Team Captain'], row['Captain'], row['Team Leader']) ?? 'Direct Team').trim(),
+            manager_name: matchedRM?.manager_name || String(firstNonEmpty(row['Senior Manager'], row['Manager']) ?? 'Unassigned / Other').trim(),
+            mobile_number: sanitizeCustomerMobile(firstNonEmpty(row['Customer Mobile No.'], row['Mobile Number'], row['Phone Number'], row['Customer Phone'], row['Mobile']) ?? ''),
             call_duration: rawDuration,
             call_date: rawCallDate,
             audit_date: rawAuditDate,
             team_name: teamName,
             franchise: teamName,
-            auditor_name: row['Auditor'] || row['Auditor Name'] || '',
-            has_explicit_auditor: Boolean(String(row['Auditor'] || row['Auditor Name'] || '').trim()),
+            auditor_name: explicitAuditor,
+            has_explicit_auditor: Boolean(explicitAuditor),
             total_score: finalScore,
             percentage: finalScore,
             overall_score: finalScore,
             is_fatal: isFatal,
-            fatal_reason: isFatal ? (row['Fatal Reason'] || fatalField || 'Fatal Compliance Breach') : null,
-            is_legacy_audit: !hasSubSections,
-            legacy_note: !hasSubSections ? 'Flat score sheet (sub-parameters proportionally imputed)' : null,
+            fatal_reason: isFatal ? (firstNonEmpty(row['Fatal Reason'], fatalField) || 'Fatal Compliance Breach') : null,
+            is_legacy_audit: !hasSubSections && !hasCanonicalFlatParams,
+            legacy_note: (!hasSubSections && !hasCanonicalFlatParams) ? 'Flat score sheet (sub-parameters proportionally imputed)' : null,
             observation: remarks,
             observations: remarks,
             feedback: remarks,

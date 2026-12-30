@@ -24,6 +24,7 @@ import {
   decompressGzipJson,
   sanitizeUserForClient
 } from './_store.js';
+import { extractQaParameters, normalizeQaAuditForSync } from '../src/utils/qaHelpers.js';
 
 const require = createRequire(import.meta.url);
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -235,6 +236,53 @@ function loadSeedQaAudits() {
   } catch {
     return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
   }
+}
+
+const CANONICAL_QA_PARAM_KEYS = [
+  'greeting',
+  'project_reg',
+  'need_discovery',
+  'upsell',
+  'marketing_benefit',
+  'softskills',
+  'objection_handling',
+  'call_closure'
+];
+
+function mergeAndNormalizeQaAudit(existing, incoming, rmDirectory = []) {
+  if (!existing || typeof existing !== 'object') {
+    return normalizeQaAuditForSync(incoming, rmDirectory);
+  }
+  const baseParams =
+    existing.parameters && typeof existing.parameters === 'object' && !Array.isArray(existing.parameters)
+      ? { ...existing.parameters }
+      : {};
+  const incomingParams =
+    incoming?.parameters && typeof incoming.parameters === 'object' && !Array.isArray(incoming.parameters)
+      ? { ...incoming.parameters }
+      : {};
+  const incomingExtracted = extractQaParameters(incoming);
+  const mergedParams = { ...baseParams, ...incomingParams };
+  for (const key of CANONICAL_QA_PARAM_KEYS) {
+    if (incomingExtracted[key] !== '') {
+      mergedParams[key] = incomingExtracted[key];
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(mergedParams, 'overall_score')) {
+    if (incoming?.is_fatal) {
+      mergedParams.overall_score = 0;
+    } else if (incomingExtracted.overall_score !== '') {
+      mergedParams.overall_score = incomingExtracted.overall_score;
+    }
+  }
+  return normalizeQaAuditForSync(
+    {
+      ...existing,
+      ...incoming,
+      parameters: mergedParams
+    },
+    rmDirectory
+  );
 }
 
 export default async function handler(req, res) {
@@ -573,9 +621,11 @@ export default async function handler(req, res) {
         return sendSanitizedError(res, 400, 'Audit payload object is required.');
       }
 
-      const auditToSave = (actor.role === 'auditor' && actor.qaScope === 'self')
+      const rmDir = govInitial?.rmDirectory || [];
+      const rawAuditToSave = (actor.role === 'auditor' && actor.qaScope === 'self')
         ? { ...body.audit, auditor_name: actor.name }
         : body.audit;
+      const auditToSave = normalizeQaAuditForSync(rawAuditToSave, rmDir);
 
       const normalizePhone = (v) => {
         const d = String(v || '').replace(/\D/g, '');
@@ -610,7 +660,9 @@ export default async function handler(req, res) {
             }
             // Auto-correct in place so same-day phone duplicates are never created
             deduplicatedAuditId = dup.id;
-            qaAudits = existingList.map((a, i) => (i === dupIdx ? { ...a, ...auditToSave, id: dup.id } : a));
+            qaAudits = existingList.map((a, i) => (
+              i === dupIdx ? mergeAndNormalizeQaAudit(a, { ...rawAuditToSave, id: dup.id }, rmDir) : a
+            ));
           }
         }
         if (!deduplicatedAuditId && body.isUpdate && auditToSave.id !== undefined) {
@@ -625,7 +677,9 @@ export default async function handler(req, res) {
                 return cur;
               }
             }
-            qaAudits = existingList.map((a, i) => (i === idx ? { ...a, ...auditToSave } : a));
+            qaAudits = existingList.map((a, i) => (
+              i === idx ? mergeAndNormalizeQaAudit(a, rawAuditToSave, rmDir) : a
+            ));
           } else {
             qaAudits = [auditToSave, ...existingList];
           }
@@ -674,7 +728,8 @@ export default async function handler(req, res) {
       if (!(isAdmin || actor.canUploadQA)) {
         return sendSanitizedError(res, 403, 'Permission denied for QA bulk ingestion.');
       }
-      const newAudits = parseRowsInput(body);
+      const rmDir = govInitial?.rmDirectory || [];
+      const newAudits = parseRowsInput(body).map((item) => normalizeQaAuditForSync(item, rmDir));
       const isPrimarySuperAdmin = actorEmail === 'kushal.centuryply@gmail.com';
       if (body.mode === 'replace' && !isPrimarySuperAdmin) {
         return sendSanitizedError(res, 403, 'Only Primary Super Admin can replace all QA audits. Please use Append mode.');
@@ -2117,7 +2172,8 @@ export default async function handler(req, res) {
                   ...a,
                   captain_name: s.captainName || a.captain_name,
                   manager_name: s.managerName || a.manager_name,
-                  team_name: normTeam || a.team_name
+                  team_name: normTeam || a.team_name,
+                  franchise: normTeam || a.franchise || a.team_name
                 }
               : a
           )
@@ -2141,9 +2197,7 @@ export default async function handler(req, res) {
       }
       let snap = body.payload;
       if (body.gzRows) {
-        const zlib = await import('zlib');
-        const buf = Buffer.from(body.gzRows, 'base64');
-        snap = JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
+        snap = sanitizePayload(decompressGzipJson(body.gzRows));
       }
       if (!snap || (typeof snap !== 'object')) {
         return sendSanitizedError(res, 400, 'Snapshot payload missing.');
@@ -2154,10 +2208,14 @@ export default async function handler(req, res) {
         return res.status(200).json({ success: true, domain, count: arr.length, versions: manifest.versions });
       }
       if (domain === 'qaOps') {
+        const rmDir = govInitial?.rmDirectory || [];
+        const normalizedQaAudits = Array.isArray(snap.qaAudits)
+          ? snap.qaAudits.map((a) => normalizeQaAuditForSync(a, rmDir))
+          : null;
         const { manifest } = await updateDomain('qaOps', (cur) => ({
           ...cur,
           ...snap,
-          qaAudits: Array.isArray(snap.qaAudits) ? snap.qaAudits : (cur.qaAudits || []),
+          qaAudits: normalizedQaAudits !== null ? normalizedQaAudits : (cur.qaAudits || []),
           dialerCalls: Array.isArray(snap.dialerCalls) ? snap.dialerCalls : (cur.dialerCalls || []),
           uploadHistory: Array.isArray(snap.uploadHistory) ? snap.uploadHistory : (cur.uploadHistory || []),
           coachingLogs: Array.isArray(snap.coachingLogs) ? snap.coachingLogs : (cur.coachingLogs || []),

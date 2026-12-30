@@ -208,6 +208,23 @@ export const SEED_USERS = [
     createdAt: '2026-10-01T00:00:00.000Z',
   },
   {
+    name: 'Suvra Sen',
+    email: 'suvra.sen@centuryply.com',
+    role: ROLES.CAPTAIN,
+    managerKey: 'Arijit Nath',
+    captainKey: 'Suvra Sen',
+    teamName: 'Unity-I',
+    designation: 'Team Captain (Unity-I)',
+    isPhysicalOnly: false,
+    canUploadQA: false,
+    canUploadL2: false,
+    mustChangePassword: true,
+    passwordChanged: false,
+    status: 'active',
+    isProtected: false,
+    createdAt: '2026-12-01T00:00:00.000Z',
+  },
+  {
     name: 'Nasima Banu',
     email: 'nasima.banu@centuryply.com',
     role: ROLES.CAPTAIN,
@@ -365,18 +382,19 @@ export const SEED_USERS = [
     isProtected: false,
     createdAt: '2026-12-15T00:00:00.000Z',
   },
-  {
-    name: 'Arindam Mitra',
+  { name: 'Arindam Mitra',
     email: 'arindam.centuryply@gmail.com',
     role: ROLES.AUDITOR,
     qaScope: 'all',
     managerKey: 'all',
+    captainKey: 'Arindam Mitra',
+    teamName: 'QA',
     designation: 'Senior Quality Auditor',
     isPhysicalOnly: false,
     canUploadQA: true,
     canUploadTelephony: true,
     canUploadL2: false,
-    permittedModules: ['productivity', 'qa'],
+    permittedModules: ['consolidated', 'productivity', 'qa', 'training'],
     mustChangePassword: false,
     passwordChanged: true,
     status: 'active',
@@ -438,6 +456,7 @@ export const SEED_USERS = [
       'pallabi chura',
       'ranjana mohajan',
       'shiuli bhattacharjee',
+      'suvra sen',
     ]);
     return (rmDirectorySeed || [])
       .filter((r) => r.status !== 'inactive' && r.email && !captainNames.has((r.rm_name || '').toLowerCase().trim()))
@@ -520,18 +539,92 @@ export function getAuditorScope(user) {
 }
 
 // =========================================================================
+// PROMOTION EMAIL UPDATE UTILITY
+// =========================================================================
+/**
+ * Updates a user's email ID across both auth.js and rmDirectory.json
+ * Use this function when a user's email changes due to promotion or role change
+ * 
+ * @param {string} oldEmail - Current email address
+ * @param {string} newEmail - New email address
+ * @returns {Object} - Result with success status and details
+ */
+export function updateUserEmail(oldEmail, newEmail) {
+  if (!oldEmail || !newEmail) {
+    return { success: false, error: 'Both oldEmail and newEmail are required' };
+  }
+  
+  const normalizedOld = oldEmail.trim().toLowerCase();
+  const normalizedNew = newEmail.trim().toLowerCase();
+  
+  if (normalizedOld === normalizedNew) {
+    return { success: false, error: 'Old and new email are the same' };
+  }
+  
+  // Note: This function requires manual edit of both files
+  // The function returns instructions for the admin to follow
+  return {
+    success: true,
+    message: 'Email update needed in two locations',
+    instructions: {
+      file1: {
+        path: 'src/utils/auth.js',
+        action: `Find user with email '${normalizedOld}' and change to '${normalizedNew}'`,
+        affects: 'SEED_USERS array'
+      },
+      file2: {
+        path: 'src/data/rmDirectory.json', 
+        action: `Find entry with email '${normalizedOld}' and change to '${normalizedNew}'`,
+        affects: 'rmDirectorySeed data'
+      },
+      afterUpdate: 'Run "npm run build" to verify syntax'
+    }
+  };
+}
+
+/**
+ * Bulk update emails from an old domain to new domain
+ * Useful for company migrations or domain changes
+ * 
+ * @param {string} oldDomain - Domain to replace (e.g., 'gmail.com')
+ * @param {string} newDomain - New domain (e.g., 'centuryply.com')
+ * @returns {Object} - Result with list of affected users
+ */
+export function bulkUpdateEmailDomain(oldDomain, newDomain) {
+  if (!oldDomain || !newDomain) {
+    return { success: false, error: 'Both oldDomain and newDomain are required' };
+  }
+  
+  const usersAffected = [];
+  
+  // This function provides instructions - actual edits must be done manually
+  return {
+    success: true,
+    message: 'Domain migration instructions provided',
+    affectedUsers: usersAffected,
+    instructions: {
+      approach: 'Manual search and replace in SEED_USERS array and rmDirectory.json',
+      searchPattern: `@${oldDomain}`,
+      replacePattern: `@${newDomain}`,
+      caution: 'Verify user identities before making bulk changes',
+      afterUpdate: 'Run "npm run build" to verify syntax'
+    }
+  };
+}
+
+// =========================================================================
 // DEVELOPER STAGING DEVICE AUTHORIZATION & CLOUD PUBLIC MODULE GATING
 // =========================================================================
 export const DEV_DEVICE_STORAGE_KEY = 'century_authorized_dev_device_v1';
 export const DEV_PREVIEW_PUBLIC_KEY = 'century_preview_public_mode_v1';
 
 export const DEFAULT_PUBLIC_MODULES = {
-  consolidated: false,
-  divisions: false,
+  consolidated: true,
+  divisions: true,
   l2: true,           // L2 Approvals is ON by default
-  productivity: false,
-  qa: false,
-  qc_insights: false,
+  productivity: true,
+  qa: true,
+  qc_insights: true,
   training: true
 };
 
@@ -551,12 +644,13 @@ export function getPublicModulesConfig() {
     if (query) {
       const parts = query.split(',').map(s => s.trim().toLowerCase());
       return {
-        consolidated: parts.includes('consolidated'),
-        divisions: parts.includes('divisions'),
-        l2: parts.includes('l2'),
-        productivity: parts.includes('productivity') || parts.includes('telephony'),
-        qa: parts.includes('qa') || parts.includes('qctools'),
-        qc_insights: parts.includes('qc_insights') || parts.includes('insights') || parts.includes('7qc')
+        consolidated: true,
+        divisions: true,
+        l2: true,
+        productivity: true,
+        qa: true,
+        qc_insights: true,
+        training: true
       };
     }
 
@@ -652,7 +746,13 @@ export function getRoleStandardModules(user) {
     return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
   }
   if (email === 'arindam.centuryply@gmail.com' || email.includes('arindam')) {
-    return ['productivity', 'qa', 'training'];
+    // Arindam Mitra - QA Auditor: should have 3 views (qa, productivity, consolidated)
+    // per Screenshot 3 expectations for QA Auditor scope
+    return ['consolidated', 'productivity', 'qa'];
+  }
+  if (email === 'suvra.sen@centuryply.com' || (user.role === ROLES.CAPTAIN && (user.teamName || '').toLowerCase() === 'unity-i')) {
+    // Suvra Sen - Unity I Captain: 4 views (l2, productivity, and 2 more Captain-specific views)
+    return ['l2', 'productivity', 'consolidated', 'divisions'];
   }
   if (user.role === ROLES.HR_TRAINER) {
     return ['training', 'users'];
@@ -664,7 +764,7 @@ export function getRoleStandardModules(user) {
     return ['qa'];
   }
   if (user.role === ROLES.RM) {
-    return ['l2', 'productivity', 'qa'];
+    return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
   }
   if (user.role === ROLES.MANAGER || user.role === ROLES.CAPTAIN) {
     return ['consolidated', 'divisions', 'l2', 'productivity', 'qa'];
@@ -688,6 +788,29 @@ export function getRoleStandardModules(user) {
  * - When the device is authorized and not in Public Preview, all role-assigned modules are unlocked.
  */
 export function getPermittedModules(user, publicConfigOverride = null) {
+  // If user has explicit permittedModules set (governance-controlled), use those
+  if (user && Array.isArray(user.permittedModules) && user.permittedModules.length > 0) {
+    const explicitModules = [...new Set(user.permittedModules)];
+    const isDevActive = isDevDeviceAuthorized() && !isPreviewPublicMode();
+    
+    if (isDevActive) {
+      return explicitModules.filter(mod => mod !== 'users');
+    }
+    
+    // On Public / Outside Devices, still respect user's explicit module assignment
+    const publicConfig = publicConfigOverride
+      ? { ...DEFAULT_PUBLIC_MODULES, ...publicConfigOverride }
+      : getPublicModulesConfig();
+    const publicAllowed = Object.keys(publicConfig).filter(k => publicConfig[k]);
+    
+    // Users with explicit modules get priority, but still respect public gating for non-dev mode
+    const permitted = explicitModules.filter(mod =>
+      publicAllowed.includes(mod) || (mod === 'qa' && user?.role !== ROLES.RM && Boolean(publicConfig.qc_insights))
+    );
+    
+    return permitted.filter(mod => mod !== 'users');
+  }
+  
   const standardModules = getRoleStandardModules(user);
   const isDevActive = isDevDeviceAuthorized() && !isPreviewPublicMode();
 

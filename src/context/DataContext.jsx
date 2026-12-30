@@ -22,6 +22,7 @@ import {
   clearCloudCache,
   compressPayloadForUpload,
 } from '../utils/clientCache';
+import { normalizeQaAuditForSync } from '../utils/qaHelpers';
 
 // Minimal public shell default before cloud governance state hydrates
 const DEFAULT_EMPTY_HIERARCHY = { tree: {} };
@@ -259,8 +260,15 @@ export function DataProvider({ children }) {
     }
     if (domainData.qaOps !== undefined) {
       const q = domainData.qaOps || {};
-      cacheSnapshotRef.current.qaOps = q;
-      setQaAudits(Array.isArray(q.qaAudits) ? q.qaAudits : []);
+      const activeRmDir = Array.isArray(domainData.governance?.rmDirectory)
+        ? domainData.governance.rmDirectory
+        : (cacheSnapshotRef.current.governance?.rmDirectory || rmDirectory);
+      const normalizedQaAudits = Array.isArray(q.qaAudits)
+        ? q.qaAudits.map((a) => normalizeQaAuditForSync(a, activeRmDir))
+        : [];
+      const nextQaOps = { ...q, qaAudits: normalizedQaAudits };
+      cacheSnapshotRef.current.qaOps = nextQaOps;
+      setQaAudits(normalizedQaAudits);
       setDialerCalls(Array.isArray(q.dialerCalls) ? q.dialerCalls : []);
       setUploadHistory(Array.isArray(q.uploadHistory) ? q.uploadHistory : []);
       setTeamEmailChains(q.teamEmailChains || {});
@@ -575,7 +583,7 @@ export function DataProvider({ children }) {
       return mutateCloud({
         action: 'restore_domain_snapshot',
         domain,
-        ...(packed.gzRows ? { gzRows: packed.gzRows } : { payload: dataObj })
+        ...(packed.compressed && packed.gzBase64 ? { gzRows: packed.gzBase64 } : { payload: dataObj })
       });
     };
     await sendDomain('governance', snap.governance || {});
@@ -1262,10 +1270,11 @@ export function DataProvider({ children }) {
     const effDialerId = meta.dialerId || meta.dialerUpdate?.id;
     const effDialerPhone = meta.dialerPhone;
     const effDialerStatus = meta.dialerStatus || meta.dialerUpdate?.status;
+    const normalizedAudit = normalizeQaAuditForSync(newAudit, rmDirectory);
 
     const res = await mutateCloud({
       action: 'add_qa_audit',
-      audit: newAudit,
+      audit: normalizedAudit,
       ...(meta.isUpdate ? { isUpdate: true } : {}),
       ...(effDialerId ? { dialerId: effDialerId, dialerStatus: effDialerStatus } : {}),
       ...(effDialerPhone ? { dialerPhone: effDialerPhone, dialerStatus: effDialerStatus } : {}),
@@ -1275,10 +1284,10 @@ export function DataProvider({ children }) {
 
     const curQaOps = cacheSnapshotRef.current.qaOps || {};
     const existingAudits = curQaOps.qaAudits || qaAudits || [];
-    const targetId = res?.deduplicatedAuditId ?? (meta.isUpdate ? newAudit.id : null);
+    const targetId = res?.deduplicatedAuditId ?? (meta.isUpdate ? normalizedAudit.id : null);
     const nextAudits = targetId !== null && existingAudits.some((a) => String(a.id) === String(targetId))
-      ? existingAudits.map((a) => (String(a.id) === String(targetId) ? { ...a, ...newAudit, id: a.id } : a))
-      : [newAudit, ...existingAudits];
+      ? existingAudits.map((a) => (String(a.id) === String(targetId) ? { ...a, ...normalizedAudit, id: a.id } : a))
+      : [normalizedAudit, ...existingAudits];
 
     let nextDialer = curQaOps.dialerCalls || dialerCalls || [];
     if (effDialerId || effDialerPhone) {
@@ -1320,7 +1329,10 @@ export function DataProvider({ children }) {
 
   const addQaAuditsBulk = async (newAudits, mode = 'append', meta = {}) => {
     verifyWatermarkIntegrity();
-    const packed = await compressPayloadForUpload(newAudits);
+    const normalizedNewAudits = (Array.isArray(newAudits) ? newAudits : []).map((a) =>
+      normalizeQaAuditForSync(a, rmDirectory)
+    );
+    const packed = await compressPayloadForUpload(normalizedNewAudits);
     const res = await mutateCloud({
       action: 'import_qa',
       mode,
@@ -1336,7 +1348,7 @@ export function DataProvider({ children }) {
       if (p && d) seenAuditKeys.add(`${p}|${d}`);
     }
     const acceptedNew = [];
-    for (const item of newAudits) {
+    for (const item of normalizedNewAudits) {
       const p = String(item?.mobile_number || '').replace(/\D/g, '').slice(-10);
       const d = String(item?.audit_date || '').trim().slice(0, 10);
       const k = p && d ? `${p}|${d}` : '';
@@ -1355,7 +1367,7 @@ export function DataProvider({ children }) {
     cacheSnapshotRef.current.qaOps = { ...curQaOps, qaAudits: updatedAudits, uploadHistory: nextHistory };
 
     const uploadedQaMonths = new Set(
-      newAudits.map((a) => (a.audit_date || a.call_date || a.created_at || '').slice(0, 7)).filter((m) => m.length === 7)
+      normalizedNewAudits.map((a) => (a.audit_date || a.call_date || a.created_at || '').slice(0, 7)).filter((m) => m.length === 7)
     );
     if (uploadedQaMonths.size === 1) {
       selectMonth([...uploadedQaMonths][0]);
@@ -1973,13 +1985,20 @@ export function DataProvider({ children }) {
     if (!qaAudits || qaAudits.length === 0) return [];
     return qaAudits.map((a) => {
       const live = resolveByDir(a.rm_name, a.agent_id);
-      if (!live) return a;
+      if (!live) {
+        const resolvedTeam = a.team_name || a.franchise || '';
+        return resolvedTeam && a.franchise !== resolvedTeam
+          ? { ...a, team_name: resolvedTeam, franchise: resolvedTeam }
+          : a;
+      }
+      const resolvedTeam = live.team_name || a.team_name || a.franchise || '';
       return {
         ...a,
         rm_name: live.rm_name || a.rm_name,
         captain_name: live.captain_name || a.captain_name,
         manager_name: live.manager_name || a.manager_name,
-        team_name: live.team_name || a.team_name,
+        team_name: resolvedTeam,
+        franchise: resolvedTeam,
       };
     });
   }, [qaAudits, resolveByDir]);
@@ -2119,18 +2138,28 @@ export function DataProvider({ children }) {
     });
     setRmDirectory(updatedRms);
 
-    setQaAudits((prev) =>
-      prev.map((audit) =>
-        audit.rm_name && audit.rm_name.toLowerCase() === rmName.toLowerCase()
-          ? {
-              ...audit,
-              captain_name: newCaptain || audit.captain_name,
-              manager_name: newManager || audit.manager_name,
-              team_name: finalTeam || audit.team_name,
-            }
-          : audit
-      )
-    );
+    setQaAudits((prev) => {
+      const nextAudits = prev.map((audit) => {
+        if (audit.rm_name && audit.rm_name.toLowerCase() === rmName.toLowerCase()) {
+          const nextTeam = finalTeam || audit.team_name || audit.franchise || '';
+          return {
+            ...audit,
+            captain_name: newCaptain || audit.captain_name,
+            manager_name: newManager || audit.manager_name,
+            team_name: nextTeam,
+            franchise: nextTeam,
+          };
+        }
+        return audit;
+      });
+      if (cacheSnapshotRef.current.qaOps) {
+        cacheSnapshotRef.current.qaOps = {
+          ...cacheSnapshotRef.current.qaOps,
+          qaAudits: nextAudits,
+        };
+      }
+      return nextAudits;
+    });
 
     const tree = JSON.parse(JSON.stringify(hierarchy.tree || {}));
     for (const m in tree) {

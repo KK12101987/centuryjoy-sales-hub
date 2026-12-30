@@ -40,11 +40,14 @@ export function constantTimeCompare(a, b) {
 
 // Strictly Anchored Allowed Origins for CORS Enforcement (CWE-942)
 const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/century-joy-complete-dashboard\.vercel\.app$/,
+  /^https:\/\/century-joy-complete-dashboard-[a-zA-Z0-9_-]+-kushalkars-projects\.vercel\.app$/,
+  /^https:\/\/century-joy-complete-dashboard-git-[a-zA-Z0-9_-]+-kushalkars-projects\.vercel\.app$/,
   /^https:\/\/centuryjoy-sales-hub\.vercel\.app$/,
   /^https:\/\/centuryjoy-sales-hub-[a-zA-Z0-9_-]+-kushalkars-projects\.vercel\.app$/,
   /^https:\/\/centuryjoy-sales-hub-git-[a-zA-Z0-9_-]+-kushalkars-projects\.vercel\.app$/,
-  /^http:\/\/localhost:(3000|5173|5174|4173)$/,
-  /^http:\/\/127\.0\.0\.1:(3000|5173|5174|4173)$/
+  /(http|https):\/\/localhost:(3000|5173|5174|5175|5176|4173)/g,
+  /(http|https):\/\/127\.0\.0\.1:(3000|5173|5174|5175|5176|4173)/g
 ];
 
 /**

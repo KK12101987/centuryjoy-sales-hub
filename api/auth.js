@@ -88,6 +88,7 @@ export default async function handler(req, res) {
         publicModulesConfig
       });
     } catch (err) {
+      console.error('GET auth error:', err.message, err.stack);
       return sendSanitizedError(res, 500, 'Unable to verify authentication session.', err);
     }
   }
@@ -241,6 +242,7 @@ export default async function handler(req, res) {
         publicModulesConfig
       });
     } catch (err) {
+      console.error('POST auth error:', err.message, err.stack);
       return sendSanitizedError(res, 500, 'Authentication service failed.', err);
     }
   }

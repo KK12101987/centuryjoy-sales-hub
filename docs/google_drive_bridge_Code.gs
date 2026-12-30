@@ -88,11 +88,22 @@ function doPost(e) {
 
     if (action === 'read') {
       const files = folder.getFilesByName(safeName);
-      if (!files.hasNext()) {
+      let newestFile = null;
+      let newestTime = -1;
+      while (files.hasNext()) {
+        const f = files.next();
+        if (!f.isTrashed()) {
+          const ts = f.getLastUpdated().getTime();
+          if (ts >= newestTime) {
+            newestTime = ts;
+            newestFile = f;
+          }
+        }
+      }
+      if (!newestFile) {
         return jsonOut_({ ok: true, exists: false });
       }
-      const file = files.next();
-      const bytes = file.getBlob().getBytes();
+      const bytes = newestFile.getBlob().getBytes();
       return jsonOut_({
         ok: true,
         exists: true,
@@ -109,21 +120,35 @@ function doPost(e) {
         const contentType = String(body.contentType || 'application/octet-stream');
         const expectedEtag = body.expectedEtag || null;
         const files = folder.getFilesByName(safeName);
-
-        if (files.hasNext()) {
-          const file = files.next();
-          if (expectedEtag) {
-            const curEtag = computeSha1Hex_(file.getBlob().getBytes());
-            if (curEtag !== expectedEtag) {
-              return jsonOut_({ ok: false, code: 'PRECONDITION_FAILED', error: 'ETag mismatch.' });
-            }
+        const existingFiles = [];
+        while (files.hasNext()) {
+          const f = files.next();
+          if (!f.isTrashed()) {
+            existingFiles.push(f);
           }
-          // Replace in-place using DriveApp file trash + create (or setContent if text)
-          file.setTrashed(true);
+        }
+        existingFiles.sort(function (a, b) {
+          return b.getLastUpdated().getTime() - a.getLastUpdated().getTime();
+        });
+
+        if (existingFiles.length > 0 && expectedEtag) {
+          const curEtag = computeSha1Hex_(existingFiles[0].getBlob().getBytes());
+          if (curEtag !== expectedEtag) {
+            return jsonOut_({ ok: false, code: 'PRECONDITION_FAILED', error: 'ETag mismatch.' });
+          }
         }
 
         const blob = Utilities.newBlob(bytes, contentType, safeName);
-        folder.createFile(blob);
+        const createdFile = folder.createFile(blob);
+        const createdId = createdFile.getId();
+
+        for (let i = 0; i < existingFiles.length; i++) {
+          const prevFile = existingFiles[i];
+          if (prevFile.getId() !== createdId) {
+            prevFile.setTrashed(true);
+          }
+        }
+
         return jsonOut_({ ok: true, etag: computeSha1Hex_(bytes) });
       } finally {
         lock.releaseLock();
