@@ -25,6 +25,8 @@ import {
   sanitizeUserForClient
 } from './_store.js';
 import { extractQaParameters, normalizeQaAuditForSync } from '../src/utils/qaHelpers.js';
+import { canonicalNameKey } from '../src/utils/attendanceHelpers.js';
+import { normalizeTeamName } from '../src/utils/trainingHelpers.js';
 
 const require = createRequire(import.meta.url);
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -48,38 +50,108 @@ function normMobile10(val) {
   return digits.length >= 10 ? digits.slice(-10) : '';
 }
 
+function canonicalEmployeeNameKey(name = '') {
+  const key = canonicalNameKey(name);
+  if (key === 'shreyadiwanji') return 'sreyadiwanji';
+  return key;
+}
+
+function isSameEmployeeName(a = '', b = '') {
+  const aTrim = String(a || '').trim().toLowerCase();
+  const bTrim = String(b || '').trim().toLowerCase();
+  if (!aTrim || !bTrim) return false;
+  if (aTrim === bTrim) return true;
+  const aKey = canonicalEmployeeNameKey(aTrim);
+  const bKey = canonicalEmployeeNameKey(bTrim);
+  return Boolean(aKey && bKey && aKey === bKey);
+}
+
+function isPlaceholderTeam(val) {
+  const s = String(val || '').trim().toLowerCase();
+  return !s || s === 'unity' || s === 'centuryjoy' || s === 'digital joy';
+}
+
+function isPlaceholderCaptain(val) {
+  const s = String(val || '').trim().toLowerCase();
+  return !s || s === 'direct supervision';
+}
+
+function isPlaceholderManager(val) {
+  const s = String(val || '').trim().toLowerCase();
+  return !s || s === 'executive';
+}
+
+function removeFromHierarchyTree(tree, rmName) {
+  if (!tree || !rmName) return;
+  for (const mk of Object.keys(tree)) {
+    const capMap = tree[mk];
+    if (!capMap || typeof capMap !== 'object') continue;
+    for (const ck of Object.keys(capMap)) {
+      if (!Array.isArray(capMap[ck])) continue;
+      capMap[ck] = capMap[ck].filter((ag) => !isSameEmployeeName(ag, rmName));
+    }
+  }
+}
+
+function removeFromHierarchyLookup(lookup, rmName) {
+  if (!lookup || !rmName) return;
+  for (const k of Object.keys(lookup)) {
+    if (isSameEmployeeName(k, rmName) || isSameEmployeeName(lookup[k]?.member, rmName)) {
+      delete lookup[k];
+    }
+  }
+}
+
+function placeInHierarchy(hierarchy, rmName, managerName, captainName, teamName, isPhysical) {
+  if (!hierarchy) return;
+  hierarchy.tree = hierarchy.tree || {};
+  hierarchy.lookup = hierarchy.lookup || {};
+  removeFromHierarchyTree(hierarchy.tree, rmName);
+  removeFromHierarchyLookup(hierarchy.lookup, rmName);
+  if (isPhysical) return;
+  if (!managerName || isPlaceholderManager(managerName) || !teamName || isPlaceholderTeam(teamName)) return;
+  const capKey = (captainName && !isPlaceholderCaptain(captainName)) ? captainName : teamName;
+  hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
+  hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
+  if (!hierarchy.tree[managerName][capKey].some((ag) => isSameEmployeeName(ag, rmName))) {
+    hierarchy.tree[managerName][capKey].push(rmName);
+  }
+  hierarchy.lookup[rmName.toLowerCase()] = {
+    manager: managerName,
+    captain: capKey,
+    member: rmName,
+    team: teamName
+  };
+}
+
 function dedupeRmDirectoryList(rawDir = [], userList = []) {
   const userByName = new Map();
+  const userByCanon = new Map();
   const userByMob = new Map();
   const dialerOwnerFromUsers = new Map();
 
   for (const u of userList || []) {
     const nm = String(u.rmName || u.name || '').trim().toLowerCase();
+    const cKey = canonicalEmployeeNameKey(nm);
     const mob = normMobile10(u.mobile);
     if (nm) userByName.set(nm, u);
+    if (cKey && !userByCanon.has(cKey)) userByCanon.set(cKey, u);
     if (mob) userByMob.set(mob, u);
     if (u.dialerId && nm) dialerOwnerFromUsers.set(String(u.dialerId).trim().toLowerCase(), nm);
   }
 
-  // Group by 10-digit mobile first (if available), otherwise by normalized rm_name
+  // Group by canonical employee name first (so distinct employees sharing a mobile are never merged);
+  // fall back to 10-digit mobile only when rm_name is absent.
   const groups = new Map();
-  const nameToGroupKey = new Map();
 
   for (const r of rawDir || []) {
     if (!r) continue;
     const nm = String(r.rm_name || '').trim().toLowerCase();
+    const cKey = canonicalEmployeeNameKey(nm);
     const mob = normMobile10(r.mobile_number);
     if (!nm && !mob) continue;
 
-    let gKey = mob ? `mob:${mob}` : `name:${nm}`;
-    if (nm && nameToGroupKey.has(nm)) {
-      gKey = nameToGroupKey.get(nm);
-    } else if (mob && groups.has(`mob:${mob}`)) {
-      gKey = `mob:${mob}`;
-    } else if (nm && groups.has(`name:${nm}`)) {
-      gKey = `name:${nm}`;
-    }
-    if (nm) nameToGroupKey.set(nm, gKey);
+    const gKey = cKey ? `name:${cKey}` : (nm ? `raw:${nm}` : `mob:${mob}`);
     if (!groups.has(gKey)) groups.set(gKey, []);
     groups.get(gKey).push(r);
   }
@@ -88,8 +160,9 @@ function dedupeRmDirectoryList(rawDir = [], userList = []) {
   for (const rows of groups.values()) {
     const first = rows[0];
     const nm = String(first.rm_name || '').trim().toLowerCase();
+    const cKey = canonicalEmployeeNameKey(nm);
     const mob = normMobile10(first.mobile_number);
-    const uMatch = (mob && userByMob.get(mob)) || (nm && userByName.get(nm)) || null;
+    const uMatch = (nm && userByName.get(nm)) || (cKey && userByCanon.get(cKey)) || (!cKey && mob && userByMob.get(mob)) || null;
     const uDialer = String(uMatch?.dialerId || '').trim();
     const placeholderDialer = nm.replace(/\s+/g, '_');
 
@@ -109,20 +182,25 @@ function dedupeRmDirectoryList(rawDir = [], userList = []) {
       if (r.status === 'active') merged.status = 'active';
       if (r.rm_name) merged.rm_name = r.rm_name;
       if (r.employee_id) merged.employee_id = r.employee_id;
+      if (r.emp_id) merged.emp_id = r.emp_id;
       if (r.dialer_number) merged.dialer_number = r.dialer_number;
       if (r.mobile_number) merged.mobile_number = normMobile10(r.mobile_number) || r.mobile_number;
       if (r.joining_date) merged.joining_date = r.joining_date;
       if (r.leaving_date) merged.leaving_date = r.leaving_date;
       if (r.waba_status) merged.waba_status = r.waba_status;
       if (r.email) merged.email = r.email;
-      if (r.team_name) merged.team_name = r.team_name;
+      if (r.team_name) merged.team_name = normalizeTeamName(r.team_name);
       if (r.captain_name) merged.captain_name = r.captain_name;
       if (r.manager_name) merged.manager_name = r.manager_name;
       if (r.designation) merged.designation = r.designation;
+      if (r.pool) merged.pool = r.pool;
+      if (r.isPhysical !== undefined) merged.isPhysical = Boolean(r.isPhysical);
     }
+    if (merged.employee_id && !merged.emp_id) merged.emp_id = merged.employee_id;
+    if (merged.emp_id && !merged.employee_id) merged.employee_id = merged.emp_id;
     if (bestDialer) merged.dialer_id = bestDialer;
-    if (uMatch?.teamName) merged.team_name = uMatch.teamName;
-    if (uMatch?.email) merged.email = uMatch.email;
+    if (uMatch?.teamName) merged.team_name = normalizeTeamName(uMatch.teamName);
+    if (uMatch?.email && merged.email !== '') merged.email = uMatch.email;
     cleaned.push(merged);
   }
   return cleaned;
@@ -164,14 +242,6 @@ function canConductAudits(u) {
   if (u.role === 'manager' || u.role === 'captain' || u.role === 'viewer') return false;
   if (u.role === 'admin') return true;
   return AUTHORIZED_AUDITOR_EMAILS.includes((u.email || '').toLowerCase().trim());
-}
-
-function normalizeTeamName(name) {
-  if (!name) return name;
-  const clean = String(name).trim();
-  if (/^unity[-_\s]*2$/i.test(clean) || /^unity[-_\s]*ii$/i.test(clean)) return 'Unity-II';
-  if (/^unity[-_\s]*1$/i.test(clean) || /^unity[-_\s]*i$/i.test(clean)) return 'Unity-I';
-  return clean;
 }
 
 function buildUploadLogEntry(meta, fallbackUser) {
@@ -1307,7 +1377,36 @@ export default async function handler(req, res) {
       const allowedStatuses = new Set(['scheduled', 'ongoing', 'completed', 'cancelled', 'Ongoing', 'Completed']);
       const status = allowedStatuses.has(b.status) ? b.status : 'ongoing';
       const days = Array.isArray(b.days) ? b.days.map((d) => String(d).trim()).filter(Boolean) : [startDate];
-      const records = Array.isArray(b.records) ? b.records : [];
+      const rawRecords = Array.isArray(b.records) ? b.records : [];
+      for (const rec of rawRecords) {
+        if (!rec || typeof rec !== 'object') continue;
+        const rName = String(rec.rmName || rec.rm_name || '');
+        const rEmpId = String(rec.employeeId || rec.employee_id || rec.emp_id || '');
+        if (/[<>]/.test(rName) || /[<>]/.test(rEmpId)) {
+          return sendSanitizedError(res, 400, 'Employee name and ID must not contain < or > characters.');
+        }
+      }
+      const records = rawRecords.map((rec) => {
+        if (!rec || typeof rec !== 'object') return rec;
+        const rawPool = String(rec.pool || '').trim();
+        const isPhys = Boolean(rec.isPhysical) || rawPool.toLowerCase().includes('physical');
+        return {
+          ...rec,
+          rmName: String(rec.rmName || rec.rm_name || '').replace(/\s+/g, ' ').trim(),
+          employeeId: String(rec.employeeId || rec.employee_id || rec.emp_id || '').trim(),
+          team: normalizeTeamName(String(rec.team || rec.team_name || '').trim()),
+          captain: String(rec.captain || rec.captain_name || '').trim(),
+          manager: String(rec.manager || rec.manager_name || '').trim(),
+          pool: isPhys ? 'Physical Joy' : (rawPool || 'Digital Joy'),
+          isPhysical: isPhys,
+          email: String(rec.email || '').trim().toLowerCase(),
+          mobile: String(rec.mobile || rec.mobile_number || '').trim(),
+          joiningDate: String(rec.joiningDate || rec.joining_date || '').trim(),
+          dialerId: String(rec.dialerId || rec.dialer_id || '').trim(),
+          dialerNumber: String(rec.dialerNumber || rec.dialer_number || '').trim(),
+          wabaStatus: String(rec.wabaStatus || rec.waba_status || '').trim()
+        };
+      });
       const trainers = Array.isArray(b.trainers) && b.trainers.length > 0
         ? b.trainers.map((t) => String(t).trim()).filter(Boolean)
         : [String(b.trainerName || actor.name).trim()].filter(Boolean);
@@ -1318,7 +1417,9 @@ export default async function handler(req, res) {
       const nowIso = new Date().toISOString();
       const { data: qaOps, manifest } = await updateDomain('qaOps', (cur) => {
         const list = Array.isArray(cur.trainingBatches) ? [...cur.trainingBatches] : [];
-        const existingIdx = b.id ? list.findIndex((x) => String(x.id) === String(b.id) || x.batchNo === b.batchNo) : -1;
+        const existingIdx = b.id
+          ? list.findIndex((x) => String(x.id) === String(b.id) || (b.batchNo && x.batchNo === b.batchNo))
+          : (b.batchNo ? list.findIndex((x) => x.batchNo === b.batchNo) : -1);
 
         let batchNo = String(b.batchNo || '').trim();
         if (!batchNo) {
@@ -1380,19 +1481,20 @@ export default async function handler(req, res) {
           list.unshift(savedBatch);
         }
         return { ...cur, trainingBatches: list };
-      });
+      }, { bumpManifest: records.length === 0 });
 
       let syncedGov = null;
       let latestManifest = manifest;
       if (records.length > 0) {
         const govResult = await updateDomain('governance', (cur) => {
           const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+          const users = Array.isArray(cur.users) ? [...cur.users] : [];
           const capMeta = new Map();
           for (const r of dir) {
             const c = String(r.captain_name || '').trim();
-            const t = String(r.team_name || '').trim();
+            const t = normalizeTeamName(String(r.team_name || '').trim());
             const m = String(r.manager_name || '').trim();
-            if (c && t && r.status !== 'inactive' && !capMeta.has(c.toLowerCase())) {
+            if (c && t && r.status !== 'inactive' && !isPlaceholderCaptain(c) && !isPlaceholderTeam(t) && !capMeta.has(c.toLowerCase())) {
               capMeta.set(c.toLowerCase(), { captain: c, team: t, manager: m });
             }
           }
@@ -1403,57 +1505,114 @@ export default async function handler(req, res) {
           let changed = false;
 
           for (const rec of records) {
-            const rmName = String(rec.rmName || '').trim();
+            const rmName = String(rec.rmName || '').replace(/\s+/g, ' ').trim();
             if (!rmName) continue;
             const empId = String(rec.employeeId || '').trim();
             const isPhysical = Boolean(rec.isPhysical) || String(rec.pool || '').toLowerCase().includes('physical');
             const pool = isPhysical ? 'Physical Joy' : (String(rec.pool || '').trim() || 'Digital Joy');
             const rawCap = String(rec.captain || '').trim();
-            const meta = (!isPhysical && rawCap) ? capMeta.get(rawCap.toLowerCase()) : null;
-            const managerName = meta?.manager || String(rec.manager || '').trim() || 'Executive';
-            const captainName = isPhysical ? '— (Physical)' : (meta?.captain || rawCap);
+            const rawTeam = normalizeTeamName(String(rec.team || '').trim());
+            const rawMgr = String(rec.manager || '').trim();
+            const meta = (!isPhysical && rawCap && !isPlaceholderCaptain(rawCap)) ? capMeta.get(rawCap.toLowerCase()) : null;
+            const managerName = (!isPlaceholderManager(rawMgr) ? rawMgr : '') || meta?.manager || 'Executive';
+            const captainName = isPhysical ? '— (Physical)' : ((!isPlaceholderCaptain(rawCap) ? rawCap : '') || meta?.captain || '');
             const teamName = isPhysical
-              ? (managerName ? `${managerName} - Physical Team` : 'Physical Team')
-              : (meta?.team || String(rec.team || '').trim() || 'CenturyJoy');
+              ? (!isPlaceholderTeam(rawTeam) ? rawTeam : (managerName && !isPlaceholderManager(managerName) ? `${managerName} - Physical Team` : 'Physical Team'))
+              : (!isPlaceholderTeam(rawTeam) ? rawTeam : (meta?.team || 'CenturyJoy'));
             const joiningDate = String(rec.joiningDate || '').trim();
             const email = String(rec.email || '').trim().toLowerCase();
-            const mobile = String(rec.mobile || '').trim();
+            const mobile = normMobile10(rec.mobile) || String(rec.mobile || '').trim();
+            const dialerId = String(rec.dialerId || '').trim();
+            const dialerNumber = normMobile10(rec.dialerNumber);
+            const wabaStatus = ['Connected', 'Not Connected', 'Pending'].includes(rec.wabaStatus) ? rec.wabaStatus : '';
 
-            const idx = dir.findIndex((r) =>
-              (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase() ||
-              (empId && r.employee_id && String(r.employee_id).toLowerCase().trim() === empId.toLowerCase())
-            );
+            let idx = dir.findIndex((r) => isSameEmployeeName(r.rm_name, rmName));
+            if (idx === -1 && empId) {
+              idx = dir.findIndex((r) => {
+                const rEmp = String(r.employee_id || r.emp_id || '').trim().toLowerCase();
+                return rEmp && rEmp === empId.toLowerCase();
+              });
+            }
 
             if (idx !== -1) {
               const curRec = dir[idx];
+              const resolvedEmpId = String(curRec.employee_id || curRec.emp_id || empId || '').trim();
+              const curTeamNorm = normalizeTeamName(curRec.team_name || '');
+              const filledTeam = isPlaceholderTeam(curTeamNorm) && !isPlaceholderTeam(teamName);
+              const filledCap = isPlaceholderCaptain(curRec.captain_name) && !isPlaceholderCaptain(captainName);
+              const filledMgr = isPlaceholderManager(curRec.manager_name) && !isPlaceholderManager(managerName);
+
+              const nextTeam = filledTeam ? teamName : (curTeamNorm || teamName);
+              const nextCap = filledCap ? captainName : (curRec.captain_name || captainName);
+              const nextMgr = filledMgr ? managerName : (curRec.manager_name || managerName);
+              const hasAssignedScope = !isPlaceholderTeam(curTeamNorm) || !isPlaceholderCaptain(curRec.captain_name) || !isPlaceholderManager(curRec.manager_name);
+              const curIsPhys = Boolean(curRec.isPhysical) || String(curRec.pool || '').toLowerCase().includes('physical') || curTeamNorm.toLowerCase().includes('physical');
+              const nextPool = curRec.pool || (curIsPhys ? 'Physical Joy' : (hasAssignedScope ? 'Digital Joy' : pool));
+              const nextIsPhysical = (curRec.pool || hasAssignedScope) ? curIsPhys : Boolean(curIsPhys || isPhysical);
+              const nextEmail = curRec.email || (EMAIL_REGEX.test(email) ? email : '');
+
               const nextRec = {
                 ...curRec,
-                employee_id: curRec.employee_id || empId,
+                employee_id: resolvedEmpId,
+                emp_id: resolvedEmpId,
                 joining_date: curRec.joining_date || joiningDate,
-                email: curRec.email || email,
+                email: nextEmail,
                 mobile_number: curRec.mobile_number || mobile,
-                team_name: (curRec.team_name && curRec.team_name.toLowerCase() !== 'unity') ? curRec.team_name : teamName,
-                captain_name: curRec.captain_name || captainName,
-                manager_name: curRec.manager_name || managerName,
-                isPhysical: Boolean(curRec.isPhysical || isPhysical),
-                pool: curRec.pool || pool
+                dialer_id: curRec.dialer_id || dialerId,
+                dialer_number: curRec.dialer_number || dialerNumber,
+                waba_status: curRec.waba_status || wabaStatus,
+                team_name: nextTeam,
+                captain_name: nextCap,
+                manager_name: nextMgr,
+                isPhysical: nextIsPhysical,
+                pool: nextPool
               };
+
               if (JSON.stringify(nextRec) !== JSON.stringify(curRec)) {
                 dir[idx] = nextRec;
                 changed = true;
               }
+
+              const assignmentFilled = filledTeam || filledCap || filledMgr;
+              if (assignmentFilled && !nextIsPhysical) {
+                placeInHierarchy(hierarchy, curRec.rm_name || rmName, nextMgr, nextCap, nextTeam, false);
+                changed = true;
+              }
+
+              if (assignmentFilled || (!curRec.employee_id && resolvedEmpId)) {
+                const uIdx = users.findIndex((u) =>
+                  isSameEmployeeName(u.rmName || u.name, curRec.rm_name || rmName) ||
+                  (nextEmail && (u.email || '').toLowerCase() === nextEmail)
+                );
+                if (uIdx !== -1) {
+                  const u = users[uIdx];
+                  const nextU = { ...u };
+                  if (!u.employeeId && resolvedEmpId) nextU.employeeId = resolvedEmpId;
+                  if (filledTeam) nextU.teamName = nextTeam;
+                  if (filledCap && u.role === 'rm') nextU.captainKey = nextCap;
+                  if (filledMgr && u.role !== 'manager') nextU.managerKey = nextMgr;
+                  if (JSON.stringify(nextU) !== JSON.stringify(u)) {
+                    users[uIdx] = nextU;
+                    changed = true;
+                  }
+                }
+              }
             } else {
               const maxId = dir.reduce((m, r) => Math.max(m, Number(r.id) || 0), 200);
+              const validEmail = EMAIL_REGEX.test(email) ? email : '';
               dir.push({
                 id: maxId + 1,
                 rm_name: rmName,
                 employee_id: empId,
+                emp_id: empId,
                 team_name: teamName,
                 captain_name: captainName || teamName,
                 mobile_number: mobile,
-                dialer_id: '',
+                dialer_id: dialerId,
+                dialer_number: dialerNumber,
+                waba_status: wabaStatus || 'Pending',
                 manager_name: managerName,
-                email,
+                email: validEmail,
                 joining_date: joiningDate || startDate,
                 leaving_date: '',
                 emp_status: 'ACTIVE',
@@ -1461,28 +1620,61 @@ export default async function handler(req, res) {
                 isPhysical,
                 pool
               });
-              const capKey = captainName || teamName;
-              hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
-              hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
-              if (!hierarchy.tree[managerName][capKey].includes(rmName)) {
-                hierarchy.tree[managerName][capKey].push(rmName);
+              placeInHierarchy(hierarchy, rmName, managerName, captainName || teamName, teamName, isPhysical);
+
+              if (!isPhysical && validEmail) {
+                const hasUser = users.some((u) =>
+                  (u.email || '').toLowerCase() === validEmail ||
+                  isSameEmployeeName(u.rmName || u.name, rmName)
+                );
+                if (!hasUser) {
+                  const rawPwd = generateTemporaryPassword();
+                  const cred = hashPassword(rawPwd);
+                  const capKey = captainName || teamName;
+                  users.push({
+                    name: escapeHtml(rmName.slice(0, 100)),
+                    email: validEmail,
+                    role: 'rm',
+                    rmName,
+                    employeeId: empId,
+                    dialerId: dialerId || null,
+                    dialerNumber: dialerNumber || '',
+                    wabaStatus: wabaStatus || 'Pending',
+                    mobile,
+                    managerKey: managerName,
+                    captainKey: capKey,
+                    teamName,
+                    designation: `Relationship Manager (${teamName})`,
+                    permittedModules: ['l2', 'productivity', 'qa'],
+                    mustChangePassword: true,
+                    passwordChanged: false,
+                    passwordSalt: cred.salt,
+                    passwordHash: cred.hash,
+                    status: 'active',
+                    isProtected: false,
+                    createdAt: new Date().toISOString()
+                  });
+                }
               }
-              hierarchy.lookup[rmName.toLowerCase()] = { manager: managerName, captain: capKey, member: rmName, team: teamName };
               changed = true;
             }
           }
 
-          return changed ? { ...cur, rmDirectory: dir, hierarchy } : cur;
-        });
+          return changed ? { ...cur, rmDirectory: dir, hierarchy, users } : cur;
+        }, { bumpManifest: false });
         syncedGov = govResult.data;
-        latestManifest = govResult.manifest;
+        latestManifest = await bumpManifestVersions(['qaOps', 'governance']);
       }
 
       return res.status(200).json({
         success: true,
         batch: savedBatch,
         trainingBatches: qaOps.trainingBatches || [],
-        ...(syncedGov ? { rmDirectory: syncedGov.rmDirectory, hierarchy: syncedGov.hierarchy } : {}),
+        ...(syncedGov ? {
+          rmDirectory: syncedGov.rmDirectory,
+          hierarchy: syncedGov.hierarchy,
+          users: (syncedGov.users || []).map(sanitizeUserForClient)
+        } : {}),
         versions: latestManifest.versions
       });
     }
@@ -1512,17 +1704,23 @@ export default async function handler(req, res) {
       const isPhysical = Boolean(rm.isPhysical) || String(rm.pool || '').toLowerCase().includes('physical');
       const pool = isPhysical ? 'Physical Joy' : 'Digital Joy';
       const skipUserAccount = isPhysical || Boolean(rm.skipUserAccount);
-      const rmName = String(rm.rm_name || '').trim();
+      const rmName = String(rm.rm_name || '').replace(/\s+/g, ' ').trim();
       const email = String(rm.email || '').trim().toLowerCase();
       const mobile = String(rm.mobile_number || '').trim();
       const employeeId = String(rm.employee_id || '').trim();
+      if (/[<>]/.test(rmName) || /[<>]/.test(employeeId)) {
+        return sendSanitizedError(res, 400, 'Employee name and ID must not contain < or > characters.');
+      }
+      if (rm.email !== undefined && String(rm.email).trim() !== '' && !EMAIL_REGEX.test(email)) {
+        return sendSanitizedError(res, 400, 'Invalid email address format.');
+      }
       const dialerId = String(rm.dialer_id || '').trim(); // Optional
       const dialerNumber = String(rm.dialer_number || '').replace(/\D/g, '').slice(-10); // Optional Soft Phone
       const wabaStatus = ['Connected', 'Not Connected', 'Pending'].includes(rm.waba_status) ? rm.waba_status : 'Pending'; // Optional
       const managerName = String(rm.manager_name || '').trim();
       const teamName = isPhysical
-        ? (String(rm.team_name || '').trim() || (managerName ? `${managerName} - Physical Team` : 'Physical Team'))
-        : String(rm.team_name || '').trim();
+        ? (normalizeTeamName(rm.team_name) || (managerName ? `${managerName} - Physical Team` : 'Physical Team'))
+        : normalizeTeamName(rm.team_name);
       const captainName = isPhysical
         ? '— (Physical)'
         : String(rm.captain_name || '').trim();
@@ -1534,20 +1732,27 @@ export default async function handler(req, res) {
 
       const rawTempPwd = skipUserAccount ? null : generateTemporaryPassword();
       const cred = skipUserAccount ? null : hashPassword(rawTempPwd);
-      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+      const { data: gov } = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
         const mob10 = normMobile10(mobile);
-        if (dir.some((r) => (mob10 && normMobile10(r.mobile_number) === mob10) || (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase())) {
-          throw new Error(`Employee "${rmName}" (or mobile ${mob10 || mobile}) already exists in the directory. Use Employee Lifecycle Edit instead.`);
+        const empKey = employeeId.toLowerCase();
+        const dup = dir.find((r) =>
+          (mob10 && normMobile10(r.mobile_number) === mob10) ||
+          (empKey && String(r.employee_id || r.emp_id || '').trim().toLowerCase() === empKey) ||
+          isSameEmployeeName(r.rm_name, rmName)
+        );
+        if (dup) {
+          throw new Error(`Employee "${rmName}" (or ID ${employeeId} / mobile ${mob10 || mobile}) already exists in the directory. Use Employee Lifecycle Edit instead.`);
         }
         const nextId = dir.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 300) + 1;
         dir.unshift({
           id: nextId,
           rm_name: rmName,
           employee_id: employeeId,
+          emp_id: employeeId,
           team_name: teamName,
           captain_name: captainName || teamName,
-          mobile_number: mobile,
+          mobile_number: mob10 || mobile,
           dialer_id: dialerId,
           dialer_number: dialerNumber,
           waba_status: wabaStatus,
@@ -1562,17 +1767,7 @@ export default async function handler(req, res) {
         });
 
         const hierarchy = cur.hierarchy ? JSON.parse(JSON.stringify(cur.hierarchy)) : { tree: {}, lookup: {}, aliases: {} };
-        if (!isPhysical) {
-          hierarchy.tree = hierarchy.tree || {};
-          hierarchy.tree[managerName] = hierarchy.tree[managerName] || {};
-          const capKey = captainName || teamName;
-          hierarchy.tree[managerName][capKey] = hierarchy.tree[managerName][capKey] || [];
-          if (!hierarchy.tree[managerName][capKey].includes(rmName)) {
-            hierarchy.tree[managerName][capKey].push(rmName);
-          }
-          hierarchy.lookup = hierarchy.lookup || {};
-          hierarchy.lookup[rmName.toLowerCase()] = { manager: managerName, captain: capKey, member: rmName, team: teamName };
-        }
+        placeInHierarchy(hierarchy, rmName, managerName, captainName || teamName, teamName, isPhysical);
 
         const users = Array.isArray(cur.users) ? [...cur.users] : [];
         if (!skipUserAccount && cred && !users.some((u) => (u.email || '').toLowerCase() === email)) {
@@ -1586,7 +1781,7 @@ export default async function handler(req, res) {
             dialerId: dialerId || null,
             dialerNumber: dialerNumber || '',
             wabaStatus,
-            mobile,
+            mobile: mob10 || mobile,
             managerKey: managerName,
             captainKey: capKey,
             teamName,
@@ -1603,15 +1798,59 @@ export default async function handler(req, res) {
         }
 
         return { ...cur, rmDirectory: dir, hierarchy, users };
-      });
+      }, { bumpManifest: false });
+
+      let updatedTrainingBatches = null;
+      const { data: qaCurrent } = await readDomain('qaOps', { forceFresh: true });
+      const empKey = employeeId.toLowerCase();
+      const hasMatchingBatchRecord = (qaCurrent?.trainingBatches || []).some((batch) =>
+        (batch.records || []).some((rec) =>
+          isSameEmployeeName(rec.rmName, rmName) ||
+          (empKey && String(rec.employeeId || '').trim().toLowerCase() === empKey)
+        )
+      );
+
+      let latestManifest;
+      if (hasMatchingBatchRecord) {
+        const qaRes = await updateDomain('qaOps', (cur) => ({
+          ...cur,
+          trainingBatches: (cur.trainingBatches || []).map((batch) => ({
+            ...batch,
+            records: (batch.records || []).map((rec) => {
+              const matched = isSameEmployeeName(rec.rmName, rmName) ||
+                (empKey && String(rec.employeeId || '').trim().toLowerCase() === empKey);
+              if (!matched) return rec;
+              return {
+                ...rec,
+                rmName,
+                employeeId,
+                team: teamName,
+                captain: captainName || teamName,
+                manager: managerName,
+                email: email || rec.email || '',
+                mobile: normMobile10(mobile) || mobile || rec.mobile || '',
+                joiningDate: joiningDate || rec.joiningDate || '',
+                pool,
+                isPhysical,
+                attendanceByDate: rec.attendanceByDate ? { ...rec.attendanceByDate } : {}
+              };
+            })
+          }))
+        }), { bumpManifest: false });
+        updatedTrainingBatches = qaRes.data.trainingBatches || [];
+        latestManifest = await bumpManifestVersions(['governance', 'qaOps']);
+      } else {
+        latestManifest = await bumpManifestVersions(['governance']);
+      }
 
       return res.status(200).json({
         success: true,
         rmDirectory: gov.rmDirectory,
         hierarchy: gov.hierarchy,
         users: (gov.users || []).map(sanitizeUserForClient),
+        ...(updatedTrainingBatches !== null ? { trainingBatches: updatedTrainingBatches } : {}),
         temporaryPassword: rawTempPwd,
-        versions: manifest.versions
+        versions: latestManifest.versions
       });
     }
 
@@ -1619,68 +1858,262 @@ export default async function handler(req, res) {
       if (!['admin', 'hr_trainer'].includes(actor.role)) {
         return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can update employee lifecycle details.');
       }
-      const rmName = String(body.rm_name || '').trim();
+      const rmName = String(body.rm_name || '').replace(/\s+/g, ' ').trim();
       if (!rmName) return sendSanitizedError(res, 400, 'Employee name is required.');
 
       const employeeId = body.employee_id !== undefined ? String(body.employee_id || '').trim() : undefined;
+      if (/[<>]/.test(rmName) || (employeeId !== undefined && /[<>]/.test(employeeId))) {
+        return sendSanitizedError(res, 400, 'Employee name and ID must not contain < or > characters.');
+      }
       const dialerId = body.dialer_id !== undefined ? String(body.dialer_id || '').trim() : undefined;
       const dialerNumber = body.dialer_number !== undefined ? String(body.dialer_number || '').replace(/\D/g, '').slice(-10) : undefined;
       const mobileNumber = body.mobile_number !== undefined ? String(body.mobile_number || '').replace(/\D/g, '').slice(-10) : undefined;
       const email = body.email !== undefined ? String(body.email || '').trim().toLowerCase() : undefined;
+      if (email !== undefined && email !== '' && !EMAIL_REGEX.test(email)) {
+        return sendSanitizedError(res, 400, 'Invalid email address format.');
+      }
       const wabaStatus = body.waba_status !== undefined && ['Connected', 'Not Connected', 'Pending'].includes(body.waba_status) ? body.waba_status : undefined;
       const joiningDate = body.joining_date !== undefined ? String(body.joining_date || '').trim() : undefined;
       const leavingDate = body.leaving_date !== undefined ? String(body.leaving_date || '').trim() : undefined;
+      const teamName = body.team_name !== undefined ? normalizeTeamName(body.team_name) : undefined;
+      const captainName = body.captain_name !== undefined ? String(body.captain_name || '').trim() : undefined;
+      const managerName = body.manager_name !== undefined ? String(body.manager_name || '').trim() : undefined;
+      const isPhysicalInput = body.isPhysical !== undefined
+        ? Boolean(body.isPhysical)
+        : (body.pool !== undefined ? String(body.pool || '').toLowerCase().includes('physical') : undefined);
+      const poolInput = body.pool !== undefined
+        ? ((String(body.pool || '').toLowerCase().includes('physical') || isPhysicalInput) ? 'Physical Joy' : 'Digital Joy')
+        : (isPhysicalInput !== undefined ? (isPhysicalInput ? 'Physical Joy' : 'Digital Joy') : undefined);
 
-      const { data: gov, manifest } = await updateDomain('governance', (cur) => {
+      let updatedRmRec = null;
+      let provisionedTempPwd = null;
+
+      const { data: gov } = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+        const empKey = employeeId ? employeeId.toLowerCase() : '';
         const mobKey = normMobile10(body.mobile_number);
-        const idx = dir.findIndex((r) =>
-          (mobKey && normMobile10(r.mobile_number) === mobKey) ||
-          (r.rm_name || '').toLowerCase().trim() === rmName.toLowerCase()
-        );
-        if (idx === -1) throw new Error(`Employee "${rmName}" not found.`);
 
-        const nextRec = { ...dir[idx] };
-        if (employeeId !== undefined) nextRec.employee_id = employeeId;
-        if (dialerId !== undefined) nextRec.dialer_id = dialerId;
-        if (dialerNumber !== undefined) nextRec.dialer_number = dialerNumber;
-        if (mobileNumber !== undefined) nextRec.mobile_number = mobileNumber;
-        if (email !== undefined && EMAIL_REGEX.test(email)) nextRec.email = email;
-        if (wabaStatus !== undefined) nextRec.waba_status = wabaStatus;
-        if (joiningDate !== undefined) nextRec.joining_date = joiningDate;
-        if (leavingDate !== undefined) {
-          nextRec.leaving_date = leavingDate;
-          if (leavingDate) {
-            nextRec.status = 'inactive';
-            nextRec.emp_status = 'SEPARATED';
-          } else {
-            nextRec.status = 'active';
-            nextRec.emp_status = 'ACTIVE';
-          }
+        // Precedence: match by rm_name (canonicalNameKey / lowercase) or employee_id FIRST; mobile only as fallback
+        let idx = dir.findIndex((r) => isSameEmployeeName(r.rm_name, rmName));
+        if (idx === -1 && empKey) {
+          idx = dir.findIndex((r) => {
+            const rEmp = String(r.employee_id || r.emp_id || '').trim().toLowerCase();
+            return rEmp && rEmp === empKey;
+          });
         }
-        dir[idx] = nextRec;
+        if (idx === -1 && mobKey) {
+          idx = dir.findIndex((r) => normMobile10(r.mobile_number) === mobKey);
+        }
 
-        const users = (cur.users || []).map((u) => {
-          const match = (u.rmName || '').toLowerCase().trim() === rmName.toLowerCase() || (u.name || '').toLowerCase().trim() === rmName.toLowerCase();
-          if (!match) return u;
+        let prevEmail = '';
+        let targetRmName = rmName;
+        let nextRec;
+
+        if (idx === -1) {
+          // Upsert-if-missing from trainingBatches / dailyAttendance
+          const maxId = dir.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 300);
+          const resolvedIsPhys = Boolean(isPhysicalInput);
+          const resolvedPool = poolInput || (resolvedIsPhys ? 'Physical Joy' : 'Digital Joy');
+          const resolvedMgr = managerName || 'Executive';
+          const resolvedTeam = resolvedIsPhys
+            ? (teamName || `${resolvedMgr} - Physical Team`)
+            : (teamName || 'CenturyJoy');
+          const resolvedCap = resolvedIsPhys
+            ? '— (Physical)'
+            : (captainName || resolvedTeam);
+          nextRec = {
+            id: maxId + 1,
+            rm_name: rmName,
+            employee_id: employeeId || '',
+            emp_id: employeeId || '',
+            team_name: resolvedTeam,
+            captain_name: resolvedCap,
+            manager_name: resolvedMgr,
+            mobile_number: mobileNumber || '',
+            dialer_id: dialerId || '',
+            dialer_number: dialerNumber || '',
+            waba_status: wabaStatus || 'Pending',
+            email: (email && EMAIL_REGEX.test(email)) ? email : '',
+            joining_date: joiningDate || new Date().toISOString().slice(0, 10),
+            leaving_date: leavingDate || '',
+            emp_status: leavingDate ? 'SEPARATED' : 'ACTIVE',
+            status: leavingDate ? 'inactive' : 'active',
+            isPhysical: resolvedIsPhys,
+            pool: resolvedPool,
+            designation: `Relationship Manager (${resolvedTeam})`
+          };
+          dir.push(nextRec);
+        } else {
+          prevEmail = String(dir[idx].email || '').trim().toLowerCase();
+          targetRmName = dir[idx].rm_name || rmName;
+          nextRec = { ...dir[idx] };
+          if (employeeId !== undefined) {
+            nextRec.employee_id = employeeId;
+            nextRec.emp_id = employeeId;
+          } else if (nextRec.employee_id && !nextRec.emp_id) {
+            nextRec.emp_id = nextRec.employee_id;
+          }
+          if (dialerId !== undefined) nextRec.dialer_id = dialerId;
+          if (dialerNumber !== undefined) nextRec.dialer_number = dialerNumber;
+          if (mobileNumber !== undefined) nextRec.mobile_number = mobileNumber;
+          if (email !== undefined) nextRec.email = email;
+          if (wabaStatus !== undefined) nextRec.waba_status = wabaStatus;
+          if (joiningDate !== undefined) nextRec.joining_date = joiningDate;
+          if (poolInput !== undefined) nextRec.pool = poolInput;
+          if (isPhysicalInput !== undefined) nextRec.isPhysical = isPhysicalInput;
+          if (teamName !== undefined && teamName) nextRec.team_name = teamName;
+          if (captainName !== undefined && captainName) nextRec.captain_name = captainName;
+          if (managerName !== undefined && managerName) nextRec.manager_name = managerName;
+          if (nextRec.isPhysical && (captainName === undefined || !nextRec.captain_name)) {
+            nextRec.captain_name = '— (Physical)';
+          }
+          if (teamName && (!nextRec.designation || /^relationship manager/i.test(nextRec.designation))) {
+            nextRec.designation = `Relationship Manager (${nextRec.team_name})`;
+          }
+          if (leavingDate !== undefined) {
+            nextRec.leaving_date = leavingDate;
+            if (leavingDate) {
+              nextRec.status = 'inactive';
+              nextRec.emp_status = 'SEPARATED';
+            } else {
+              nextRec.status = 'active';
+              nextRec.emp_status = 'ACTIVE';
+            }
+          }
+          dir[idx] = nextRec;
+        }
+
+        updatedRmRec = nextRec;
+
+        // Update users BEFORE calling dedupeRmDirectoryList(dir, users)
+        const users = Array.isArray(cur.users) ? [...cur.users] : [];
+        let uIdx = users.findIndex((u) =>
+          isSameEmployeeName(u.rmName || u.name, targetRmName) ||
+          isSameEmployeeName(u.rmName || u.name, rmName)
+        );
+        if (uIdx === -1 && prevEmail) {
+          uIdx = users.findIndex((u) => (u.email || '').toLowerCase() === prevEmail);
+        }
+
+        if (uIdx !== -1) {
+          const u = users[uIdx];
           const nextU = { ...u };
           if (employeeId !== undefined) nextU.employeeId = employeeId;
           if (dialerId !== undefined) nextU.dialerId = dialerId || null;
           if (dialerNumber !== undefined) nextU.dialerNumber = dialerNumber;
           if (mobileNumber !== undefined) nextU.mobile = mobileNumber;
           if (wabaStatus !== undefined) nextU.wabaStatus = wabaStatus;
+          if (email !== undefined && EMAIL_REGEX.test(email)) {
+            const emailConflict = users.some((other, oi) => oi !== uIdx && (other.email || '').toLowerCase() === email);
+            if (!emailConflict) nextU.email = email;
+          }
+          if (nextRec.team_name) nextU.teamName = nextRec.team_name;
+          if (u.role === 'rm') {
+            if (nextRec.captain_name) nextU.captainKey = nextRec.captain_name;
+            if (nextRec.manager_name) nextU.managerKey = nextRec.manager_name;
+            if (nextRec.team_name) nextU.designation = `Relationship Manager (${nextRec.team_name})`;
+          }
+          if (isPhysicalInput !== undefined) nextU.isPhysicalOnly = Boolean(nextRec.isPhysical);
           if (leavingDate !== undefined) nextU.status = leavingDate ? 'inactive' : 'active';
-          return nextU;
-        });
+          users[uIdx] = nextU;
+        } else if (!nextRec.isPhysical && EMAIL_REGEX.test(nextRec.email || '') && nextRec.status !== 'inactive') {
+          const targetEmail = nextRec.email.toLowerCase();
+          if (!users.some((u) => (u.email || '').toLowerCase() === targetEmail)) {
+            const rawPwd = generateTemporaryPassword();
+            const cred = hashPassword(rawPwd);
+            provisionedTempPwd = rawPwd;
+            const capKey = nextRec.captain_name || nextRec.team_name;
+            users.push({
+              name: escapeHtml(nextRec.rm_name.slice(0, 100)),
+              email: targetEmail,
+              role: 'rm',
+              rmName: nextRec.rm_name,
+              employeeId: nextRec.employee_id || '',
+              dialerId: nextRec.dialer_id || null,
+              dialerNumber: nextRec.dialer_number || '',
+              wabaStatus: nextRec.waba_status || 'Pending',
+              mobile: nextRec.mobile_number || '',
+              managerKey: nextRec.manager_name || 'Executive',
+              captainKey: capKey,
+              teamName: nextRec.team_name,
+              designation: `Relationship Manager (${nextRec.team_name})`,
+              permittedModules: ['l2', 'productivity', 'qa'],
+              mustChangePassword: true,
+              passwordChanged: false,
+              passwordSalt: cred.salt,
+              passwordHash: cred.hash,
+              status: 'active',
+              isProtected: false,
+              createdAt: new Date().toISOString()
+            });
+          }
+        }
 
-        return { ...cur, rmDirectory: dedupeRmDirectoryList(dir, users), users };
-      });
+        const hierarchy = cur.hierarchy ? JSON.parse(JSON.stringify(cur.hierarchy)) : { tree: {}, lookup: {}, aliases: {} };
+        hierarchy.tree = hierarchy.tree || {};
+        hierarchy.lookup = hierarchy.lookup || {};
+        removeFromHierarchyTree(hierarchy.tree, targetRmName);
+        removeFromHierarchyLookup(hierarchy.lookup, targetRmName);
+        if (!isSameEmployeeName(targetRmName, rmName)) {
+          removeFromHierarchyTree(hierarchy.tree, rmName);
+          removeFromHierarchyLookup(hierarchy.lookup, rmName);
+        }
+        if (!nextRec.leaving_date && !nextRec.isPhysical) {
+          placeInHierarchy(
+            hierarchy,
+            nextRec.rm_name,
+            nextRec.manager_name,
+            nextRec.captain_name || nextRec.team_name,
+            nextRec.team_name,
+            false
+          );
+        }
+
+        const nextDir = dedupeRmDirectoryList(dir, users);
+        if (email === '') {
+          const clearedIdx = nextDir.findIndex((r) => isSameEmployeeName(r.rm_name, nextRec.rm_name));
+          if (clearedIdx !== -1) nextDir[clearedIdx] = { ...nextDir[clearedIdx], email: '' };
+        }
+        return { ...cur, rmDirectory: nextDir, hierarchy, users };
+      }, { bumpManifest: false });
+
+      const updatedEmpKey = String(updatedRmRec?.employee_id || '').trim().toLowerCase();
+      const qaRes = await updateDomain('qaOps', (cur) => ({
+        ...cur,
+        trainingBatches: (cur.trainingBatches || []).map((batch) => ({
+          ...batch,
+          records: (batch.records || []).map((rec) => {
+            const matched = isSameEmployeeName(rec.rmName, updatedRmRec?.rm_name || rmName) ||
+              (updatedEmpKey && rec.employeeId && String(rec.employeeId).trim().toLowerCase() === updatedEmpKey);
+            if (!matched) return rec;
+            return {
+              ...rec,
+              rmName: updatedRmRec.rm_name || rec.rmName,
+              employeeId: updatedRmRec.employee_id || rec.employeeId || '',
+              team: normalizeTeamName(updatedRmRec.team_name || rec.team || ''),
+              captain: updatedRmRec.captain_name || rec.captain || '',
+              manager: updatedRmRec.manager_name || rec.manager || '',
+              email: email !== undefined ? updatedRmRec.email : (updatedRmRec.email || rec.email || ''),
+              mobile: updatedRmRec.mobile_number || rec.mobile || '',
+              joiningDate: updatedRmRec.joining_date || rec.joiningDate || '',
+              pool: updatedRmRec.pool || rec.pool || 'Digital Joy',
+              isPhysical: updatedRmRec.isPhysical !== undefined ? Boolean(updatedRmRec.isPhysical) : Boolean(rec.isPhysical),
+              attendanceByDate: rec.attendanceByDate ? { ...rec.attendanceByDate } : {}
+            };
+          })
+        }))
+      }), { bumpManifest: false });
+
+      const latestManifest = await bumpManifestVersions(['governance', 'qaOps']);
 
       return res.status(200).json({
         success: true,
         rmDirectory: gov.rmDirectory,
+        hierarchy: gov.hierarchy,
         users: (gov.users || []).map(sanitizeUserForClient),
-        versions: manifest.versions
+        trainingBatches: qaRes.data.trainingBatches || [],
+        ...(provisionedTempPwd ? { temporaryPassword: provisionedTempPwd } : {}),
+        versions: latestManifest.versions
       });
     }
 

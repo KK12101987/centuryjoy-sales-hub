@@ -1,8 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { ROLES, isDeveloperUser } from '../../utils/auth';
-import { normalizeBatch, calcRecordAttendance, isSundayDate, getWeekdayLabel } from '../../utils/trainingHelpers';
+import { normalizeBatch, normalizeTeamName, calcRecordAttendance, isSundayDate, getWeekdayLabel } from '../../utils/trainingHelpers';
+import { canonicalNameKey } from '../../utils/attendanceHelpers';
 import { GraduationCap, CalendarDays } from 'lucide-react';
+
+function normalizeSummaryRmKey(name = '') {
+  const c = canonicalNameKey(name);
+  if (c === 'shreyadiwanji') return 'sreyadiwanji';
+  return c || String(name || '').toLowerCase().trim();
+}
 
 const ATT_PILL = {
   P: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
@@ -20,36 +27,54 @@ export default function TrainingAttendanceSummary({ scopedManager = '', scopedPo
   const isCaptain = currentUser?.role === ROLES.CAPTAIN;
   const isManager = currentUser?.role === ROLES.MANAGER;
 
+  const podCap = scopedPod?.captain || scopedPod?.captainName || '';
+  const podTeam = scopedPod?.team || scopedPod?.teamName || '';
+
   const allowedRmSet = useMemo(() => {
     const set = new Set();
+    const normPodTeam = normalizeTeamName(podTeam).toLowerCase();
+    const normPodCap = String(podCap || '').toLowerCase().trim();
+    const normScopedMgr = String(scopedManager || '').toLowerCase().trim();
+    const normUserCap = String(currentUser?.captainKey || '').toLowerCase().trim();
+    const normUserTeam = normalizeTeamName(currentUser?.teamName || '').toLowerCase();
+    const normUserMgr = String(currentUser?.managerKey || '').toLowerCase().trim();
+
     (rmDirectory || []).forEach((r) => {
-      const name = String(r.rm_name || '').toLowerCase().trim();
+      const name = normalizeSummaryRmKey(r.rm_name);
       if (!name) return;
-      if (scopedPod?.captainName || scopedPod?.teamName) {
-        const capMatch = scopedPod.captainName && r.captain_name === scopedPod.captainName;
-        const teamMatch = scopedPod.teamName && r.team_name === scopedPod.teamName;
+      const rCap = String(r.captain_name || '').toLowerCase().trim();
+      const rTeam = normalizeTeamName(r.team_name || '').toLowerCase();
+      const rMgr = String(r.manager_name || '').toLowerCase().trim();
+
+      if (normPodCap || normPodTeam) {
+        const capMatch = normPodCap && rCap === normPodCap;
+        const teamMatch = normPodTeam && rTeam === normPodTeam;
         if (capMatch || teamMatch) set.add(name);
       } else if (isCaptain) {
-        if (
-          (currentUser.captainKey && r.captain_name === currentUser.captainKey) ||
-          (currentUser.teamName && r.team_name === currentUser.teamName)
-        ) {
+        if ((normUserCap && rCap === normUserCap) || (normUserTeam && rTeam === normUserTeam)) {
           set.add(name);
         }
       } else if (isManager) {
-        if (currentUser.managerKey && r.manager_name === currentUser.managerKey) {
+        if (normUserMgr && rMgr === normUserMgr) {
           set.add(name);
         }
-      } else if (scopedManager && scopedManager !== 'All Divisions') {
-        if (r.manager_name === scopedManager) set.add(name);
+      } else if (normScopedMgr && normScopedMgr !== 'all divisions') {
+        if (rMgr === normScopedMgr) set.add(name);
       } else if (isAdmin) {
         set.add(name);
       }
     });
     return set;
-  }, [rmDirectory, scopedPod, scopedManager, isCaptain, isManager, isAdmin, currentUser]);
+  }, [rmDirectory, podCap, podTeam, scopedManager, isCaptain, isManager, isAdmin, currentUser]);
 
   const scopedBatches = useMemo(() => {
+    const normPodTeam = normalizeTeamName(podTeam).toLowerCase();
+    const normPodCap = String(podCap || '').toLowerCase().trim();
+    const normScopedMgr = String(scopedManager || '').toLowerCase().trim();
+    const normUserCap = String(currentUser?.captainKey || '').toLowerCase().trim();
+    const normUserTeam = normalizeTeamName(currentUser?.teamName || '').toLowerCase();
+    const normUserMgr = String(currentUser?.managerKey || '').toLowerCase().trim();
+
     return (trainingBatches || [])
       .map(normalizeBatch)
       .map((batch) => {
@@ -57,13 +82,38 @@ export default function TrainingAttendanceSummary({ scopedManager = '', scopedPo
           if (isAdmin && !scopedPod && (!scopedManager || scopedManager === 'All Divisions')) {
             return true;
           }
-          return allowedRmSet.has(rec.rmName.toLowerCase().trim());
+          const recName = normalizeSummaryRmKey(rec.rmName);
+          if (recName && allowedRmSet.has(recName)) return true;
+
+          const recTeam = normalizeTeamName(rec.team || '').toLowerCase();
+          const recCap = String(rec.captain || '').toLowerCase().trim();
+          const recMgr = String(rec.manager || '').toLowerCase().trim();
+
+          if (normPodCap || normPodTeam) {
+            return (
+              (normPodCap && recCap === normPodCap) ||
+              (normPodTeam && recTeam === normPodTeam)
+            );
+          }
+          if (isCaptain) {
+            return (
+              (normUserCap && recCap === normUserCap) ||
+              (normUserTeam && recTeam === normUserTeam)
+            );
+          }
+          if (isManager) {
+            return Boolean(normUserMgr && recMgr === normUserMgr);
+          }
+          if (normScopedMgr && normScopedMgr !== 'all divisions') {
+            return recMgr === normScopedMgr;
+          }
+          return false;
         });
         return { ...batch, records: scopedRecords };
       })
-      .filter((b) => b.records.length > 0 || (isAdmin && !scopedPod))
+      .filter((b) => b.records.length > 0 || (isAdmin && !scopedPod && (!scopedManager || scopedManager === 'All Divisions')))
       .sort((a, b) => new Date(b.createdAt || b.startDate) - new Date(a.createdAt || a.startDate));
-  }, [trainingBatches, allowedRmSet, isAdmin, scopedPod, scopedManager]);
+  }, [trainingBatches, allowedRmSet, isAdmin, isCaptain, isManager, scopedPod, podCap, podTeam, scopedManager, currentUser]);
 
   const activeBatch = useMemo(() => {
     if (scopedBatches.length === 0) return null;

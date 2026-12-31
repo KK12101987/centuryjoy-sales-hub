@@ -17,6 +17,19 @@ export function toTitleCaseName(raw = '') {
     .join(' ');
 }
 
+export function normalizeTeamName(name) {
+  if (!name) return '';
+  const clean = String(name).trim().replace(/\s+/g, ' ');
+  const stripped = clean.replace(/^team\s+/i, '');
+  if (/^unity[-_\s]*(2|ii)$/i.test(stripped)) return 'Unity-II';
+  if (/^unity[-_\s]*(1|i)$/i.test(stripped)) return 'Unity-I';
+  if (/^cat[a]?lyst[-_\s]*(2|ii)$/i.test(stripped)) return 'Catlyst-II';
+  if (/^cat[a]?lyst[-_\s]*(1|i)$/i.test(stripped)) return 'Catlyst-I';
+  if (/^soar\s*zone[-_\s]*(2|ii)$/i.test(stripped)) return 'SoarZone-II';
+  if (/^soar\s*zone[-_\s]*(1|i)$/i.test(stripped)) return 'SoarZone-I';
+  return clean;
+}
+
 /**
  * Normalizes a training batch object so legacy and new batch shapes
  * consistently expose `batchName`, `days`, `records`, `trainers`, and `dayTrainers`.
@@ -41,15 +54,33 @@ export function normalizeBatch(batch = {}) {
         team: '',
         captain: '',
         manager: '',
+        pool: '',
+        isPhysical: false,
+        email: '',
+        mobile: '',
+        joiningDate: '',
+        dialerId: '',
+        dialerNumber: '',
+        wabaStatus: '',
         attendanceByDate: {},
       };
     }
+    const rawPool = String(rec.pool || '').trim();
+    const isPhysical = Boolean(rec.isPhysical) || rawPool.toLowerCase().includes('physical');
     return {
       rmName: String(rec.rmName || rec.rm_name || rec.name || '').trim(),
-      employeeId: String(rec.employeeId || rec.employee_id || '').trim(),
-      team: String(rec.team || rec.team_name || '').trim(),
+      employeeId: String(rec.employeeId || rec.employee_id || rec.emp_id || '').trim(),
+      team: normalizeTeamName(String(rec.team || rec.team_name || '').trim()),
       captain: String(rec.captain || rec.captain_name || '').trim(),
       manager: String(rec.manager || rec.manager_name || '').trim(),
+      pool: isPhysical ? 'Physical Joy' : rawPool,
+      isPhysical,
+      email: String(rec.email || '').trim().toLowerCase(),
+      mobile: String(rec.mobile || rec.mobile_number || '').trim(),
+      joiningDate: String(rec.joiningDate || rec.joining_date || '').trim(),
+      dialerId: String(rec.dialerId || rec.dialer_id || '').trim(),
+      dialerNumber: String(rec.dialerNumber || rec.dialer_number || '').trim(),
+      wabaStatus: String(rec.wabaStatus || rec.waba_status || '').trim(),
       attendanceByDate: rec.attendanceByDate && typeof rec.attendanceByDate === 'object'
         ? { ...rec.attendanceByDate }
         : {},
@@ -281,7 +312,7 @@ export function parseHistoricalAttendanceFile(arrayBuffer, rmDirectory = [], gro
         grp.recordsMap.set(rmKey, {
           rmName,
           employeeId: dirMatch?.employee_id || rawEmpId,
-          team: resolvedTeam,
+          team: normalizeTeamName(resolvedTeam),
           captain: resolvedCap,
           manager: resolvedMgr,
           pool: isPhysical ? 'Physical Joy' : (rawPool || 'Digital Joy'),

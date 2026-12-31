@@ -10,6 +10,7 @@ import { createRequire } from 'module';
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
 import { hashPassword, generateTemporaryPassword } from './_security.js';
 import { normalizeQaAuditForSync } from '../src/utils/qaHelpers.js';
+import { normalizeTeamName } from '../src/utils/trainingHelpers.js';
 
 const require = createRequire(import.meta.url);
 
@@ -148,14 +149,26 @@ export async function readRawObject(pathname) {
   if (backend === 'blob') {
     try {
       const result = await get(pathname, { access: 'private', useCache: false });
-      if (!result || result.statusCode !== 200) return null;
+      if (!result || result.statusCode === 404) return null;
+      if (result.statusCode !== 200) {
+        const statusErr = new Error(`Blob read failed for ${pathname} (HTTP ${result.statusCode})`);
+        statusErr.status = result.statusCode;
+        throw statusErr;
+      }
       const rawBuf = await streamToBuffer(result.stream);
       const jsonText = safeGunzip(rawBuf, pathname);
       return { data: JSON.parse(jsonText), etag: result.blob.etag };
     } catch (blobErr) {
-      // Blob read failed - log and return null to trigger auto-seed
+      const isNotFound =
+        blobErr?.name === 'BlobNotFoundError' ||
+        blobErr?.status === 404 ||
+        blobErr?.statusCode === 404 ||
+        /not found|404/i.test(String(blobErr?.message || ''));
+      if (isNotFound) {
+        return null;
+      }
       console.error(`[BLOB ERROR] Failed to read ${pathname}:`, blobErr.message);
-      return null;
+      throw blobErr;
     }
   }
 
@@ -712,10 +725,11 @@ export async function readDomain(domainKey, { forceFresh = false } = {}) {
   try {
     existing = await readRawObject(pathname);
   } catch (readErr) {
-    // Blob read failed - store error for later fallback decision
     blobReadError = readErr;
     console.error(`[BLOB READ ERROR] Domain ${domainKey}:`, readErr.message);
   }
+
+  if (blobReadError) throw blobReadError;
   
   if (existing) {
     try {
@@ -848,9 +862,12 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
   const rmMatchSet = (() => {
     if (role !== 'rm') return null;
     const rawName = (sessionUser?.rmName || sessionUser?.name || '').toLowerCase().trim();
+    const altName = (sessionUser?.name || '').toLowerCase().trim();
     const dialer = (sessionUser?.dialerId || '').toLowerCase().trim();
-    const set = new Set([rawName, dialer].filter(Boolean));
-    if (rawName === 'swastika kolla') set.add('swasitka kolla');
+    const set = new Set([rawName, altName, dialer].filter(Boolean));
+    if (set.has('swastika kolla')) set.add('swasitka kolla');
+    if (set.has('sreya diwanji')) set.add('shreya diwanji');
+    if (set.has('shreya diwanji')) set.add('sreya diwanji');
     return set;
   })();
 
@@ -1013,12 +1030,16 @@ export function scopeBootstrapForUser(sessionUser, domainBlobs) {
         if (role === 'admin' || role === 'hr_trainer' || sessionUser?.managerKey === 'all') return batch;
         const recs = (batch.records || []).filter((r) => {
           if (role === 'manager' && effectiveMgr && effectiveMgr !== 'all') {
-            return (r.managerName || '').toLowerCase() === effectiveMgr.toLowerCase();
+            return (r.manager || r.managerName || '').toLowerCase().trim() === effectiveMgr.toLowerCase().trim();
           }
           if (role === 'captain') {
-            const capMatch = effectiveCap && (r.captainName || '').toLowerCase() === effectiveCap.toLowerCase();
-            const teamMatch = sessionUser?.teamName && (r.teamName || '').toLowerCase() === sessionUser.teamName.toLowerCase();
-            return capMatch || teamMatch;
+            const recCap = (r.captain || r.captainName || '').toLowerCase().trim();
+            const recTeam = normalizeTeamName(r.team || r.teamName || '').toLowerCase();
+            const userTeam = normalizeTeamName(sessionUser?.teamName || '').toLowerCase();
+            const capMatch = effectiveCap && recCap === effectiveCap.toLowerCase().trim();
+            const nameMatch = sessionUser?.name && recCap === sessionUser.name.toLowerCase().trim();
+            const teamMatch = userTeam && recTeam === userTeam;
+            return capMatch || nameMatch || teamMatch;
           }
           if (role === 'rm' && rmMatchSet) {
             return rmMatchSet.has((r.rmName || '').toLowerCase().trim());

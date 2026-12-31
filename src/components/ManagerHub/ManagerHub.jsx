@@ -1481,7 +1481,10 @@ export default function ManagerHub() {
       />
 
       {/* Team-Scoped Per-Day Training Attendance Register */}
-      <TrainingAttendanceSummary scopedManager={activeManagerName} scopedPod={activePodConfig} />
+      <TrainingAttendanceSummary
+        scopedManager={activeManagerName}
+        scopedPod={(isCaptain || viewType === 'pod') ? activePodConfig : null}
+      />
 
       {/* ============================================================= */}
       {/* 3. LOG COUNSELING / COACHING SESSION MODAL                    */}

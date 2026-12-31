@@ -23,6 +23,7 @@ import {
   compressPayloadForUpload,
 } from '../utils/clientCache';
 import { normalizeQaAuditForSync } from '../utils/qaHelpers';
+import { canonicalNameKey } from '../utils/attendanceHelpers';
 
 // Minimal public shell default before cloud governance state hydrates
 const DEFAULT_EMPTY_HIERARCHY = { tree: {} };
@@ -782,6 +783,8 @@ export function DataProvider({ children }) {
       if (rm.rm_name) {
         map.set(rm.rm_name.toLowerCase().trim(), rm);
         map.set(normKey(rm.rm_name), rm);
+        const cKey = canonicalNameKey(rm.rm_name);
+        if (cKey && !map.has(cKey)) map.set(cKey, rm);
       }
       if (rm.dialer_id) {
         String(rm.dialer_id)
@@ -801,10 +804,20 @@ export function DataProvider({ children }) {
       map.set('ashwani', ashwani);
       map.set('amahato', ashwani);
     }
+    const sreya = map.get('sreya diwanji') || map.get('shreya diwanji');
+    if (sreya) {
+      for (const alias of ['shreya diwanji', 'sreya diwanji', 'shreya_diwanji', 'sreya_diwanji', 'shreyadiwanji', 'sreyadiwanji']) {
+        if (!map.has(alias)) map.set(alias, sreya);
+      }
+    }
     const lookup = (name, agentId) => {
       const ag = String(agentId || '').toLowerCase().trim();
       const nm = String(name || '').toLowerCase().trim();
-      return (ag ? (map.get(ag) || map.get(normKey(ag))) : null) || (nm ? (map.get(nm) || map.get(normKey(nm))) : null);
+      const nmCanon = nm ? canonicalNameKey(nm) : '';
+      return (
+        (ag ? (map.get(ag) || map.get(normKey(ag))) : null) ||
+        (nm ? (map.get(nm) || map.get(normKey(nm)) || (nmCanon ? map.get(nmCanon) : null)) : null)
+      );
     };
     return { resolveByDir: lookup };
   }, [rmDirectory]);
@@ -835,6 +848,10 @@ export function DataProvider({ children }) {
       const dialer = (currentUser.dialerId || '').toLowerCase().trim();
       const rmSet = new Set([rawName, dialer].filter(Boolean));
       if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
+      if (rawName === 'sreya diwanji' || rawName === 'shreya diwanji') {
+        rmSet.add('sreya diwanji');
+        rmSet.add('shreya diwanji');
+      }
       return resolvedTickets.filter((t) => rmSet.has((t.relationshipManager || '').toLowerCase().trim()));
     }
     const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
@@ -1764,14 +1781,16 @@ export function DataProvider({ children }) {
     }
     if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
     if (res.hierarchy) setHierarchy(res.hierarchy);
-    if (Array.isArray(res.rmDirectory) || res.hierarchy) {
+    if (Array.isArray(res.users)) setUsers(res.users);
+    if (Array.isArray(res.rmDirectory) || res.hierarchy || Array.isArray(res.users)) {
       cacheSnapshotRef.current.governance = {
         ...(cacheSnapshotRef.current.governance || {}),
         ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
         ...(res.hierarchy ? { hierarchy: res.hierarchy } : {}),
+        ...(Array.isArray(res.users) ? { users: res.users } : {}),
       };
     }
-    if (Array.isArray(res.trainingBatches) || Array.isArray(res.rmDirectory) || res.hierarchy) {
+    if (Array.isArray(res.trainingBatches) || Array.isArray(res.rmDirectory) || res.hierarchy || Array.isArray(res.users)) {
       persistCacheSnapshot();
     }
     return res.batch;
@@ -1797,6 +1816,13 @@ export function DataProvider({ children }) {
     if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
     if (res.hierarchy) setHierarchy(res.hierarchy);
     if (Array.isArray(res.users)) setUsers(res.users);
+    if (Array.isArray(res.trainingBatches)) {
+      setTrainingBatches(res.trainingBatches);
+      cacheSnapshotRef.current.qaOps = {
+        ...(cacheSnapshotRef.current.qaOps || {}),
+        trainingBatches: res.trainingBatches,
+      };
+    }
     cacheSnapshotRef.current.governance = {
       ...(cacheSnapshotRef.current.governance || {}),
       ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
@@ -1811,10 +1837,19 @@ export function DataProvider({ children }) {
     verifyWatermarkIntegrity();
     const res = await mutateCloud({ action: 'hr_update_employee', ...payload });
     if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
+    if (res.hierarchy) setHierarchy(res.hierarchy);
     if (Array.isArray(res.users)) setUsers(res.users);
+    if (Array.isArray(res.trainingBatches)) {
+      setTrainingBatches(res.trainingBatches);
+      cacheSnapshotRef.current.qaOps = {
+        ...(cacheSnapshotRef.current.qaOps || {}),
+        trainingBatches: res.trainingBatches,
+      };
+    }
     cacheSnapshotRef.current.governance = {
       ...(cacheSnapshotRef.current.governance || {}),
       ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
+      ...(res.hierarchy ? { hierarchy: res.hierarchy } : {}),
       ...(Array.isArray(res.users) ? { users: res.users } : {}),
     };
     persistCacheSnapshot();
@@ -1953,6 +1988,10 @@ export function DataProvider({ children }) {
         const dialer = (currentUser.dialerId || '').toLowerCase().trim();
         const rmSet = new Set([rawName, dialer].filter(Boolean));
         if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
+      if (rawName === 'sreya diwanji' || rawName === 'shreya diwanji') {
+        rmSet.add('sreya diwanji');
+        rmSet.add('shreya diwanji');
+      }
         return base.filter((r) => rmSet.has((r.r || '').toLowerCase().trim()));
       }
       const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);
@@ -2020,6 +2059,10 @@ export function DataProvider({ children }) {
         const dialer = (currentUser.dialerId || '').toLowerCase().trim();
         const rmSet = new Set([rawName, dialer].filter(Boolean));
         if (rawName === 'swastika kolla') rmSet.add('swasitka kolla');
+      if (rawName === 'sreya diwanji' || rawName === 'shreya diwanji') {
+        rmSet.add('sreya diwanji');
+        rmSet.add('shreya diwanji');
+      }
         base = base.filter((a) => rmSet.has((a.rm_name || '').toLowerCase().trim()));
       } else if (currentUser.role !== ROLES.ADMIN && currentUser.managerKey !== 'all') {
         const effectiveMgr = currentUser.managerKey || (currentUser.role === ROLES.MANAGER ? currentUser.name : null);

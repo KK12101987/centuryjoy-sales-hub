@@ -12,6 +12,7 @@ import {
   parseHistoricalAttendanceFile,
   mergeRecordsIntoBatch,
 } from '../../utils/trainingHelpers';
+import { canonicalNameKey } from '../../utils/attendanceHelpers';
 import {
   Search,
   Plus,
@@ -52,6 +53,12 @@ const ATT_PILL = {
 };
 
 const NEXT_ATT_CODE = { '': 'P', P: 'HD', HD: 'A', A: 'WO', WO: '' };
+
+function getLifecycleNameKey(name = '') {
+  const c = canonicalNameKey(name);
+  if (c === 'shreyadiwanji') return 'sreyadiwanji';
+  return c || String(name || '').toLowerCase().trim();
+}
 
 export default function TrainingDashboard() {
   const {
@@ -158,6 +165,10 @@ export default function TrainingDashboard() {
 
   const [lifecycleForm, setLifecycleForm] = useState({
     rmName: '',
+    pool: 'Digital Joy',
+    teamName: '',
+    captainName: '',
+    managerName: '',
     employeeId: '',
     dialerId: '',
     dialerNumber: '',
@@ -172,6 +183,96 @@ export default function TrainingDashboard() {
     () => (trainingBatches || []).map(normalizeBatch),
     [trainingBatches]
   );
+
+  // Merged, deduplicated employee list combining rmDirectory with any trainees in trainingBatches missing from rmDirectory
+  const lifecycleEmployees = useMemo(() => {
+    const byKey = new Map();
+    const list = [];
+
+    (rmDirectory || []).forEach((r, idx) => {
+      const name = String(r?.rm_name || '').trim();
+      if (!name) return;
+      const key = getLifecycleNameKey(name);
+      if (byKey.has(key)) return;
+      const item = {
+        ...r,
+        _needsLifecycleSync: false,
+        _key: `dir:${key}:${idx}`,
+      };
+      byKey.set(key, item);
+      list.push(item);
+    });
+
+    const sortedBatches = [...normalizedBatches].sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt || b.startDate) - new Date(a.updatedAt || a.createdAt || a.startDate)
+    );
+
+    sortedBatches.forEach((batch) => {
+      (batch.records || []).forEach((rec) => {
+        const name = String(rec?.rmName || '').trim();
+        if (!name) return;
+        const key = getLifecycleNameKey(name);
+        if (byKey.has(key)) {
+          const existing = byKey.get(key);
+          if (existing._needsLifecycleSync) {
+            if (!existing.employee_id && rec.employeeId) existing.employee_id = rec.employeeId;
+            if (!existing.team_name && rec.team) existing.team_name = rec.team;
+            if (!existing.captain_name && rec.captain) existing.captain_name = rec.captain;
+            if (!existing.manager_name && rec.manager) existing.manager_name = rec.manager;
+            if (!existing.email && rec.email) existing.email = rec.email;
+            if (!existing.mobile_number && rec.mobile) existing.mobile_number = rec.mobile;
+            if (!existing.joining_date && rec.joiningDate) existing.joining_date = rec.joiningDate;
+          }
+          return;
+        }
+        const isPhys = Boolean(rec.isPhysical) || String(rec.pool || '').toLowerCase().includes('physical');
+        const item = {
+          rm_name: name,
+          employee_id: rec.employeeId || '',
+          dialer_id: rec.dialerId || '',
+          dialer_number: rec.dialerNumber || '',
+          mobile_number: rec.mobile || '',
+          email: rec.email || '',
+          waba_status: rec.wabaStatus || 'Pending',
+          team_name: rec.team || '',
+          captain_name: isPhys ? '— (Physical)' : (rec.captain || ''),
+          manager_name: rec.manager || '',
+          pool: rec.pool || (isPhys ? 'Physical Joy' : 'Digital Joy'),
+          isPhysical: isPhys,
+          joining_date: rec.joiningDate || '',
+          leaving_date: '',
+          emp_status: 'ACTIVE',
+          _needsLifecycleSync: true,
+          _sourceBatchNo: batch.batchNo || batch.batchName || '',
+          _key: `trg:${key}:${list.length}`,
+        };
+        byKey.set(key, item);
+        list.push(item);
+      });
+    });
+
+    return list;
+  }, [rmDirectory, normalizedBatches]);
+
+  const inductDuplicateMatch = useMemo(() => {
+    const nameKey = inductForm.rmName.trim() ? getLifecycleNameKey(inductForm.rmName) : '';
+    const empIdKey = inductForm.employeeId.trim().toLowerCase();
+    const mobDigits = inductForm.mobile.replace(/\D/g, '');
+    const mob10 = mobDigits.length >= 10 ? mobDigits.slice(-10) : '';
+    if (!nameKey && !empIdKey && !mob10) return null;
+
+    return lifecycleEmployees.find((emp) => {
+      const eNameKey = getLifecycleNameKey(emp.rm_name);
+      const eIdKey = String(emp.employee_id || '').trim().toLowerCase();
+      const eMobDigits = String(emp.mobile_number || '').replace(/\D/g, '');
+      const eMob10 = eMobDigits.length >= 10 ? eMobDigits.slice(-10) : '';
+      return (
+        (nameKey && eNameKey && eNameKey === nameKey) ||
+        (empIdKey && eIdKey && eIdKey === empIdKey) ||
+        (mob10 && eMob10 && eMob10 === mob10)
+      );
+    }) || null;
+  }, [inductForm.rmName, inductForm.employeeId, inductForm.mobile, lifecycleEmployees]);
 
   const previewBatchNo = useMemo(() => {
     const ym = (batchForm.startDate || new Date().toISOString().slice(0, 10)).slice(0, 7).replace('-', '');
@@ -229,7 +330,7 @@ export default function TrainingDashboard() {
 
   const filteredEmployees = useMemo(() => {
     const q = empSearch.toLowerCase().trim();
-    return (rmDirectory || []).filter((r) => {
+    return lifecycleEmployees.filter((r) => {
       if (!q) return true;
       return (
         String(r.rm_name || '').toLowerCase().includes(q) ||
@@ -238,10 +339,12 @@ export default function TrainingDashboard() {
         String(r.dialer_number || '').toLowerCase().includes(q) ||
         String(r.mobile_number || '').toLowerCase().includes(q) ||
         String(r.team_name || '').toLowerCase().includes(q) ||
+        String(r.captain_name || '').toLowerCase().includes(q) ||
+        String(r.manager_name || '').toLowerCase().includes(q) ||
         String(r.email || '').toLowerCase().includes(q)
       );
     });
-  }, [rmDirectory, empSearch]);
+  }, [lifecycleEmployees, empSearch]);
 
   const emailLower = (currentUser?.email || '').toLowerCase().trim();
   const isHRTrainer = currentUser?.role === ROLES.HR_TRAINER;
@@ -405,9 +508,10 @@ export default function TrainingDashboard() {
     if (!registerBatch || !traineeToAdd) return;
     const rm = (rmDirectory || []).find((r) => r.rm_name === traineeToAdd);
     if (!rm) return;
-    if (registerBatch.records.some((r) => r.rmName.toLowerCase() === rm.rm_name.toLowerCase())) {
+    if (registerBatch.records.some((r) => getLifecycleNameKey(r.rmName) === getLifecycleNameKey(rm.rm_name))) {
       return;
     }
+    const isPhys = Boolean(rm.isPhysical) || String(rm.pool || '').toLowerCase().includes('physical');
     setRegisterBatch((prev) => ({
       ...prev,
       records: [
@@ -418,6 +522,11 @@ export default function TrainingDashboard() {
           team: rm.team_name || '',
           captain: rm.captain_name || '',
           manager: rm.manager_name || '',
+          pool: rm.pool || (isPhys ? 'Physical Joy' : 'Digital Joy'),
+          isPhysical: isPhys,
+          email: rm.email || '',
+          mobile: rm.mobile_number || '',
+          joiningDate: rm.joining_date || '',
           attendanceByDate: {},
         },
       ],
@@ -638,6 +747,12 @@ export default function TrainingDashboard() {
           ? `Inducted Physical RM ${inductForm.rmName.trim()} (${resolvedTeam}) without creating a login account.`
           : `Inducted ${inductForm.rmName.trim()} successfully! Temporary login password: ${res?.temporaryPassword || 'generated'}`,
       });
+      if (registerBatch && Array.isArray(res?.trainingBatches)) {
+        const updated = res.trainingBatches.find(
+          (b) => (b.id && b.id === registerBatch.id) || (b.batchNo && b.batchNo === registerBatch.batchNo)
+        );
+        if (updated) setRegisterBatch(normalizeBatch(updated));
+      }
       setInductForm({
         pool: 'Digital Joy',
         rmName: '',
@@ -658,10 +773,16 @@ export default function TrainingDashboard() {
   };
 
   const selectEmployeeForLifecycle = (rmName) => {
-    const emp = (rmDirectory || []).find((r) => r.rm_name === rmName);
+    const emp = lifecycleEmployees.find(
+      (r) => r.rm_name === rmName || (rmName && getLifecycleNameKey(r.rm_name) === getLifecycleNameKey(rmName))
+    );
     if (!emp) {
       setLifecycleForm({
         rmName: '',
+        pool: 'Digital Joy',
+        teamName: '',
+        captainName: '',
+        managerName: '',
         employeeId: '',
         dialerId: '',
         dialerNumber: '',
@@ -673,8 +794,13 @@ export default function TrainingDashboard() {
       });
       return;
     }
+    const isPhys = Boolean(emp.isPhysical) || String(emp.pool || '').toLowerCase().includes('physical');
     setLifecycleForm({
       rmName: emp.rm_name,
+      pool: emp.pool || (isPhys ? 'Physical Joy' : 'Digital Joy'),
+      teamName: emp.team_name || '',
+      captainName: isPhys ? '— (Physical)' : (emp.captain_name || ''),
+      managerName: emp.manager_name || '',
       employeeId: emp.employee_id || '',
       dialerId: emp.dialer_id || '',
       dialerNumber: emp.dialer_number || '',
@@ -686,23 +812,49 @@ export default function TrainingDashboard() {
     });
   };
 
+  const handleTeamChangeInLifecycle = (team) => {
+    const meta = teamMetaMap.get(team);
+    setLifecycleForm((prev) => ({
+      ...prev,
+      teamName: team,
+      captainName: meta?.captain || prev.captainName || '',
+      managerName: meta?.manager || prev.managerName || '',
+    }));
+  };
+
   const handleUpdateLifecycle = async () => {
     if (!lifecycleForm.rmName) {
       setFeedback({ type: 'error', text: 'Please select an employee first.' });
       return;
     }
+    const isPhysical = lifecycleForm.pool === 'Physical Joy';
+    const resolvedTeam = isPhysical
+      ? (lifecycleForm.managerName ? `${lifecycleForm.managerName} - Physical Team` : (lifecycleForm.teamName || 'Physical Team'))
+      : lifecycleForm.teamName;
+    const resolvedCaptain = isPhysical ? '— (Physical)' : lifecycleForm.captainName;
     try {
-      await updateEmployeeLifecycle({
+      const res = await updateEmployeeLifecycle({
         rm_name: lifecycleForm.rmName,
+        pool: lifecycleForm.pool || 'Digital Joy',
+        isPhysical,
+        team_name: resolvedTeam,
+        captain_name: resolvedCaptain,
+        manager_name: lifecycleForm.managerName,
         employee_id: lifecycleForm.employeeId.trim(),
-        dialer_id: lifecycleForm.dialerId.trim(),
-        dialer_number: lifecycleForm.dialerNumber.trim(),
+        dialer_id: isPhysical ? '' : lifecycleForm.dialerId.trim(),
+        dialer_number: isPhysical ? '' : lifecycleForm.dialerNumber.trim(),
         mobile_number: lifecycleForm.mobileNumber.trim(),
         email: lifecycleForm.email.trim(),
         waba_status: lifecycleForm.wabaStatus || 'Pending',
         joining_date: lifecycleForm.joiningDate,
         leaving_date: lifecycleForm.leavingDate,
       });
+      if (registerBatch && Array.isArray(res?.trainingBatches)) {
+        const updated = res.trainingBatches.find(
+          (b) => (b.id && b.id === registerBatch.id) || (b.batchNo && b.batchNo === registerBatch.batchNo)
+        );
+        if (updated) setRegisterBatch(normalizeBatch(updated));
+      }
       setFeedback({ type: 'success', text: `Updated lifecycle details for ${lifecycleForm.rmName}.` });
     } catch (err) {
       setFeedback({ type: 'error', text: err?.message || 'Failed to update employee lifecycle.' });
@@ -925,7 +1077,7 @@ export default function TrainingDashboard() {
                       <select value={traineeToAdd} onChange={(e) => setTraineeToAdd(e.target.value)} className="text-xs bg-transparent focus:outline-none max-w-[180px]">
                         <option value="">Select RM to add...</option>
                         {(rmDirectory || [])
-                          .filter((r) => !registerBatch.records.some((rec) => rec.rmName.toLowerCase() === r.rm_name?.toLowerCase()))
+                          .filter((r) => !registerBatch.records.some((rec) => getLifecycleNameKey(rec.rmName) === getLifecycleNameKey(r.rm_name)))
                           .map((r) => (
                             <option key={r.rm_name} value={r.rm_name}>
                               {r.rm_name} ({r.team_name})
@@ -1076,6 +1228,38 @@ export default function TrainingDashboard() {
               </p>
             </div>
 
+            {inductDuplicateMatch && (
+              <div className="p-3.5 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>
+                      Existing {inductDuplicateMatch._needsLifecycleSync ? 'Training Batch Trainee' : 'Directory Employee'} Detected:{' '}
+                      {inductDuplicateMatch.rm_name}
+                      {inductDuplicateMatch.employee_id ? ` (${inductDuplicateMatch.employee_id})` : ''}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-amber-800 dark:text-amber-200/90">
+                    Team: <strong>{inductDuplicateMatch.team_name || 'Unassigned'}</strong>
+                    {inductDuplicateMatch._needsLifecycleSync && inductDuplicateMatch._sourceBatchNo
+                      ? ` · Tracked in ${inductDuplicateMatch._sourceBatchNo} (Needs Lifecycle Sync)`
+                      : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFeedback(null);
+                    setActiveTab('employee-lifecycle');
+                    selectEmployeeForLifecycle(inductDuplicateMatch.rm_name);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs whitespace-nowrap cursor-pointer shadow-sm"
+                >
+                  Load in Employee Lifecycle to Update / Assign Team
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pool *</label>
@@ -1192,30 +1376,103 @@ export default function TrainingDashboard() {
             <div className="max-w-3xl mx-auto space-y-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
               <div className="flex items-center gap-2">
                 <ArrowRight className="w-5 h-5 text-blue-500" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Update Employee ID, Dialer ID, Soft Phone, WABA &amp; Dates</h3>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Update Employee ID, Team, Pool, Dialer ID, Soft Phone, WABA &amp; Dates</h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="sm:col-span-2 lg:col-span-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Employee *</label>
                   <select value={lifecycleForm.rmName} onChange={(e) => selectEmployeeForLifecycle(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
                     <option value="">Choose Employee...</option>
-                    {(rmDirectory || []).map((r) => (
-                      <option key={r.rm_name} value={r.rm_name}>{r.rm_name} ({r.team_name})</option>
+                    {lifecycleEmployees.map((r) => (
+                      <option key={r._key || r.rm_name} value={r.rm_name}>
+                        {r.rm_name} ({r.team_name || 'Unassigned'}){r._needsLifecycleSync ? ' — Needs Lifecycle Sync' : ''}
+                      </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pool</label>
+                  <div className="flex items-center gap-2">
+                    {['Digital Joy', 'Physical Joy'].map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setLifecycleForm((prev) => ({
+                          ...prev,
+                          pool: p,
+                          teamName: p === 'Physical Joy'
+                            ? (prev.managerName ? `${prev.managerName} - Physical Team` : 'Physical Team')
+                            : (String(prev.teamName || '').includes('Physical Team') ? '' : prev.teamName),
+                          captainName: p === 'Physical Joy'
+                            ? '— (Physical)'
+                            : (prev.captainName === '— (Physical)' ? '' : prev.captainName),
+                        }))}
+                        className={`flex-1 px-2.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          lifecycleForm.pool === p
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee ID</label>
                   <input type="text" value={lifecycleForm.employeeId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, employeeId: e.target.value })} placeholder="EMP-XXXX" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
                 </div>
+                {lifecycleForm.pool !== 'Physical Joy' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Team</label>
+                      <select value={lifecycleForm.teamName} onChange={(e) => handleTeamChangeInLifecycle(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                        <option value="">Select Team</option>
+                        {[...new Set([...teamsList, ...(lifecycleForm.teamName ? [lifecycleForm.teamName] : [])])].map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Captain</label>
+                      <select value={lifecycleForm.captainName} onChange={(e) => setLifecycleForm({ ...lifecycleForm, captainName: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                        <option value="">Select Captain</option>
+                        {[...new Set([...captainsList, ...(lifecycleForm.captainName ? [lifecycleForm.captainName] : [])])].map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
-                  <input type="text" value={lifecycleForm.dialerId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerId: e.target.value })} placeholder="Dialer ID" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Senior Manager</label>
+                  <select
+                    value={lifecycleForm.managerName}
+                    onChange={(e) => setLifecycleForm((prev) => ({
+                      ...prev,
+                      managerName: e.target.value,
+                      teamName: prev.pool === 'Physical Joy' && e.target.value ? `${e.target.value} - Physical Team` : prev.teamName,
+                    }))}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm"
+                  >
+                    <option value="">Select Senior Manager</option>
+                    {[...new Set([...managersList, ...(lifecycleForm.managerName ? [lifecycleForm.managerName] : [])])].map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Soft Phone No. (Optional)</label>
-                  <input type="tel" value={lifecycleForm.dialerNumber} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerNumber: e.target.value })} placeholder="e.g., 8069155662" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
-                </div>
+                {lifecycleForm.pool !== 'Physical Joy' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Dialer Agent ID (Optional)</label>
+                      <input type="text" value={lifecycleForm.dialerId} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerId: e.target.value })} placeholder="Dialer ID" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Soft Phone No. (Optional)</label>
+                      <input type="tel" value={lifecycleForm.dialerNumber} onChange={(e) => setLifecycleForm({ ...lifecycleForm, dialerNumber: e.target.value })} placeholder="e.g., 8069155662" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
+                    </div>
+                  </>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile No.</label>
                   <input type="tel" value={lifecycleForm.mobileNumber} onChange={(e) => setLifecycleForm({ ...lifecycleForm, mobileNumber: e.target.value })} placeholder="10-digit mobile" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono" />
@@ -1224,14 +1481,16 @@ export default function TrainingDashboard() {
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Official Email</label>
                   <input type="email" value={lifecycleForm.email} onChange={(e) => setLifecycleForm({ ...lifecycleForm, email: e.target.value })} placeholder="employee@centuryply.com" className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">WhatsApp (WABA) Connection</label>
-                  <select value={lifecycleForm.wabaStatus} onChange={(e) => setLifecycleForm({ ...lifecycleForm, wabaStatus: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
-                    <option value="Pending">Pending</option>
-                    <option value="Connected">Connected</option>
-                    <option value="Not Connected">Not Connected</option>
-                  </select>
-                </div>
+                {lifecycleForm.pool !== 'Physical Joy' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">WhatsApp (WABA) Connection</label>
+                    <select value={lifecycleForm.wabaStatus} onChange={(e) => setLifecycleForm({ ...lifecycleForm, wabaStatus: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm">
+                      <option value="Pending">Pending</option>
+                      <option value="Connected">Connected</option>
+                      <option value="Not Connected">Not Connected</option>
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Joining Date</label>
                   <input type="date" value={lifecycleForm.joiningDate} onChange={(e) => setLifecycleForm({ ...lifecycleForm, joiningDate: e.target.value })} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm" />
@@ -1284,6 +1543,8 @@ export default function TrainingDashboard() {
                       <th className="px-2 py-2">Mobile</th>
                       <th className="px-2 py-2">WABA</th>
                       <th className="px-2 py-2">Team</th>
+                      <th className="px-2 py-2">Captain</th>
+                      <th className="px-2 py-2">Manager</th>
                       <th className="px-2 py-2">Joining</th>
                       <th className="px-2 py-2">Leaving</th>
                       <th className="px-2 py-2">Status</th>
@@ -1294,8 +1555,20 @@ export default function TrainingDashboard() {
                     {filteredEmployees.map((emp) => {
                       const waba = emp.waba_status || 'Pending';
                       return (
-                      <tr key={emp.rm_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="px-2 py-2 font-semibold text-slate-900 dark:text-white">{emp.rm_name}</td>
+                      <tr key={emp._key || emp.rm_name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td className="px-2 py-2 font-semibold text-slate-900 dark:text-white">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{emp.rm_name}</span>
+                            {emp._needsLifecycleSync && (
+                              <span
+                                title={emp._sourceBatchNo ? `From training batch ${emp._sourceBatchNo}` : 'From training batch'}
+                                className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60 whitespace-nowrap"
+                              >
+                                Needs Lifecycle Sync
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.employee_id || '—'}</td>
                         <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_id || 'Pending'}</td>
                         <td className="px-2 py-2 font-mono text-slate-600 dark:text-slate-300">{emp.dialer_number || '—'}</td>
@@ -1312,6 +1585,8 @@ export default function TrainingDashboard() {
                           </span>
                         </td>
                         <td className="px-2 py-2 text-slate-600 dark:text-slate-400">{emp.team_name || '—'}</td>
+                        <td className="px-2 py-2 text-slate-600 dark:text-slate-400">{emp.captain_name || '—'}</td>
+                        <td className="px-2 py-2 text-slate-600 dark:text-slate-400">{emp.manager_name || '—'}</td>
                         <td className="px-2 py-2 font-mono">{emp.joining_date || '—'}</td>
                         <td className="px-2 py-2 font-mono">{emp.leaving_date || '—'}</td>
                         <td className="px-2 py-2">
