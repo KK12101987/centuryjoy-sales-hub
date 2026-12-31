@@ -465,7 +465,9 @@ export default function TrainingDashboard() {
   const handleSyncTraineesToLifecycle = async (batch) => {
     if (!syncTrainingBatchToLifecycle) return;
     if (!confirm(`Sync all trainees from "${batch.batchNo} - ${batch.batchName}" to Employee Lifecycle?`)) return;
-    if (!confirm(`This will create user accounts for trainees not yet in the Master Roster.\n${String(batch.records || []).filter((r) => r.rmName).length} trainee(s) found.\nProceed?`)) return;
+    const records = batch.records || [];
+    const traineeCount = (records.filter((r) => r.rmName) || []).length;
+    if (!confirm(`This will create user accounts for trainees not yet in the Master Roster.\n${traineeCount} trainee(s) found.\nProceed?`)) return;
     try {
       setSyncingBatchId(batch.id);
       const res = await syncTrainingBatchToLifecycle(batch.id);
