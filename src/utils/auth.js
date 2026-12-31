@@ -128,6 +128,7 @@ export const SEED_USERS = [
     passwordChanged: true,
     status: 'active',
     isProtected: false,
+    allowAppendMode: false,
     createdAt: '2026-11-20T00:00:00.000Z',
   },
   {

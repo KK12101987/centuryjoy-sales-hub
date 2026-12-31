@@ -93,7 +93,8 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
   const [l2RawRows, setL2RawRows] = useState([]);
   const [l2ColumnMapping, setL2ColumnMapping] = useState({});
   const isPrimarySuperAdmin = isDeveloperUser(currentUser);
-  const [l2IngestMode, setL2IngestMode] = useState('append');
+  const isAllowAppendModeDisabled = currentUser?.allowAppendMode === false;
+  const [l2IngestMode, setL2IngestMode] = useState(isAllowAppendModeDisabled ? 'replace' : 'append');
   const [l2ShowPreview, setL2ShowPreview] = useState(false);
 
   // Tab 2: Telephony Ingestion State
@@ -1346,7 +1347,7 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                   {/* Mode Selector */}
                   <div className="flex items-center gap-4 p-3 bg-slate-900/60 rounded-xl border border-slate-800 text-xs">
                     <span className="font-semibold text-slate-300">Ingestion Mode:</span>
-                    {isPrimarySuperAdmin && (
+                    {(isPrimarySuperAdmin || isAllowAppendModeDisabled) && (
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="radio"
@@ -1356,20 +1357,22 @@ export default function UploadCenterModal({ isOpen, onClose, initialTab = 'l2' }
                           onChange={() => setL2IngestMode('replace')}
                           className="accent-brand-500"
                         />
-                        <span>Replace Current Dataset (Super Admin)</span>
+                        <span>Replace Current Dataset</span>
                       </label>
                     )}
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="l2IngestMode"
-                        value="append"
-                        checked={l2IngestMode === 'append' || !isPrimarySuperAdmin}
-                        onChange={() => setL2IngestMode('append')}
-                        className="accent-brand-500"
-                      />
-                      <span>Append to Existing</span>
-                    </label>
+                    {!isAllowAppendModeDisabled && (
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="l2IngestMode"
+                          value="append"
+                          checked={l2IngestMode === 'append' || !isPrimarySuperAdmin}
+                          onChange={() => setL2IngestMode('append')}
+                          className="accent-brand-500"
+                        />
+                        <span>Append to Existing</span>
+                      </label>
+                    )}
                   </div>
 
                   {/* Column Mapping Table */}
