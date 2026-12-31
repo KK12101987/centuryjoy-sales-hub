@@ -56,6 +56,9 @@ function canonicalEmployeeNameKey(name = '') {
   return key;
 }
 
+// Alias for backward compatibility in lifecycle sync
+const getLifecycleNameKey = canonicalEmployeeNameKey;
+
 function isSameEmployeeName(a = '', b = '') {
   const aTrim = String(a || '').trim().toLowerCase();
   const bTrim = String(b || '').trim().toLowerCase();
@@ -2669,11 +2672,151 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, domain, versions: manifest.versions });
     }
 
+    if (action === 'training_batch_sync_to_lifecycle') {
+      if (!['admin', 'hr_trainer'].includes(actor.role)) {
+        return sendSanitizedError(res, 403, 'Only HR / Trainer or Super Admin can sync training batch to Employee Lifecycle.');
+      }
+      const targetBatchId = String(body.batchId || '').trim();
+      if (!targetBatchId) return sendSanitizedError(res, 400, 'Batch ID is required.');
+
+      const { data: gov } = await readDomain('governance');
+      const govUsers = gov?.users || [];
+      const govRmDirectory = gov?.rmDirectory || [];
+
+      const { data: qaOps } = await readDomain('qaOps', { forceFresh: true });
+      const targetBatch = (qaOps?.trainingBatches || []).find((b) => String(b.id) === targetBatchId || b.batchNo === targetBatchId);
+      if (!targetBatch) return sendSanitizedError(res, 404, 'Training batch not found.');
+
+      const syncedRecords = [];
+      const alreadySyncedKeys = new Set();
+      govRmDirectory.forEach((r) => alreadySyncedKeys.add(getLifecycleNameKey(r.rm_name)));
+
+      const toSync = (targetBatch.records || []).filter((rec) => {
+        const name = String(rec.rmName || rec.rm_name || '').trim();
+        const key = getLifecycleNameKey(name);
+        if (!name) return false;
+        if (alreadySyncedKeys.has(key)) return false;
+        if (rec.isPhysical && rec.skipUserAccount !== false) return false;
+        return true;
+      });
+
+      if (toSync.length === 0) {
+        return res.status(200).json({ success: true, message: 'All trainees already synced to Employee Lifecycle.', count: 0 });
+      }
+
+      // Create user accounts for Digital Joy trainees
+      const usersToAdd = [];
+      for (const rec of toSync) {
+        const name = String(rec.rmName || rec.rm_name || '').replace(/\s+/g, ' ').trim();
+        const empId = String(rec.employeeId || rec.emp_id || '').trim();
+        const team = normalizeTeamName(String(rec.team || rec.team_name || '').trim());
+        const captain = String(rec.captain || rec.captain_name || '').trim();
+        const manager = String(rec.manager || rec.manager_name || '').trim() || 'Arijit Nath';
+        const email = String(rec.email || '').trim().toLowerCase() || `${String(name || '').split(' ').slice(0, 2).join('.').toLowerCase()}@centuryply.com`;
+        const mobile = normMobile10(rec.mobile || rec.mobile_number || '');
+        const joiningDate = String(rec.joiningDate || rec.joining_date || '').trim();
+        const pool = (String(rec.pool || '').toLowerCase().includes('physical') || rec.isPhysical) ? 'Physical Joy' : 'Digital Joy';
+        const isPhysical = pool === 'Physical Joy';
+        if (isPhysical) continue;
+
+        if (!empId || !mobile || !team || !captain || !manager || !joiningDate) {
+          continue; // Skip incomplete records
+        }
+
+        const rawPwd = generateTemporaryPassword();
+        const cred = hashPassword(rawPwd);
+        const capKey = captain || team;
+        usersToAdd.push({
+          name: name.slice(0, 100),
+          email,
+          role: 'rm',
+          rmName: name,
+          employeeId: empId,
+          dialerId: rec.dialerId ? String(rec.dialerId).trim() : null,
+          dialerNumber: normMobile10(rec.dialerNumber),
+          wabaStatus: ['Connected', 'Not Connected', 'Pending'].includes(rec.wabaStatus) ? rec.wabaStatus : 'Pending',
+          mobile,
+          managerKey: manager,
+          captainKey: capKey,
+          teamName: team,
+          designation: `Relationship Manager (${team})`,
+          permittedModules: ['l2', 'productivity', 'qa'],
+          mustChangePassword: true,
+          passwordChanged: false,
+          passwordSalt: cred.salt,
+          passwordHash: cred.hash,
+          status: 'active',
+          isProtected: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      const res = await updateDomain('governance', (cur) => {
+        const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
+        const users = Array.isArray(cur.users) ? [...cur.users] : [];
+        const nextId = dir.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 300) + 1;
+        const hierarchy = cur.hierarchy ? JSON.parse(JSON.stringify(cur.hierarchy)) : { tree: {}, lookup: {}, aliases: {} };
+
+        for (const rec of toSync) {
+          const name = String(rec.rmName || rec.rm_name || '').replace(/\s+/g, ' ').trim();
+          const empId = String(rec.employeeId || rec.emp_id || '').trim();
+          const team = normalizeTeamName(String(rec.team || rec.team_name || '').trim());
+          const captain = String(rec.captain || rec.captain_name || '').trim();
+          const manager = String(rec.manager || rec.manager_name || '').trim() || 'Arijit Nath';
+          const joiningDate = String(rec.joiningDate || rec.joining_date || '').trim();
+          const mobile = normMobile10(rec.mobile || rec.mobile_number || '');
+          const pool = (String(rec.pool || '').toLowerCase().includes('physical') || rec.isPhysical) ? 'Physical Joy' : 'Digital Joy';
+          const isPhysical = pool === 'Physical Joy';
+          const wabaStatus = ['Connected', 'Not Connected', 'Pending'].includes(rec.wabaStatus) ? rec.wabaStatus : 'Pending';
+
+          if (!name || !empId || !mobile || !team) continue;
+
+          dir.unshift({
+            id: nextId + dir.length,
+            rm_name: name,
+            employee_id: empId,
+            emp_id: empId,
+            team_name: team,
+            captain_name: isPhysical ? '— (Physical)' : captain || team,
+            mobile_number: mobile,
+            dialer_id: rec.dialerId ? String(rec.dialerId).trim() : '',
+            dialer_number: rec.dialerNumber ? normMobile10(rec.dialerNumber) : '',
+            waba_status: wabaStatus,
+            manager_name: manager,
+            email: rec.email || '',
+            joining_date: joiningDate,
+            leaving_date: '',
+            emp_status: 'ACTIVE',
+            status: 'active',
+            isPhysical,
+            pool
+          });
+
+          if (!isPhysical) {
+            placeInHierarchy(hierarchy, name, manager, captain || team, team, false);
+          }
+        }
+
+        return { ...cur, rmDirectory: dir, hierarchy, users: [...users, ...usersToAdd] };
+      }, { bumpManifest: false });
+
+      const latestManifest = await bumpManifestVersions(['governance']);
+      return res.status(200).json({
+        success: true,
+        syncedCount: toSync.length,
+        userAccountsCreated: usersToAdd.length,
+        rmDirectory: res.data?.rmDirectory || govRmDirectory,
+        versions: latestManifest.versions
+      });
+    }
+
     return sendSanitizedError(res, 400, `Unrecognized mutation action: ${escapeHtml(action)}`);
   } catch (err) {
     if (err.message && /already exists|not found|Protected|Cannot downgrade|Maximum|Expected/i.test(err.message)) {
       return sendSanitizedError(res, 400, err.message);
     }
-    return sendSanitizedError(res, 500, 'Failed to synchronize changes with cloud database.', err);
+    // Enhanced error message for debugging (always includes actual error for investigation)
+    const debugMessage = `Failed to synchronize changes with cloud database. Details: ${err.message || err} | ${err.stack ? err.stack.split('\n')[0] : ''}`;
+    return sendSanitizedError(res, 500, debugMessage, err);
   }
 }

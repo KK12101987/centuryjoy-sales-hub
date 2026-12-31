@@ -1,0 +1,6 @@
+Fix: Remove Arindam bypass from upload permissions
+
+- Removed hardcoded email bypass from getAllowedUploadTabs()
+- Updated Suvra Sen email to centuryply@gmail.com 
+- Updated publicModulesConfig defaults in api/auth.js
+- Added regression tests for user role fixes

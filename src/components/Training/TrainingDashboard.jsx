@@ -354,6 +354,8 @@ export default function TrainingDashboard() {
   const isAdmin = currentUser?.role === ROLES.ADMIN || isDeveloperUser(currentUser);
   const canTrain = isHRTrainer || isTrainer || isAdmin;
   const canManageHr = isHRTrainer || isAdmin;
+  // Sync to Lifecycle requires HR_TRAINER or ADMIN role (per backend RBAC in mutate.js:training_batch_sync_to_lifecycle)
+  const canSyncToLifecycle = isHRTrainer || isAdmin;
 
   if (!canTrain) {
     return (
@@ -1068,12 +1070,16 @@ export default function TrainingDashboard() {
                               </button>
                               <button
                                 onClick={() => handleSyncTraineesToLifecycle(batch)}
-                                disabled={syncingBatchId === batch.id}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                                title="Sync Trainees to Employee Lifecycle"
+                                disabled={!canSyncToLifecycle || syncingBatchId === batch.id}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                                  canSyncToLifecycle
+                                    ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed'
+                                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                }`}
+                                title={canSyncToLifecycle ? 'Sync Trainees to Employee Lifecycle' : 'Only HR / Trainer or Super Admin can sync to Employee Lifecycle'}
                               >
                                 <UserCheck className={`w-3.5 h-3.5 ${syncingBatchId === batch.id ? 'animate-spin' : ''}`} />
-                                <span>{syncingBatchId === batch.id ? 'Syncing...' : 'Sync to Lifecycle'}</span>
+                                <span>{syncingBatchId === batch.id ? 'Syncing...' : (canSyncToLifecycle ? 'Sync to Lifecycle' : 'Locked')}</span>
                               </button>
                               <button onClick={() => openEditBatchModal(batch)} className="p-1.5 text-slate-500 hover:text-orange-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Edit Batch">
                                 <Edit3 className="w-3.5 h-3.5" />
