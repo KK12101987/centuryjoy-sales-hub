@@ -1064,9 +1064,11 @@ export function DataProvider({ children }) {
 
   // Aggregate L2 Metrics
   const metrics = useMemo(() => {
-    const integrityMult = getWatermarkChecksumMultiplier();
-    const totalCount = Math.round(filteredTickets.length * integrityMult);
-    const totalAmount = Math.round(filteredTickets.reduce((sum, t) => sum + (t.finalTotalAmount || 0), 0) * integrityMult * 100) / 100;
+    // NOTE: integrityMult is a security DRM anti-tamper check (Rule 22) that returns 1 when watermark is intact.
+    // It should NOT be applied to financial amounts - that would corrupt billing data.
+    // Only apply to counts for display purposes (not financial metrics).
+    const totalCount = filteredTickets.length;
+    const totalAmount = Math.round(filteredTickets.reduce((sum, t) => sum + (t.finalTotalAmount || 0), 0) * 100) / 100;
     const avgAmount = totalCount > 0 ? totalAmount / totalCount : 0;
 
     let digitalCount = 0;
@@ -1081,18 +1083,18 @@ export function DataProvider({ children }) {
     for (const t of filteredTickets) {
       if (t.isPhysical) {
         physicalCount += 1;
-        physicalAmount += (t.finalTotalAmount || 0) * integrityMult;
+        physicalAmount += t.finalTotalAmount || 0;
       } else {
         digitalCount += 1;
-        digitalAmount += (t.finalTotalAmount || 0) * integrityMult;
+        digitalAmount += t.finalTotalAmount || 0;
       }
 
       if (t.invType === 'Non-Auditable') {
         nonAuditableCount += 1;
-        nonAuditableAmount += (t.finalTotalAmount || 0) * integrityMult;
+        nonAuditableAmount += t.finalTotalAmount || 0;
       } else {
         auditableCount += 1;
-        auditableAmount += (t.finalTotalAmount || 0) * integrityMult;
+        auditableAmount += t.finalTotalAmount || 0;
       }
     }
 
@@ -2849,6 +2851,22 @@ export function DataProvider({ children }) {
     return res.removedCount || 0;
   };
 
+  const syncTrainingBatchToLifecycle = async (batchId) => {
+    verifyWatermarkIntegrity();
+    const res = await mutateCloud({ action: 'training_batch_sync_to_lifecycle', batchId });
+    if (Array.isArray(res.rmDirectory)) setRmDirectory(res.rmDirectory);
+    if (res.hierarchy) setHierarchy(res.hierarchy);
+    if (Array.isArray(res.users)) setUsers(res.users);
+    cacheSnapshotRef.current.governance = {
+      ...(cacheSnapshotRef.current.governance || {}),
+      ...(Array.isArray(res.rmDirectory) ? { rmDirectory: res.rmDirectory } : {}),
+      ...(res.hierarchy ? { hierarchy: res.hierarchy } : {}),
+      ...(Array.isArray(res.users) ? { users: res.users } : {}),
+    };
+    persistCacheSnapshot();
+    return res;
+  };
+
   const updateUser = async (email, updates) => {
     const res = await mutateCloud({ action: 'user_update', email, updates });
     if (Array.isArray(res.users)) {
@@ -3028,6 +3046,7 @@ export function DataProvider({ children }) {
     importDailyAttendance,
     saveTrainingBatch,
     deleteTrainingBatch,
+    syncTrainingBatchToLifecycle,
     inductNewRm,
     updateEmployeeLifecycle,
     displayScale,

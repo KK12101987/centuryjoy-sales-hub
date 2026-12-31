@@ -31,6 +31,7 @@ import {
   AlertCircle,
   ArrowRight,
   CalendarDays,
+  UserCheck,
 } from 'lucide-react';
 
 const STATUS_BADGE = {
@@ -66,6 +67,7 @@ export default function TrainingDashboard() {
     trainingBatches,
     saveTrainingBatch,
     deleteTrainingBatch,
+    syncTrainingBatchToLifecycle,
     inductNewRm,
     updateEmployeeLifecycle,
     deduplicateRmDirectory,
@@ -455,6 +457,37 @@ export default function TrainingDashboard() {
       setFeedback({ type: 'success', text: 'Training batch deleted.' });
     } catch (err) {
       setFeedback({ type: 'error', text: err?.message || 'Failed to delete batch.' });
+    }
+  };
+
+  const [syncingBatchId, setSyncingBatchId] = useState(null);
+
+  const handleSyncTraineesToLifecycle = async (batch) => {
+    if (!syncTrainingBatchToLifecycle) return;
+    if (!confirm(`Sync all trainees from "${batch.batchNo} - ${batch.batchName}" to Employee Lifecycle?`)) return;
+    if (!confirm(`This will create user accounts for trainees not yet in the Master Roster.\n${String(batch.records || []).filter((r) => r.rmName).length} trainee(s) found.\nProceed?`)) return;
+    try {
+      setSyncingBatchId(batch.id);
+      const res = await syncTrainingBatchToLifecycle(batch.id);
+      const syncedCount = res.syncedCount || 0;
+      const usersCreated = res.userAccountsCreated || 0;
+      if (syncedCount > 0) {
+        setFeedback({ 
+          type: 'success', 
+          text: `Synced ${syncedCount} trainee(s) to Employee Lifecycle. Created ${usersCreated} user accounts.`,
+          duration: 8000 
+        });
+      } else {
+        setFeedback({ 
+          type: 'success', 
+          text: 'All trainees already synced to Employee Lifecycle.',
+          duration: 6000 
+        });
+      }
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.message || 'Failed to sync trainees.' });
+    } finally {
+      setSyncingBatchId(null);
     }
   };
 
@@ -1030,6 +1063,15 @@ export default function TrainingDashboard() {
                               >
                                 <CalendarDays className="w-3.5 h-3.5" />
                                 <span>Per-Day Register</span>
+                              </button>
+                              <button
+                                onClick={() => handleSyncTraineesToLifecycle(batch)}
+                                disabled={syncingBatchId === batch.id}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                title="Sync Trainees to Employee Lifecycle"
+                              >
+                                <UserCheck className={`w-3.5 h-3.5 ${syncingBatchId === batch.id ? 'animate-spin' : ''}`} />
+                                <span>{syncingBatchId === batch.id ? 'Syncing...' : 'Sync to Lifecycle'}</span>
                               </button>
                               <button onClick={() => openEditBatchModal(batch)} className="p-1.5 text-slate-500 hover:text-orange-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Edit Batch">
                                 <Edit3 className="w-3.5 h-3.5" />
