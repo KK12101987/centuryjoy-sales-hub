@@ -795,5 +795,21 @@
     "employee_id": "CENP116",
     "emp_status": "ACTIVE",
     "status": "active"
+  },
+  {
+    "id": 298,
+    "rm_name": "Rajni Prasad",
+    "team_name": "Niladri Bhadra - Physical Team",
+    "captain_name": "None (Direct Supervision)",
+    "mobile_number": "",
+    "dialer_id": "",
+    "manager_name": "Niladri Bhadra",
+    "email": "rajni.prasad@centuryply.com",
+    "employee_id": "",
+    "emp_status": "ACTIVE",
+    "status": "active",
+    "dialer_number": "",
+    "isPhysical": true,
+    "pool": "Physical"
   }
 ]
