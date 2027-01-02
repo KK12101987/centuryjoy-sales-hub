@@ -2751,7 +2751,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const res = await updateDomain('governance', (cur) => {
+      const govResult = await updateDomain('governance', (cur) => {
         const dir = Array.isArray(cur.rmDirectory) ? [...cur.rmDirectory] : [];
         const users = Array.isArray(cur.users) ? [...cur.users] : [];
         const nextId = dir.reduce((mx, r) => Math.max(mx, Number(r.id) || 0), 300) + 1;
@@ -2805,7 +2805,7 @@ export default async function handler(req, res) {
         success: true,
         syncedCount: toSync.length,
         userAccountsCreated: usersToAdd.length,
-        rmDirectory: res.data?.rmDirectory || govRmDirectory,
+        rmDirectory: govResult.data?.rmDirectory || govRmDirectory,
         versions: latestManifest.versions
       });
     }
