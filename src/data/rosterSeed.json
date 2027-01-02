@@ -866,5 +866,21 @@
     "process": "Unity-I",
     "mobile": "9883162270",
     "email": "swastika.centuryply@gmail.com"
+  },
+  "s_dewanji": {
+    "fullName": "Sreya Diwanji",
+    "captain": "Arshi Afreen Jamal",
+    "manager": "Arijit Nath",
+    "process": "Unity-II",
+    "mobile": "",
+    "email": "sreya.diwanji@centuryply.com"
+  },
+  "debaroti_d": {
+    "fullName": "Debaroti Dutta",
+    "captain": "Arshi Afreen Jamal",
+    "manager": "Arijit Nath",
+    "process": "Unity-II",
+    "mobile": "",
+    "email": "debaroti.dutta@centuryply.com"
   }
 }

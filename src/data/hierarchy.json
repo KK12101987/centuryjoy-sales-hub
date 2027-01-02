@@ -10,7 +10,8 @@
         "Ronika Banerjee",
         "Shalini Bose",
         "Sholanki Dhar",
-        "Sujita Hazra"
+        "Sujita Hazra",
+        "Sreya Diwanji"
       ],
       "Suvra Sen": [
         "Suvra Sen",
@@ -125,6 +126,18 @@
       "manager": "Arijit Nath",
       "captain": "Arshi Afreen Jamal",
       "member": "Sujita Hazra",
+      "team": "Unity-II"
+    },
+    "sreya diwanji": {
+      "manager": "Arijit Nath",
+      "captain": "Arshi Afreen Jamal",
+      "member": "Sreya Diwanji",
+      "team": "Unity-II"
+    },
+    "s_dewanji": {
+      "manager": "Arijit Nath",
+      "captain": "Arshi Afreen Jamal",
+      "member": "Sreya Diwanji",
       "team": "Unity-II"
     },
     "suvra sen": {
@@ -417,6 +430,8 @@
     "sholanki dhar": "Sholanki Dhar",
     "s_hazra": "Sujita Hazra",
     "sujita hazra": "Sujita Hazra",
+    "sreya diwanji": "Sreya Diwanji",
+    "s_dewanji": "Sreya Diwanji",
     "suvra_sen": "Suvra Sen",
     "suvra sen": "Suvra Sen",
     "apabiswas": "Aparna Biswas",

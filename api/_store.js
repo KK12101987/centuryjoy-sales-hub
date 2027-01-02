@@ -233,16 +233,22 @@ export function createSeedUsers() {
   ];
 
   // Append active RM accounts from Digital Joy Team master directory
+  // Captains are users who appear as their own captain_name in rmDirectory (member == captain)
+  // This dynamically identifies captains instead of hardcoded list
   const rmDir = loadSeedJson('rmDirectory.json') || [];
-  const captainNames = new Set([
-    'arshi afreen jamal',
-    'nasima banu',
-    'pallabi chura',
-    'ranjana mohajan',
-    'shiuli bhattacharjee',
-    'suvra sen',
-    'silpa palchina'
-  ]);
+  
+  // First pass: Identify captains (users who are their own captain)
+  const captainNames = new Set();
+  for (const r of rmDir) {
+    if (r.status === 'inactive' || !r.email) continue;
+    const rmNameLower = (r.rm_name || '').toLowerCase().trim();
+    const captainNameLower = (r.captain_name || '').toLowerCase().trim();
+    // A captain is someone who has at least one RM reporting to them AND is itself a captain
+    // This is true when captain_name === rm_name for that entry
+    if (rmNameLower && captainNameLower && rmNameLower === captainNameLower) {
+      captainNames.add(rmNameLower);
+    }
+  }
   for (const r of rmDir) {
     if (r.status === 'inactive' || !r.email) continue;
     if (captainNames.has((r.rm_name || '').toLowerCase().trim())) continue;
@@ -498,8 +504,9 @@ export async function getManifest() {
   return data;
 }
 
-const GOVERNANCE_SYNC_VERSION = '2027-01-02-unity1-suvra-vibrant-v7';
-const QA_OPS_SYNC_VERSION = '2027-01-02-unity1-suvra-vibrant-v5';
+const GOVERNANCE_SYNC_VERSION = '2027-01-01-sreya-roster-seed-sync';
+const GOVERNANCE_SYNC_MIN_DATE = '2027-01-01';
+const QA_OPS_SYNC_VERSION = '2026-12-10-clean-mail-chains-v3';
 
 function applyQaOpsMailChainSync(qaOpsData, rmDirectory = null) {
   const cleanChains = {

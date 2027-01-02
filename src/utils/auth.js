@@ -452,16 +452,20 @@ export const SEED_USERS = [
     createdAt: '2026-10-01T00:00:00.000Z',
   },
   // Auto-seeded Relationship Manager (RM) accounts from Digital Joy Team master directory
+  // Captains are users who appear as their own captain_name in rmDirectory (member == captain)
+  // This dynamically identifies captains instead of using a hardcoded list
   ...(() => {
-    const captainNames = new Set([
-      'arshi afreen jamal',
-      'nasima banu',
-      'pallabi chura',
-      'ranjana mohajan',
-      'shiuli bhattacharjee',
-      'silpa palchina',
-      'suvra sen',
-    ]);
+    const captainNames = new Set();
+    if (rmDirectorySeed && Array.isArray(rmDirectorySeed)) {
+      for (const r of rmDirectorySeed) {
+        if (r.status === 'inactive' || !r.email) continue;
+        const rmNameLower = (r.rm_name || '').toLowerCase().trim();
+        const captainNameLower = (r.captain_name || '').toLowerCase().trim();
+        if (rmNameLower && captainNameLower && rmNameLower === captainNameLower) {
+          captainNames.add(rmNameLower);
+        }
+      }
+    }
     return (rmDirectorySeed || [])
       .filter((r) => r.status !== 'inactive' && r.email && !captainNames.has((r.rm_name || '').toLowerCase().trim()))
       .map((r) => ({
